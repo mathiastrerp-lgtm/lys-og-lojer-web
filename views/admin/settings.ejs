@@ -1,11 +1,29 @@
 <%- include('_head') %>
 <h1>Indstillinger</h1>
-<form method="post" action="/admin/indstillinger" class="admin-card" style="max-width:760px">
+<p class="small muted">Tomme felter gemmes tomme. Ved tal og firmanavn gælder standardværdien, når feltet er tomt.</p>
+<form method="post" action="/admin/indstillinger" style="max-width:760px">
   <input type="hidden" name="_csrf" value="<%= csrf %>">
-  <% fields.forEach(function ([key, label]) { const long = ['payment_note', 'deposit_note', 'delivery_note', 'setup_note', 'opening_hours'].includes(key); %>
-    <div class="field"><label for="<%= key %>"><%= label %></label>
-      <% if (long) { %><textarea id="<%= key %>" name="<%= key %>" rows="3"><%= values[key] %></textarea><% } else { %><input type="<%= ['min_lead_days', 'max_days'].includes(key) ? 'number' : key === 'email' ? 'email' : 'text' %>" id="<%= key %>" name="<%= key %>" value="<%= values[key] %>"><% } %>
-    </div>
+  <% sections.forEach(function (section) { %>
+  <section class="admin-card">
+    <h2><%= section.title %></h2>
+    <% if (section.intro) { %><p class="small muted"><%= section.intro %></p><% } %>
+    <% section.fields.forEach(function (f) { const value = values[f.key] ?? ''; %>
+      <% if (f.type === 'checkbox') { %>
+        <%# Det skjulte felt sørger for, at et fjernet flueben også sendes med. %>
+        <input type="hidden" name="<%= f.key %>" value="0">
+        <label class="check" style="margin-bottom:8px"><input type="checkbox" name="<%= f.key %>" value="1" <%= String(value) === '1' ? 'checked' : '' %>><span><%= f.label %></span></label>
+        <p class="small muted"><%= f.hint %></p>
+      <% } else { %>
+        <div class="field"><label for="<%= f.key %>"><%= f.label %></label>
+          <% if (f.type === 'textarea') { %><textarea id="<%= f.key %>" name="<%= f.key %>" rows="<%= f.rows || 3 %>"><%= value %></textarea>
+          <% } else if (f.type === 'number') { %><input type="number" id="<%= f.key %>" name="<%= f.key %>" min="<%= f.min %>" max="<%= f.max %>" value="<%= value %>">
+          <% } else { %><input type="<%= f.type || 'text' %>" id="<%= f.key %>" name="<%= f.key %>" value="<%= value %>"><% } %>
+          <% if (f.hint) { %><p class="hint"><%= f.hint %></p><% } %>
+          <% if (f.standard) { %><p class="hint">Et tomt felt giver standarden: <%= f.standard %>.</p><% } %>
+        </div>
+      <% } %>
+    <% }) %>
+  </section>
   <% }) %>
   <button class="btn btn-primary" type="submit">Gem indstillinger</button>
 </form>

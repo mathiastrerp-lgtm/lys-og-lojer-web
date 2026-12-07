@@ -51,6 +51,7 @@ function shortDate(str) {
   const d = parseDate(str);
   return d ? shortDateFmt.format(d) : '';
 }
+// Datoen skrevet ud med ugedag, fx »lørdag den 8. maj 2027« – vises ved datofelterne. Tom tekst for en ugyldig dato.
 function weekdayDate(str) {
   const d = parseDate(str);
   return d ? weekdayFmt.format(d) : '';

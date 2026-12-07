@@ -109,6 +109,9 @@ const SETTING_DEFAULTS = {
   setup_note: 'Opsætning og nedtagning kræver et tilbud. Prisen afhænger af omfanget.',
   deposit_note: 'Depositum betales ved afhentning eller levering og betales tilbage, når pynten er afleveret i god stand.',
   payment_note: 'Du betaler først, når du har sagt ja til vores tilbud. Lejen betales senest ved afhentning eller levering med MobilePay eller bankoverførsel.',
+  // Tidligste start (dage fra i dag) og længste lejeperiode (dage)
+  min_lead_days: '2',
+  max_days: '90',
 };
 
 function siteSettings(db) {

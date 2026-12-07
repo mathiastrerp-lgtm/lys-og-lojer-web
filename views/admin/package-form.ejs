@@ -1,6 +1,6 @@
 <%- include('_head') %>
 <p><a href="/admin/pakker">← Alle opsætninger</a></p>
-<h1><%= pkg.id ? pkg.name : 'Ny pyntpakke' %></h1>
+<h1><%= pkg.id ? pkg.name : 'Ny opsætning' %></h1>
 <% if (Object.keys(errors).length) { %><div class="flash flash-error" role="alert"><%= Object.values(errors).join(' ') %></div><% } %>
 <form method="post" enctype="multipart/form-data" action="<%= pkg.id ? `/admin/pakker/${pkg.id}` : '/admin/pakker/ny' %>">
   <input type="hidden" name="_csrf" value="<%= csrf %>">
@@ -12,9 +12,11 @@
         <div class="field"><label for="summary">Kort beskrivelse</label><input type="text" id="summary" name="summary" value="<%= pkg.summary %>"></div>
         <div class="field"><label for="situation">Hvem eller hvad passer den til?</label><input type="text" id="situation" name="situation" value="<%= pkg.situation %>" placeholder="Til haver fra ca. 50 m² og fester for 10–30 gæster"><p class="hint">Vises under navnet, så kunden kan genkende sin egen situation.</p></div>
         <div class="field"><label for="description">Lang beskrivelse</label><textarea id="description" name="description" rows="5"><%= pkg.description %></textarea></div>
+        <div class="field"><label for="keywords">Søgeord</label><input type="text" id="keywords" name="keywords" value="<%= pkg.keywords %>" placeholder="konfirmationspakke, bordpynt, pynt til otte borde"><p class="hint">Ord, kunden kan finde opsætningen med i søgningen. Adskil dem med komma.</p></div>
       </section>
       <section class="admin-card">
         <h2>Passer opsætningen hos dig?</h2>
+        <div class="field"><label for="tables">Antal borde</label><input type="number" id="tables" name="tables" min="0" max="200" value="<%= pkg.tables %>"><p class="hint">Hvor mange borde opsætningen pynter. Skriv 0, hvis den ikke er til borde.</p></div>
         <div class="field"><label for="space_needed">Plads</label><textarea id="space_needed" name="space_needed" rows="2" placeholder="Lyskæden dækker et område på ca. 8 × 4 m"><%= pkg.space_needed %></textarea></div>
         <div class="field"><label for="power_needed">Strøm</label><input type="text" id="power_needed" name="power_needed" value="<%= pkg.power_needed %>" placeholder="1 udendørs stikkontakt inden for 10 m"></div>
         <div class="field"><label for="setup_time">Opsætning</label><input type="text" id="setup_time" name="setup_time" value="<%= pkg.setup_time %>" placeholder="Ca. 30 minutter for 2 personer"></div>
@@ -22,24 +24,40 @@
       </section>
       <section class="admin-card <%= errors.items ? 'has-error' : '' %>">
         <h2>Indhold</h2>
-        <p class="small muted">Skriv hvor mange af hvert produkt, pakken indeholder. Lad feltet stå tomt for produkter, der ikke er med.</p>
+        <p class="small muted">Skriv hvor mange af hvert produkt, opsætningen indeholder. Lad feltet stå tomt for produkter, der ikke er med.</p>
         <div class="table-wrap" style="box-shadow:none"><table class="table">
           <thead><tr><th>Produkt</th><th class="num">Enkeltpris</th><th class="num" style="width:110px">Antal</th></tr></thead>
+          <%# Samme produkt står under både Indhold og Tilvalg. aria-label giver hvert felt sit eget navn for skærmlæsere. %>
           <tbody><% products.forEach(function (p) { const it = pkg.items.find(function (i) { return i.id === p.id; }); %>
-            <tr><td><label for="qty_<%= p.id %>"><%= p.name %></label><% if (!p.active) { %> <span class="small muted">(skjult)</span><% } %></td><td class="num"><%= kr(p.price) %></td>
-              <td class="num"><input type="number" id="qty_<%= p.id %>" name="qty_<%= p.id %>" min="0" max="100" value="<%= it ? it.quantity : '' %>" style="min-height:42px"></td></tr>
+            <tr><td><label for="qty_<%= p.id %>"><%= p.name %></label><% if (!p.active) { %> <span class="small muted">(skjult)</span><% } %></td><td class="num"><%= p.priceText %></td>
+              <td class="num"><input type="number" id="qty_<%= p.id %>" name="qty_<%= p.id %>" min="0" max="100" value="<%= it ? it.quantity : '' %>" aria-label="<%= p.name %> – antal i opsætningen" style="min-height:42px"></td></tr>
           <% }) %></tbody>
         </table></div>
       </section>
       <section class="admin-card">
         <h2>Tilvalg</h2>
-        <p class="small muted">Produkter, kunden kan lægge oven i opsætningen. Skriv en tekst, der forklarer, hvad tilvalget løser – fx »Tilføj 20 m ekstra lyskæde – til et større område«.</p>
+        <p class="small muted">Produkter, kunden kan lægge oven i opsætningen. Sæt flueben ved dem, der skal med, og skriv en tekst, der forklarer, hvad tilvalget løser – fx »Tilføj 20 m ekstra lyskæde – til et større område«.</p>
+        <p class="small muted">Under »Antal og ekstra borde« står tre tal for hvert tilvalg:</p>
+        <ul class="small muted">
+          <li><strong>Antal pr. valg:</strong> hvor mange stk. af produktet kunden får, hver gang tilvalget vælges.</li>
+          <li><strong>Dækker ekstra borde:</strong> hvor mange flere borde ét valg pynter. Skriv 0, hvis tilvalget ikke handler om borde.</li>
+          <li><strong>Kan vælges op til:</strong> 1 giver en afkrydsning. Et højere tal lader kunden vælge tilvalget flere gange.</li>
+        </ul>
+        <p class="small muted">Eksempel: »To ekstra borddekorationer« har 2 stk. pr. valg, dækker 2 ekstra borde og kan vælges op til 4 gange.</p>
         <div class="table-wrap" style="box-shadow:none"><table class="table">
-          <thead><tr><th style="width:60px">Med</th><th>Produkt</th><th>Tekst til kunden</th></tr></thead>
-          <tbody><% products.forEach(function (p) { const a = (pkg.addons || []).find(function (x) { return x.id === p.id; }); %>
-            <tr><td><input type="checkbox" id="addon_<%= p.id %>" name="addon_<%= p.id %>" value="1" <%= a ? 'checked' : '' %> style="width:22px;height:22px"></td>
-              <td><label for="addon_<%= p.id %>"><%= p.name %></label><br><span class="small muted"><%= kr(p.price) %></span></td>
-              <td><input type="text" name="addon_label_<%= p.id %>" value="<%= a ? a.addon_label : '' %>" placeholder="Tilføj <%= p.name.toLowerCase() %>" style="min-height:42px"></td></tr>
+          <thead><tr><th style="width:60px">Med</th><th>Produkt og tekst</th></tr></thead>
+          <tbody><% products.forEach(function (p) { const a = addons.get(p.id); %>
+            <tr><td><input type="checkbox" id="addon_<%= p.id %>" name="addon_<%= p.id %>" value="1" <%= a ? 'checked' : '' %> aria-label="<%= p.name %> – med som tilvalg" style="width:22px;height:22px"></td>
+              <td><label for="addon_<%= p.id %>"><strong><%= p.name %></strong></label> <span class="small muted">· <%= p.priceText %><% if (!p.active) { %> · skjult<% } %></span>
+                <input type="text" name="addon_label_<%= p.id %>" value="<%= a ? a.label : '' %>" placeholder="Tilføj <%= p.name.toLowerCase() %>" aria-label="Tekst til kunden – <%= p.name %>" style="min-height:42px">
+                <details <%= a ? 'open' : '' %>>
+                  <summary class="small">Antal og ekstra borde</summary>
+                  <div class="row-2">
+                    <div class="field"><label class="small" for="addon_qty_<%= p.id %>">Antal pr. valg</label><input type="number" id="addon_qty_<%= p.id %>" name="addon_qty_<%= p.id %>" min="1" max="100" value="<%= a ? a.quantity : 1 %>" aria-label="Antal pr. valg – <%= p.name %>" style="min-height:42px"></div>
+                    <div class="field"><label class="small" for="addon_tables_<%= p.id %>">Dækker ekstra borde</label><input type="number" id="addon_tables_<%= p.id %>" name="addon_tables_<%= p.id %>" min="0" max="40" value="<%= a ? a.adds_tables : 0 %>" aria-label="Dækker ekstra borde – <%= p.name %>" style="min-height:42px"></div>
+                    <div class="field"><label class="small" for="addon_max_<%= p.id %>">Kan vælges op til</label><input type="number" id="addon_max_<%= p.id %>" name="addon_max_<%= p.id %>" min="1" max="40" value="<%= a ? a.max_count : 1 %>" aria-label="Kan vælges op til – <%= p.name %>" style="min-height:42px"></div>
+                  </div>
+                </details></td></tr>
           <% }) %></tbody>
         </table></div>
       </section>
@@ -49,20 +67,31 @@
         <h2>Pris</h2>
         <div class="row-2">
           <div class="field"><label for="price">Lejepris (kr.)</label><input type="number" id="price" name="price" min="0" value="<%= pkg.price %>"></div>
-          <div class="field"><label for="included_days">For op til (dage)</label><input type="number" id="included_days" name="included_days" min="1" value="<%= pkg.included_days %>"></div>
+          <div class="field"><label for="included_days">For op til (dage)</label><input type="number" id="included_days" name="included_days" min="0" max="365" value="<%= pkg.included_days %>"></div>
           <div class="field"><label for="extra_day_price">Pris pr. ekstra dag (kr.)</label><input type="number" id="extra_day_price" name="extra_day_price" min="0" value="<%= pkg.extra_day_price %>"></div>
           <div class="field"><label for="deposit">Depositum (kr.)</label><input type="number" id="deposit" name="deposit" min="0" value="<%= pkg.deposit %>"></div>
         </div>
-        <% if (pkg.separatePrice) { %><p class="small muted">Lejet enkeltvis koster indholdet <%= kr(pkg.separatePrice) %>.</p><% } %>
+        <p class="small muted">En lejepris på 0 betyder »Pris efter aftale« – så kræver opsætningen et tilbud. Et antal dage på 0 betyder »Lejeperiode efter aftale«, og så regnes der ikke ekstra dage.</p>
+        <% if (pkg.allPriced) { %><p class="small muted">Lejet enkeltvis koster indholdet <%= kr(pkg.separatePrice) %></p><% } %>
       </section>
       <section class="admin-card">
         <h2>Billede</h2>
         <% if (pkg.image_url) { %><img src="<%= pkg.image_url %>" alt="" style="border-radius:10px;margin-bottom:10px"><label class="check" style="margin-bottom:12px"><input type="checkbox" name="remove_image" value="1"><span>Fjern billedet (så bruges det første produktbillede)</span></label><% } %>
         <div class="field"><label for="image">Nyt billede</label><input type="file" id="image" name="image" accept="image/jpeg,image/png,image/webp"></div>
+        <div class="field"><label for="image_alt">Billedbeskrivelse</label><input type="text" id="image_alt" name="image_alt" value="<%= pkg.image_alt %>"><p class="hint">Beskriv kort, hvad billedet viser – til dem, der ikke kan se det. Ret beskrivelsen, når du skifter billede.</p></div>
+        <label class="check" style="margin-bottom:8px"><input type="checkbox" name="image_inspiration" value="1" <%= imageInspiration ? 'checked' : '' %>><span>Mærk som inspiration (ikke vores eget foto af opsætningen)</span></label>
+        <p class="small muted">Med flueben får billedet mærket »Inspiration« på hjemmesiden.<% if (seedImage) { %> Det nuværende billede er en tegning fra demo-indholdet og er altid mærket; fluebenet gælder et billede, du selv uploader.<% } %></p>
+      </section>
+      <section class="admin-card">
+        <h2>Anledninger</h2>
+        <fieldset style="border:0;padding:0;margin:0 0 14px"><legend class="legend" style="margin-bottom:6px">Vis opsætningen under</legend>
+          <div class="checks"><% occasions.forEach(function (o) { %><label class="check"><input type="checkbox" name="occasions" value="<%= o.id %>" <%= occasionIds.has(o.id) ? 'checked' : '' %>><span><%= o.name %></span></label><% }) %></div>
+        </fieldset>
+        <div class="field"><label for="occasion_id">Primær anledning</label><select id="occasion_id" name="occasion_id"><option value="">Ingen</option><% occasions.forEach(function (o) { %><option value="<%= o.id %>" <%= pkg.occasion_id === o.id ? 'selected' : '' %>><%= o.name %></option><% }) %></select>
+          <p class="hint">Bruges til brødkrummer, sæson og forsidens valg. Den primære anledning tæller altid med, også uden flueben. Vælger du »Ingen«, bliver den første afkrydsede anledning primær.</p></div>
       </section>
       <section class="admin-card">
         <h2>Visning</h2>
-        <div class="field"><label for="occasion_id">Anledning</label><select id="occasion_id" name="occasion_id"><option value="">Ingen</option><% occasions.forEach(function (o) { %><option value="<%= o.id %>" <%= pkg.occasion_id === o.id ? 'selected' : '' %>><%= o.name %></option><% }) %></select></div>
         <label class="check" style="margin-bottom:8px"><input type="checkbox" name="featured" value="1" <%= pkg.featured ? 'checked' : '' %>><span>Fremhæv på forsiden</span></label>
         <label class="check" style="margin-bottom:14px"><input type="checkbox" name="active" value="1" <%= pkg.active ? 'checked' : '' %>><span>Vis på hjemmesiden</span></label>
         <div class="row-2">
@@ -70,11 +99,11 @@
           <div class="field"><label for="slug">Webadresse</label><input type="text" id="slug" name="slug" value="<%= pkg.slug %>" placeholder="laves automatisk"></div>
         </div>
       </section>
-      <button class="btn btn-primary btn-block" type="submit"><%= pkg.id ? 'Gem pakke' : 'Opret pakke' %></button>
+      <button class="btn btn-primary btn-block" type="submit"><%= pkg.id ? 'Gem opsætning' : 'Opret opsætning' %></button>
     </div>
   </div>
 </form>
 <% if (pkg.id) { %>
-<form method="post" action="/admin/pakker/<%= pkg.id %>/slet" style="margin-top:24px"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-danger btn-small" type="submit">Slet pakke</button></form>
+<form method="post" action="/admin/pakker/<%= pkg.id %>/slet" style="margin-top:24px"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-danger btn-small" type="submit">Slet opsætning</button></form>
 <% } %>
 <%- include('_foot') %>

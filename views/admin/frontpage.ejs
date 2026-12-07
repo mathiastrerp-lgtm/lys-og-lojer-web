@@ -1,10 +1,28 @@
 <%- include('_head') %>
 <h1>Forside og anledninger</h1>
-<form method="post" action="/admin/forside">
+<% if (Object.keys(errors).length) { %><div class="flash flash-error" role="alert"><%= Object.values(errors).join(' ') %></div><% } %>
+<form method="post" enctype="multipart/form-data" action="/admin/forside">
   <input type="hidden" name="_csrf" value="<%= csrf %>">
   <section class="admin-card">
-    <h2>Hvilken sæson vises øverst?</h2>
-    <p class="small muted">Lige nu vises: <strong><%= current ? current.name : 'ingen' %></strong>. Logo, menu og knapper er de samme hele året – det er billedet, overskriften og de fremhævede produkter, der skifter.</p>
+    <h2>Forsidens store billede</h2>
+    <p class="small muted">Billedet øverst på forsiden er det samme hele året. Sæsonen har sin egen plads længere nede på forsiden.</p>
+    <% if (hero.image) { %><img src="<%= hero.image %>" alt="" style="border-radius:10px;margin-bottom:10px;max-width:420px"><% } %>
+    <% if (hero.own) { %>
+      <label class="check" style="margin-bottom:12px"><input type="checkbox" name="remove_hero_image" value="1"><span>Fjern billedet (så bruges standardbilledet igen)</span></label>
+    <% } else { %>
+      <p class="small muted">Lige nu vises standardbilledet. Det er en tegning og er mærket »Inspiration« på forsiden, indtil du uploader dit eget foto.</p>
+    <% } %>
+    <div class="field"><label for="hero_image">Nyt billede</label><input type="file" id="hero_image" name="hero_image" accept="image/jpeg,image/png,image/webp"><p class="hint">Bredt billede, gerne mindst 2000 px bredt. JPG, PNG eller WebP, højst 8 MB.</p></div>
+    <div class="field <%= errors.hero_image_alt ? 'has-error' : '' %>"><label for="hero_image_alt">Billedbeskrivelse</label>
+      <input type="text" id="hero_image_alt" name="hero_image_alt" value="<%= hero.alt %>" <%- errors.hero_image_alt ? 'aria-invalid="true" aria-describedby="hero_image_alt-fejl"' : '' %>>
+      <% if (errors.hero_image_alt) { %><p class="error" id="hero_image_alt-fejl"><%= errors.hero_image_alt %></p><% } %>
+      <p class="hint">Beskriv kort, hvad billedet viser – til dem, der ikke kan se det. Skriv en ny beskrivelse, når du skifter billede.</p></div>
+    <label class="check" style="margin-bottom:8px"><input type="checkbox" name="hero_image_inspiration" value="1" <%= hero.inspiration ? 'checked' : '' %>><span>Mærk som inspiration (ikke vores eget foto af opsætningen)</span></label>
+    <p class="small muted">Gælder et billede, du selv har uploadet. Med flueben får billedet mærket »Inspiration« på forsiden.</p>
+  </section>
+  <section class="admin-card">
+    <h2>Hvilken sæson vises på forsiden?</h2>
+    <p class="small muted">Lige nu vises: <strong><%= current ? current.name : 'ingen' %></strong>. Logo, menu og knapper er de samme hele året – det er sæsonens billede, overskrift og de fremhævede produkter, der skifter.</p>
     <div class="field" style="max-width:420px"><label for="frontpage_occasion">Forsidens sæson</label>
       <select id="frontpage_occasion" name="frontpage_occasion">
         <option value="auto" <%= choice === 'auto' ? 'selected' : '' %>>Automatisk efter dato</option>
@@ -26,9 +44,10 @@
 
 <div class="section-head" style="margin-top:40px"><h2 style="margin:0">Anledninger</h2><a class="btn btn-ghost btn-small" href="/admin/anledninger/ny">+ Ny anledning</a></div>
 <div class="table-wrap"><table class="table">
-  <thead><tr><th></th><th>Navn</th><th>Sæson</th><th>Knap</th><th>Synlig</th></tr></thead>
-  <tbody><% occasions.forEach(function (o) { %>
+  <thead><tr><th></th><th>Navn</th><th>Gruppe</th><th>Sæson</th><th>Knap</th><th>Synlig</th></tr></thead>
+  <tbody><% occasions.forEach(function (o) { const group = groups.find(function (g) { return g.slug === o.group_slug; }); %>
     <tr><td><% if (o.hero_image) { %><img class="thumb" src="<%= o.hero_image %>" alt=""><% } %></td><td><a href="/admin/anledninger/<%= o.id %>"><strong><%= o.name %></strong></a></td>
+      <td><%= group ? group.name : 'Ingen' %></td>
       <td><%= o.season_start && o.season_end ? `${o.season_start.split('-').reverse().join('/')} – ${o.season_end.split('-').reverse().join('/')}` : '–' %></td><td><%= o.button_label %></td><td><%= o.active ? 'Ja' : 'Skjult' %></td></tr>
   <% }) %></tbody>
 </table></div>

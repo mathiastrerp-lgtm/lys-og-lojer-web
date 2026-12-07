@@ -130,7 +130,7 @@ describe('færdige opsætninger', () => {
   test('forsiden har to indgange og viser opsætninger', async () => {
     const { agent } = setup();
     const res = await agent.get('/').expect(200);
-    assert.match(res.text, /Lej pynt til haven, indgangen og festen/);
+    assert.match(res.text, /Lej dekorationer til fest og erhverv i Roskilde/); // ny standardoverskrift i version 3
     assert.match(res.text, /Se færdige opsætninger/);
     assert.match(res.text, /Find pynt enkeltvis/);
     assert.match(res.text, /Pynt til firmaets indgang/);
@@ -312,7 +312,7 @@ describe('priser og sæson', () => {
     assert.equal(frontpageOccasion(db, '2027-01-03').slug, 'paaske'); // næste sæson efter jul
     assert.equal(frontpageOccasion(db, '2027-03-20').slug, 'paaske');
     assert.equal(frontpageOccasion(db, '2027-10-01').slug, 'halloween');
-    assert.equal(frontpageOccasion(db, '2027-06-01').slug, 'fest');
+    assert.equal(frontpageOccasion(db, '2027-06-01').slug, 'sommer'); // sommersæsonen hører nu til »Have og sommer«
     const hal = db.get("SELECT id FROM occasions WHERE slug = 'halloween'").id;
     db.setSetting('frontpage_occasion', String(hal));
     assert.equal(frontpageOccasion(db, '2026-12-07').slug, 'halloween');

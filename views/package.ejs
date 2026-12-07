@@ -71,7 +71,7 @@
         <% if (pkg.space_needed) { %><div><dt>Plads</dt><dd><%= pkg.space_needed %></dd></div><% } %>
         <div><dt>Strøm</dt><dd><%= pkg.power_needed || (pkg.needsPower ? 'Kræver strøm – se de enkelte dele' : 'Kræver ikke strøm') %></dd></div>
         <% if (pkg.setup_time) { %><div><dt>Opsætning</dt><dd><%= pkg.setup_time %></dd></div><% } %>
-        <div><dt>Vejr</dt><dd><%= pkg.weatherproof ? 'Tåler regn og frost' : 'Noget af pynten skal stå i ly – se de enkelte dele' %></dd></div>
+        <div><dt>Vejr</dt><dd><%= pkg.weatherLabel %></dd></div>
         <% pkg.items.filter(function (i) { return i.clearance; }).forEach(function (i) { %><div><dt>Fri passage</dt><dd><%= i.name %>: <%= i.clearance %></dd></div><% }) %>
         <div><dt>Mål</dt><dd><ul class="plain"><% pkg.items.forEach(function (i) { %><li><strong><%= i.name %>:</strong> <%= i.dimensions || 'Spørg os' %></li><% }) %></ul></dd></div>
       </dl>

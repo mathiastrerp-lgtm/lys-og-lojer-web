@@ -20,8 +20,11 @@
         <h2>Billeder</h2>
         <% if (occ.hero_image) { %><img src="<%= occ.hero_image %>" alt="" style="border-radius:10px;margin-bottom:8px"><% } %>
         <div class="field"><label for="hero_image">Stort billede øverst på forsiden</label><input type="file" id="hero_image" name="hero_image" accept="image/jpeg,image/png,image/webp"><p class="hint">Bredt billede, gerne mindst 2000 px bredt. Hold motivet i højre side.</p></div>
+        <label class="check" style="margin-bottom:16px"><input type="checkbox" name="hero_image_inspiration" value="1" <%= inspiration.hero_image ? 'checked' : '' %>><span>Mærk det store billede som inspiration (ikke vores eget foto)</span></label>
         <% if (occ.card_image) { %><img src="<%= occ.card_image %>" alt="" style="border-radius:10px;margin-bottom:8px;max-width:200px"><% } %>
         <div class="field"><label for="card_image">Billede på anledningskortet</label><input type="file" id="card_image" name="card_image" accept="image/jpeg,image/png,image/webp"></div>
+        <label class="check" style="margin-bottom:8px"><input type="checkbox" name="card_image_inspiration" value="1" <%= inspiration.card_image ? 'checked' : '' %>><span>Mærk kortets billede som inspiration (ikke vores eget foto)</span></label>
+        <p class="small muted">Fluebenene gælder billeder, du selv har uploadet. Tegningerne fra demo-indholdet er altid mærket »Inspiration«.</p>
       </section>
       <section class="admin-card">
         <h2>Sæson</h2>
@@ -30,6 +33,11 @@
           <div class="field"><label for="season_start">Fra</label><input type="text" id="season_start" name="season_start" value="<%= occ.season_start %>" placeholder="11-01" pattern="\d{2}-\d{2}"></div>
           <div class="field"><label for="season_end">Til</label><input type="text" id="season_end" name="season_end" value="<%= occ.season_end %>" placeholder="12-31" pattern="\d{2}-\d{2}"></div>
         </div>
+      </section>
+      <section class="admin-card">
+        <h2>Visning</h2>
+        <div class="field"><label for="group_slug">Gruppe</label><select id="group_slug" name="group_slug"><option value="">Ingen</option><% groups.forEach(function (g) { %><option value="<%= g.slug %>" <%= occ.group_slug === g.slug ? 'selected' : '' %>><%= g.name %></option><% }) %></select>
+          <p class="hint">Gruppen bestemmer, hvor anledningen og dens produkter og opsætninger vises i filtre og på forsiden. Uden gruppe vises anledningen ikke under nogen af de fem grupper.</p></div>
         <label class="check" style="margin-bottom:14px"><input type="checkbox" name="active" value="1" <%= occ.active ? 'checked' : '' %>><span>Vis på hjemmesiden</span></label>
         <div class="row-2">
           <div class="field"><label for="sort">Rækkefølge</label><input type="number" id="sort" name="sort" value="<%= occ.sort %>"></div>
@@ -41,6 +49,10 @@
   </div>
 </form>
 <% if (occ.id) { %>
-<form method="post" action="/admin/anledninger/<%= occ.id %>/slet" style="margin-top:24px"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-danger btn-small" type="submit">Slet anledning</button></form>
+<form method="post" action="/admin/anledninger/<%= occ.id %>/slet" style="margin-top:24px">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <button class="btn btn-danger btn-small" type="submit">Slet anledning</button>
+  <span class="small muted">Produkter og opsætninger bliver ikke slettet. Opsætninger med denne anledning som primær får deres næste anledning som primær.</span>
+</form>
 <% } %>
 <%- include('_foot') %>

@@ -1,6 +1,7 @@
 'use strict';
 // Ledighed: bekræftede (og afsluttede) forespørgsler reserverer det aftalte antal i deres periode.
-const { addDays } = require('./format');
+// En forespørgsel uden kendt dato (start_date = '') reserverer intet, og uden en gyldig periode er svaret altid tomt.
+const { addDays, parseDate } = require('./format');
 
 const RESERVING_STATUSES = ['bekraeftet', 'afsluttet'];
 
@@ -15,11 +16,19 @@ function requiredByProduct(lines) {
   return need;
 }
 
+// Er begge datoer gyldige? Mangler en af dem, kan der ikke regnes ledighed.
+function hasPeriod(start, end) {
+  return !!parseDate(start) && !!parseDate(end);
+}
+
 // Største antal af hvert produkt, der er reserveret på en enkelt dag i perioden.
+// Tomt resultat, når en dato mangler. Rækker uden startdato tæller aldrig med.
 function peakReserved(db, start, end, { excludeInquiryId = 0 } = {}) {
+  if (!hasPeriod(start, end)) return new Map();
   const inquiries = db.all(
     `SELECT id, start_date, end_date FROM inquiries
      WHERE status IN (${RESERVING_STATUSES.map((s) => `'${s}'`).join(',')})
+       AND start_date != '' AND end_date != ''
        AND start_date <= :end AND end_date >= :start AND id != :exclude`,
     { start, end, exclude: excludeInquiryId },
   );
@@ -48,9 +57,9 @@ function peakReserved(db, start, end, { excludeInquiryId = 0 } = {}) {
   return peak;
 }
 
-// Returnerer de produkter, hvor der ikke er nok ledige i perioden.
+// Returnerer de produkter, hvor der ikke er nok ledige i perioden. Tomt resultat, når en dato mangler.
 function findConflicts(db, need, start, end, opts = {}) {
-  if (!need.size) return [];
+  if (!need.size || !hasPeriod(start, end)) return [];
   const reserved = peakReserved(db, start, end, opts);
   const products = db.all(`SELECT id, name, quantity FROM products WHERE id IN (${[...need.keys()].join(',')})`);
   const conflicts = [];

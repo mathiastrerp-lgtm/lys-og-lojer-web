@@ -13,23 +13,32 @@
         <div class="field"><label for="description">Lang beskrivelse</label><textarea id="description" name="description" rows="6"><%= product.description %></textarea><p class="hint">Lav en tom linje mellem afsnit.</p></div>
         <div class="field"><label for="dimensions">Mål</label><input type="text" id="dimensions" name="dimensions" value="<%= product.dimensions %>" placeholder="Højde 150 cm · bredde 45 cm"></div>
         <div class="field"><label for="includes">Det følger med</label><textarea id="includes" name="includes" rows="4"><%= product.includes %></textarea><p class="hint">Én ting pr. linje.</p></div>
+        <div class="field"><label for="keywords">Søgeord</label><input type="text" id="keywords" name="keywords" value="<%= product.keywords %>" placeholder="fotovæg, backdrop, baggrund til billeder"><p class="hint">Ord, kunden kan finde produktet med i søgningen. Adskil dem med komma.</p></div>
       </section>
       <section class="admin-card" id="billeder">
         <h2>Billeder</h2>
         <p class="small muted">Brug gerne billeder af pynten i brug – fx foran et hus – så kunden kan se størrelsen. Det første billede bruges på kortet.</p>
         <% if (product.images.length) { %>
           <div class="img-list" style="margin-bottom:16px">
-            <% product.images.forEach(function (img) { %>
+            <%# Hvert billede har de samme felter. Nummeret i aria-label siger, hvilket billede feltet hører til. %>
+            <% product.images.forEach(function (img, n) { const billede = 'billede ' + (n + 1); %>
               <figure>
                 <img src="<%= img.url %>" alt="">
-                <div class="field" style="margin:8px 0 6px"><label for="alt_<%= img.id %>" class="small">Billedtekst</label><input type="text" id="alt_<%= img.id %>" name="alt_<%= img.id %>" value="<%= img.alt %>"></div>
-                <div class="field" style="margin:0 0 6px"><label for="sort_<%= img.id %>" class="small">Rækkefølge</label><input type="number" id="sort_<%= img.id %>" name="sort_<%= img.id %>" value="<%= img.sort %>"></div>
-                <button class="btn-link" type="submit" formaction="/admin/produkter/<%= product.id %>/billeder/<%= img.id %>/slet" formenctype="application/x-www-form-urlencoded" formnovalidate>Slet billede</button>
+                <div class="field" style="margin:8px 0 6px"><label for="alt_<%= img.id %>" class="small">Billedtekst</label><input type="text" id="alt_<%= img.id %>" name="alt_<%= img.id %>" value="<%= img.alt %>" aria-label="Billedtekst – <%= billede %>"></div>
+                <div class="field" style="margin:0 0 6px"><label for="sort_<%= img.id %>" class="small">Rækkefølge</label><input type="number" id="sort_<%= img.id %>" name="sort_<%= img.id %>" value="<%= img.sort %>" aria-label="Rækkefølge – <%= billede %>"></div>
+                <% if (isSeedImage(img.url)) { %>
+                  <p class="small muted">Tegning fra demo-indholdet – altid mærket som inspiration.</p>
+                <% } else { %>
+                  <label class="check small" style="margin-bottom:8px"><input type="checkbox" name="insp_<%= img.id %>" value="1" <%= img.inspiration ? 'checked' : '' %> aria-label="Mærket som inspiration – <%= billede %>"><span>Mærket som inspiration</span></label>
+                <% } %>
+                <button class="btn-link" type="submit" formaction="/admin/produkter/<%= product.id %>/billeder/<%= img.id %>/slet" formenctype="application/x-www-form-urlencoded" formnovalidate aria-label="Slet <%= billede %>">Slet billede</button>
               </figure>
             <% }) %>
           </div>
         <% } %>
         <div class="field"><label for="images">Tilføj billeder</label><input type="file" id="images" name="images" accept="image/jpeg,image/png,image/webp" multiple><p class="hint">JPG, PNG eller WebP, højst 8 MB pr. billede.</p></div>
+        <label class="check" style="margin-bottom:8px"><input type="checkbox" name="images_inspiration" value="1"><span>Mærk som inspiration (ikke vores eget foto af opsætningen)</span></label>
+        <p class="small muted">Gælder de billeder, du uploader nu. Med flueben får de mærket »Inspiration« på hjemmesiden. Mærket kan rettes for hvert billede bagefter.</p>
       </section>
     </div>
     <div>
@@ -37,16 +46,17 @@
         <h2>Pris og lager</h2>
         <div class="row-2">
           <div class="field"><label for="price">Lejepris (kr.)</label><input type="number" id="price" name="price" min="0" value="<%= product.price %>"></div>
-          <div class="field"><label for="included_days">For op til (dage)</label><input type="number" id="included_days" name="included_days" min="1" value="<%= product.included_days %>"></div>
+          <div class="field"><label for="included_days">For op til (dage)</label><input type="number" id="included_days" name="included_days" min="0" max="365" value="<%= product.included_days %>"></div>
           <div class="field"><label for="extra_day_price">Pris pr. ekstra dag (kr.)</label><input type="number" id="extra_day_price" name="extra_day_price" min="0" value="<%= product.extra_day_price %>"></div>
           <div class="field"><label for="deposit">Depositum (kr.)</label><input type="number" id="deposit" name="deposit" min="0" value="<%= product.deposit %>"></div>
         </div>
+        <p class="small muted">En lejepris på 0 betyder »Pris efter aftale« – så kræver produktet et tilbud. Et antal dage på 0 betyder »Lejeperiode efter aftale«, og så regnes der ikke ekstra dage.</p>
         <div class="field"><label for="quantity">Antal på lager</label><input type="number" id="quantity" name="quantity" min="0" value="<%= product.quantity %>"><p class="hint">Bekræftede bookinger kan aldrig overstige dette antal.</p></div>
       </section>
       <section class="admin-card">
         <h2>Praktisk</h2>
         <div class="field"><label for="placement">Placering</label><select id="placement" name="placement"><% Object.entries(PLACEMENTS).forEach(function ([k, v]) { %><option value="<%= k %>" <%= product.placement === k ? 'selected' : '' %>><%= v %></option><% }) %></select></div>
-        <label class="check" style="margin-bottom:10px"><input type="checkbox" name="weatherproof" value="1" <%= product.weatherproof ? 'checked' : '' %>><span>Tåler regn og frost</span></label>
+        <label class="check" style="margin-bottom:10px"><input type="checkbox" name="weatherproof" value="1" <%= product.weatherproof ? 'checked' : '' %>><span>Tåler regn</span></label>
         <div class="field"><label for="clearance">Fri passage</label><input type="text" id="clearance" name="clearance" value="<%= product.clearance %>" placeholder="Fx 140 cm i bredden og 200 cm i højden"><p class="hint">Kun relevant for buer, porte o.l.</p></div>
         <label class="check" style="margin-bottom:10px"><input type="checkbox" name="needs_power" value="1" <%= product.needs_power ? 'checked' : '' %>><span>Kræver strøm</span></label>
         <div class="field"><label for="power_note">Om strøm</label><input type="text" id="power_note" name="power_note" value="<%= product.power_note %>" placeholder="Kræver en udendørs stikkontakt inden for 10 m"></div>
