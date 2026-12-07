@@ -73,8 +73,13 @@ module.exports = (h) => {
 
   const place = (x, y, s, body) => `<g transform="translate(${n(x)} ${n(y)}) scale(${s})">${body}</g>`;
   const shadow = (rx, ry = 7, o = 0.16, x = 0) => `<ellipse cx="${x}" cy="1" rx="${rx}" ry="${ry}" fill="#000" opacity="${o}"/>`;
-  // Personen fra hovedscriptet (1,8 m) i samme mål som resten af tegningen.
-  const human = (x, y, s) => place(x, y, n((s * 200) / 181.1), h.person(0, 0));
+  // Personen fra hovedscriptet (326 enheder = 1,8 m) i samme mål som resten af tegningen.
+  // Kun silhuetten skaleres; mærket »1,8 m« beholder hovedscriptets størrelse og plads under
+  // fødderne, så det ikke fylder mere her end på de øvrige produktbilleder.
+  function human(x, y, s) {
+    const label = (h.person(Math.round(x), Math.round(y)).match(/<text[\s\S]*$/) || [''])[0];
+    return place(x, y, ((s * 200) / 181.1).toFixed(3), h.person(0, 0, '').replace(/\s*<text[\s\S]*$/, '')) + label;
+  }
 
   // ---------- Blomster og småting ----------
 
@@ -401,7 +406,7 @@ module.exports = (h) => {
     return `<path d="${d}" fill="${t('#f4c3d0')}"/>`;
   }
   // Lysende gaveæske fra hovedscriptet. (x, y) er nederste venstre hjørne, w bredden.
-  const gift = (x, y, w, c) => place(x, y - (w / 110) * 92, n(w / 110), h.giftBox(0, 0, 110, 92, c));
+  const gift = (x, y, w, c) => place(x, y - (w / 110) * 92, (w / 110).toFixed(3), h.giftBox(0, 0, 110, 92, c));
   const SIGN = 'font-family="Georgia, \'Times New Roman\', serif" font-weight="700" text-anchor="middle"';
 
   // ---------- Caféens indgang ----------
@@ -475,10 +480,11 @@ module.exports = (h) => {
     if (season === 'foraar') {
       o += petals(2, 26, td) + planter(426, 794, 1, season, 0, td) + planter(774, 794, 1, season, 1, td) + doorWreath(600, 462, 34, 'foraar', td);
     } else if (season === 'sommer') {
-      o += frameGarland(600, 264, 236, 200, 150, 1, td) + planter(426, 794, 1, season, 0, td) + planter(774, 794, 1, season, 1, td);
+      o += frameGarland(600, 264, 226, 200, 150, 1, td) + planter(426, 794, 1, season, 0, td) + planter(774, 794, 1, season, 1, td);
     } else if (aut) {
       o += litter(3, 16, 20, 1180, 772, 790, 15, td) + planter(426, 794, 1, season, 0, td) + planter(774, 794, 1, season, 1, td) + doorWreath(600, 462, 34, 'efteraar', td);
-      o += h.pumpkin(508, 739, 0.32) + h.pumpkin(690, 742, 0.27) + h.pumpkin(704, 806, 0.36);
+      // Sættet er på fem lygter: to på trinnet, to på fortovet foran og én på bænken.
+      o += h.pumpkin(916, 673, 0.29) + h.pumpkin(508, 739, 0.32) + h.pumpkin(690, 742, 0.27) + h.pumpkin(704, 806, 0.36) + h.pumpkin(468, 812, 0.3);
       o += litter(4, 34, 10, 1190, 800, 890, 17, td) + litter(6, 5, 486, 716, 754, 764, 13, td);
     } else {
       o += snowCap(52, 1148, 150, 10) + snowCap(84, 420, 244, 11) + snowCap(784, 1120, 244, 11) + snowCap(92, 408, 640, 8) + snowCap(792, 1108, 640, 8) +
@@ -551,7 +557,7 @@ module.exports = (h) => {
     // Lidt pynt udenfor: sættets to kummer eller grantræer, og vejret.
     if (jul) {
       o += snowGround(790) + `<ellipse cx="600" cy="812" rx="470" ry="70" fill="url(#halo)" opacity=".8"/>` + snowCap(124, 1076, 704, 14) + snowCap(250, 950, 53, 10);
-      o += firPot(92, 794, 1.25, 1, { t: td, snow: true }) + firPot(1108, 794, 1.25, 0, { t: td, snow: true }) + snowfall(9, 90);
+      o += firPot(100, 794, 1.25, 1, { t: td, snow: true }) + firPot(1100, 794, 1.25, 0, { t: td, snow: true }) + snowfall(9, 90);
     } else {
       o += pavement(t);
       if (aut) o += litter(12, 30, 10, 1190, 796, 890, 18, td);
@@ -564,7 +570,7 @@ module.exports = (h) => {
         for (let i = 1; i <= 6; i++) pts.push([1054 + Math.sin(i * 1.7) * 3, 186 + 19 * i]);
         o += garland(pts, 1.25, 78, td);
       }
-      o += planter(92, 794, 1.25, season, 1, td) + planter(1108, 794, 1.25, season, 0, td);
+      o += planter(100, 794, 1.25, season, 1, td) + planter(1100, 794, 1.25, season, 0, td);
     }
     return o;
   }
@@ -636,7 +642,7 @@ module.exports = (h) => {
       `<rect x="1062" y="640" width="128" height="52" rx="14" fill="${t('#7f9687')}"/><rect x="1056" y="610" width="22" height="80" rx="10" fill="${t('#748b7c')}"/><rect x="1174" y="610" width="22" height="80" rx="10" fill="${t('#748b7c')}"/>`;
 
     // Årstidens dekoration på skranken og på gulvet ved skranken.
-    const dx = 552, dy = 478, fx = 372, fy = 742;
+    const dx = 618, dy = 478, fx = 372, fy = 742;
     const floorShadow = `<ellipse cx="${fx}" cy="${fy + 2}" rx="78" ry="8" fill="#000" opacity=".14"/>`;
     if (season === 'foraar') {
       const P = painter();
@@ -653,7 +659,7 @@ module.exports = (h) => {
       o += floorShadow + potted(fx, fy, 92, 132, '#8a6b55', 210, 'efteraar', 13, 15, t) + heatherPot(fx - 158, fy + 6, 54, '#a45c9c', 41, t) + P.svg();
       o += potted(dx, dy, 46, 52, '#8a6b55', 80, 'efteraar', 7, 11, t);
     } else {
-      o += place(670, 300, 0.8, h.wreath(0, 0, 70));
+      o += place(670, 284, 0.8, h.wreath(0, 0, 70));
       o += `<ellipse cx="${fx}" cy="${fy + 2}" rx="150" ry="10" fill="#000" opacity=".16"/><ellipse cx="${fx}" cy="560" rx="230" ry="230" fill="url(#halo)" opacity=".5"/>` +
         h.tree(fx, fy - 334, 0.95) + gift(fx - 150, fy + 12, 84, '#c8243a') + gift(fx + 62, fy + 16, 72, '#3b5bb5') + gift(fx - 52, fy + 22, 58, '#2f7a4a');
       // Juledekoration: to bloklys med gran og røde bær.
@@ -700,14 +706,14 @@ module.exports = (h) => {
     indgang: {
       foraar: 'Caféindgang om foråret med to plantekummer med påskeliljer og tulipaner og en forårskrans på døren',
       sommer: 'Caféindgang om sommeren med to plantekummer med sommerblomster og en blomsterguirlande om døren',
-      efteraar: 'Caféindgang om efteråret med plantekummer med lyng og græskar, efterårskrans på døren og græskarlygter på trinnet',
-      jul: 'Caféindgang en vinteraften med to grantræer med lys i krukker, julekrans med lys på døren og lysende gaveæsker i sneen',
+      efteraar: 'Caféindgang om efteråret med to plantekummer med lyng og græskar, en efterårskrans på døren og fem græskarlygter',
+      jul: 'Caféindgang en vinteraften i sne med to grantræer med lys i krukker, en julekrans med lys på døren og tre lysende gaveæsker',
     },
     vindue: {
-      foraar: 'Butiksvindue om foråret med grene med påskeæg og forårsblomster i udstillingen',
-      sommer: 'Butiksvindue om sommeren med buketter af sommerblomster i udstillingen og en blomsterguirlande over ruden',
-      efteraar: 'Butiksvindue om efteråret med græskar, lyng og efterårsløv i udstillingen',
-      jul: 'Butiksvindue en vinteraften med juletræ, gaver og lyskæde i udstillingen og sne på fortovet',
+      foraar: 'Butiksvindue om foråret med grene med påskeæg og forårsblomster i udstillingen og to plantekummer med forårsblomster foran',
+      sommer: 'Butiksvindue om sommeren med buketter af sommerblomster i udstillingen, en blomsterguirlande over ruden og to plantekummer foran',
+      efteraar: 'Butiksvindue om efteråret med græskar, lyng og efterårsløv i udstillingen og to plantekummer med lyng og græskar foran',
+      jul: 'Butiksvindue en vinteraften med juletræ, gaver og lyskæde i udstillingen, to grantræer med lys foran og sne på fortovet',
     },
     reception: {
       foraar: 'Reception om foråret med en forårsbuket på skranken og blomstrende grene i en gulvvase',

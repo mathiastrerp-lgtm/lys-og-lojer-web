@@ -463,7 +463,7 @@ module.exports = (h) => {
     const s = 1.811; // samme målestok som h.person: 326 px = 1,8 m
     let o = hall({ floorY: 752, s, time: 'evening', windows: [150, 1050], lamps: [[330, 140, 2.2], [870, 140, 2.2]] });
     o += fotobaggrund(600, 774, s);
-    o += person(508, 814) + person(672, 820);
+    o += person(508, 814) + person(672, 820, ''); // målet står kun under den ene
     return defs() + o;
   }
 
@@ -486,16 +486,16 @@ module.exports = (h) => {
     for (const dy of [26, 60, 104, 160]) { const hw = 100 + (dy / (H - gy)) * 150; joints += `M${n1(600 - hw)} ${gy + dy}H${n1(600 + hw)}`; }
     o += `<path d="${joints}" stroke="#c9bb9f" stroke-width="2.5" fill="none"/><path d="M490 ${gy + 16}L350 ${H}M710 ${gy + 16}L850 ${H}" stroke="#c2b497" stroke-width="5"/>`;
     o += at(600, gy, sf, TRIN);
-    for (const [x, r] of [[372, 42], [828, 42], [70, 34], [1130, 34]]) o += `<ellipse cx="${x}" cy="${gy + 6}" rx="${r * 1.1}" ry="9" fill="#3a2a1a" opacity=".18"/><circle cx="${x}" cy="${gy - r + 8}" r="${r}" fill="#4f7d55"/><circle cx="${x - r * 0.3}" cy="${gy - r * 1.25 + 8}" r="${r * 0.5}" fill="#5f8f66"/>`;
+    for (const [x, r] of [[188, 44], [1012, 44]]) o += `<ellipse cx="${x}" cy="${gy + 6}" rx="${r * 1.1}" ry="9" fill="#3a2a1a" opacity=".18"/><circle cx="${x}" cy="${gy - r + 8}" r="${r}" fill="#4f7d55"/><circle cx="${x - r * 0.3}" cy="${gy - r * 1.25 + 8}" r="${r * 0.5}" fill="#5f8f66"/>`;
     o += bue(600, 806, 1.811);
-    o += person(886, 816);
+    o += person(872, 816);
     return defs(brickPattern(sf)) + o;
   }
 
   function bryllupsbueHave() {
     const rnd = rng(77);
     let o = `<rect width="${W}" height="470" fill="url(#day)"/>`;
-    o += roundTree(1010, 400, 96, '#7fae6b') + roundTree(1160, 400, 70, '#6c9f62') + roundTree(520, 395, 60, '#86b674') + roundTree(-10, 400, 80, '#6c9f62');
+    o += roundTree(1010, 400, 96, '#7fae6b') + roundTree(1160, 400, 70, '#6c9f62') + roundTree(872, 395, 58, '#86b674') + roundTree(-10, 400, 80, '#6c9f62');
     o += at(96, 148, 0.56, house({ x: 0, y: 170, w: 480, h: 300, wall: '#ead9a6', roof: '#9b4a3a', lit: '#cfe4ee' }));
     o += hedge(0, W, 352, 450, '#4f8454');
     o += grass(440, '#93bd72', '#86b266');
@@ -517,7 +517,7 @@ module.exports = (h) => {
   }
 
   function konfirmationBorde() {
-    let o = hall({ floorY: 330, s: 1.15, time: 'day', windows: [135, 395, 655], doorX: 1050, lamps: [[250, 92, 1.7], [600, 92, 1.7], [950, 92, 1.7]], fan: 1.55 });
+    let o = hall({ floorY: 330, s: 1.15, time: 'day', windows: [135, 395, 655], doorX: 1050, lamps: [[265, 92, 1.7], [525, 92, 1.7], [785, 92, 1.7]], fan: 1.55 });
     o += skilt(890, 348, 1.2);
     // otte borde i rækker på 3, 2 og 3 – de forreste er tættest på og derfor størst
     for (const x of [150, 428, 706]) o += roundTable(x, 452, 1.2, { k: 0.3 });
@@ -529,7 +529,7 @@ module.exports = (h) => {
   function festpakkeFotobaggrund() {
     let o = hall({ floorY: 346, s: 1.15, time: 'evening', windows: [140], doorX: 1046, lamps: [[300, 86, 1.7], [900, 86, 1.7]], fan: 1.6 });
     o += fotobaggrund(600, 360, 1.15);
-    o += skilt(790, 364, 1.2);
+    o += skilt(846, 364, 1.2);
     // otte borde i rækker på 2, 4 og 2, så der er fri plads foran fotobaggrunden
     for (const x of [215, 985]) o += roundTable(x, 444, 1.14, { k: 0.3 });
     for (const x of [150, 450, 750, 1050]) o += roundTable(x, 588, 1.3, { k: 0.34 });
@@ -545,9 +545,7 @@ module.exports = (h) => {
     o += grass(430, '#8fb46d', '#82a862');
     // sti fra velkomstområdet gennem buen og hen til bordene
     o += '<path d="M676 466Q652 560 606 648Q520 800 320 900H905Q850 780 794 648Q760 552 724 466Z" fill="#e3d6bd"/>';
-    // bordene bagved, under en lyskæde
-    o += '<rect x="356" y="262" width="6" height="200" fill="#5b4636"/><rect x="1168" y="262" width="6" height="210" fill="#5b4636"/>';
-    o += strand(359, 266, 1171, 266, 26, 40, { r: 4.5, halo: 16 });
+    // bordene bagved (ingen lyskæde her – den er ikke med i bryllupspakken)
     for (const [x, y, s] of [[420, 462, 0.84], [1056, 458, 0.82], [912, 466, 0.86], [446, 536, 1.0], [984, 542, 1.02], [1140, 554, 1.06]]) o += roundTable(x, y, s, { k: 0.26, plates: false });
     o += bue(700, 648, 1.45);
     // velkomstområdet forrest
