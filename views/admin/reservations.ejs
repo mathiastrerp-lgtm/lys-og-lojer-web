@@ -1,0 +1,26 @@
+<%- include('_head') %>
+<h1>Reservationer og ledighed</h1>
+<p class="muted">Bekræftede forespørgsler reserverer pynten. Vælg en periode for at se, hvor mange der er ledige på den travleste dag.</p>
+<form class="admin-card" method="get" style="display:flex;gap:14px;flex-wrap:wrap;align-items:end">
+  <div class="field" style="margin:0"><label for="fra">Fra</label><input type="date" id="fra" name="fra" value="<%= from %>"></div>
+  <div class="field" style="margin:0"><label for="til">Til</label><input type="date" id="til" name="til" value="<%= to %>"></div>
+  <button class="btn btn-primary" type="submit">Vis</button>
+</form>
+<h2>Bekræftede bookinger i perioden</h2>
+<% if (!bookings.length) { %><div class="admin-card"><p style="margin:0">Ingen bekræftede bookinger i perioden.</p></div><% } else { %>
+<div class="table-wrap" style="margin-bottom:28px"><table class="table">
+  <thead><tr><th>Periode</th><th>Nummer</th><th>Kunde</th><th>Pynt</th><th>Hent/lever</th></tr></thead>
+  <tbody><% bookings.forEach(function (b) { %>
+    <tr><td style="white-space:nowrap"><%= shortDate(b.start_date) %> – <%= shortDate(b.end_date) %></td><td><a href="/admin/forespoergsler/<%= b.id %>"><%= b.ref %></a> <span class="status status-<%= b.status %>"><%= b.statusLabel %></span></td><td><%= b.name %></td>
+      <td class="small"><%= b.items.map(function (it) { return it.quantity + ' × ' + it.name; }).join(', ') %></td><td><%= b.fulfilment === 'levering' ? `Levering: ${b.address}, ${b.postcode} ${b.city}` : 'Afhentning' %></td></tr>
+  <% }) %></tbody>
+</table></div>
+<% } %>
+<h2>Ledighed pr. produkt</h2>
+<div class="table-wrap"><table class="table">
+  <thead><tr><th>Produkt</th><th class="num">På lager</th><th class="num">Reserveret (højst)</th><th class="num">Ledige</th></tr></thead>
+  <tbody><% products.forEach(function (p) { %>
+    <tr><td><a href="/admin/produkter/<%= p.id %>"><%= p.name %></a><% if (!p.active) { %> <span class="small muted">(skjult)</span><% } %></td><td class="num"><%= p.quantity %></td><td class="num"><%= p.reserved %></td><td class="num"><strong style="color:<%= p.free === 0 ? 'var(--danger)' : 'inherit' %>"><%= p.free %></strong></td></tr>
+  <% }) %></tbody>
+</table></div>
+<%- include('_foot') %>

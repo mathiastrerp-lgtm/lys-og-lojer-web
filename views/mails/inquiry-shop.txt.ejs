@@ -1,0 +1,10 @@
+Ny lejeforespørgsel <%- inquiry.ref %>
+
+Navn: <%- inquiry.name %>
+Mail: <%- inquiry.email %>
+Telefon: <%- inquiry.phone %>
+
+<%- include('_summary.txt.ejs') %>
+<% if (inquiry.message) { %>Besked fra kunden: <%- inquiry.message %>
+<% } %>
+Se og behandl forespørgslen i administrationen under Forespørgsler.

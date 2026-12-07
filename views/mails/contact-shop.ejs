@@ -1,0 +1,5 @@
+<%- include('_layout-top') %>
+<h1 style="font-family:Georgia,serif;font-size:22px;margin:0 0 12px">Ny besked: <%= msg.topic %></h1>
+<p><strong><%= msg.name %></strong><br><a href="mailto:<%= msg.email %>"><%= msg.email %></a><% if (msg.phone) { %> · <%= msg.phone %><% } %></p>
+<p style="white-space:pre-line"><%= msg.message %></p>
+<%- include('_layout-bottom') %>

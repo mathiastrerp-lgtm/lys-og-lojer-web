@@ -1,0 +1,35 @@
+<%- include('_head') %>
+<h1>Forside og anledninger</h1>
+<form method="post" action="/admin/forside">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <section class="admin-card">
+    <h2>Hvilken sæson vises øverst?</h2>
+    <p class="small muted">Lige nu vises: <strong><%= current ? current.name : 'ingen' %></strong>. Logo, menu og knapper er de samme hele året – det er billedet, overskriften og de fremhævede produkter, der skifter.</p>
+    <div class="field" style="max-width:420px"><label for="frontpage_occasion">Forsidens sæson</label>
+      <select id="frontpage_occasion" name="frontpage_occasion">
+        <option value="auto" <%= choice === 'auto' ? 'selected' : '' %>>Automatisk efter dato</option>
+        <% occasions.forEach(function (o) { %><option value="<%= o.id %>" <%= choice === String(o.id) ? 'selected' : '' %>><%= o.name %></option><% }) %>
+      </select>
+    </div>
+  </section>
+  <section class="admin-card">
+    <h2>Fremhævede produkter</h2>
+    <p class="small muted">Forsiden viser de fremhævede produkter fra den aktuelle sæson.</p>
+    <div class="checks"><% products.forEach(function (p) { %><label class="check"><input type="checkbox" name="featured_products" value="<%= p.id %>" <%= p.featured ? 'checked' : '' %>><span><%= p.name %> <span class="small muted">(<%= p.occasions.map(function (o) { return o.name; }).join(', ') || 'ingen anledning' %>)</span></span></label><% }) %></div>
+  </section>
+  <section class="admin-card">
+    <h2>Fremhævede pyntpakker</h2>
+    <div class="checks"><% packages.forEach(function (p) { %><label class="check"><input type="checkbox" name="featured_packages" value="<%= p.id %>" <%= p.featured ? 'checked' : '' %>><span><%= p.name %></span></label><% }) %></div>
+  </section>
+  <button class="btn btn-primary" type="submit">Gem forsiden</button>
+</form>
+
+<div class="section-head" style="margin-top:40px"><h2 style="margin:0">Anledninger</h2><a class="btn btn-ghost btn-small" href="/admin/anledninger/ny">+ Ny anledning</a></div>
+<div class="table-wrap"><table class="table">
+  <thead><tr><th></th><th>Navn</th><th>Sæson</th><th>Knap</th><th>Synlig</th></tr></thead>
+  <tbody><% occasions.forEach(function (o) { %>
+    <tr><td><% if (o.hero_image) { %><img class="thumb" src="<%= o.hero_image %>" alt=""><% } %></td><td><a href="/admin/anledninger/<%= o.id %>"><strong><%= o.name %></strong></a></td>
+      <td><%= o.season_start && o.season_end ? `${o.season_start.split('-').reverse().join('/')} – ${o.season_end.split('-').reverse().join('/')}` : '–' %></td><td><%= o.button_label %></td><td><%= o.active ? 'Ja' : 'Skjult' %></td></tr>
+  <% }) %></tbody>
+</table></div>
+<%- include('_foot') %>

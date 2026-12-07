@@ -1,0 +1,15 @@
+<div class="gallery" data-gallery>
+  <div class="gallery-track" tabindex="0" aria-label="Billeder – stryg for at se flere">
+    <% images.forEach(function (img, i) { %>
+      <figure><img src="<%= img.url %>" alt="<%= img.alt || name %>" width="1200" height="900" <%- i ? 'loading="lazy"' : '' %>></figure>
+    <% }) %>
+  </div>
+  <% if (images.length > 1) { %>
+    <div class="gallery-thumbs">
+      <% images.forEach(function (img, i) { %>
+        <button type="button" aria-label="Vis billede <%= i + 1 %>" aria-current="<%= i === 0 %>"><img src="<%= img.url %>" alt="" loading="lazy"></button>
+      <% }) %>
+    </div>
+    <div class="gallery-dots" aria-hidden="true"><% images.forEach(function (img, i) { %><span class="<%= i ? '' : 'on' %>"></span><% }) %></div>
+  <% } %>
+</div>

@@ -1,0 +1,12 @@
+<%- include('_layout-top') %>
+<h1 style="font-family:Georgia,serif;font-size:24px;margin:0 0 12px">Vi har modtaget din forespørgsel</h1>
+<p>Hej <%= inquiry.name.split(' ')[0] %></p>
+<p>Tak for din lejeforespørgsel. Vi tjekker, at det hele er ledigt, og vender tilbage med en endelig bekræftelse med pris og aftale – normalt inden for én hverdag.</p>
+<p style="background:#fff1cf;padding:12px 14px;border-radius:10px"><strong>Bemærk:</strong> Forespørgslen er ikke en endelig booking, før vi har bekræftet den.</p>
+<h2 style="font-size:18px;margin:20px 0 4px">Din oversigt</h2>
+<%- include('_summary') %>
+<% if (needsPower) { %><p style="font-size:14px;color:#4a4f66">Noget af pynten kræver strøm. Sørg for, at der er en stikkontakt i nærheden.</p><% } %>
+<% if (inquiry.message) { %><p style="font-size:14px"><strong>Din besked:</strong><br><%= inquiry.message %></p><% } %>
+<p>Har du spørgsmål, så svar bare på denne mail eller ring på <%= settings.phone %>.</p>
+<p>De bedste hilsner<br><%= settings.company_name %></p>
+<%- include('_layout-bottom') %>

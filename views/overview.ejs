@@ -1,0 +1,68 @@
+<%- include('partials/header') %>
+<div class="wrap">
+  <%- include('partials/steps') %>
+  <h1>Oversigt</h1>
+  <p class="muted">Tjek at det hele er rigtigt, og skriv dine kontaktoplysninger. Vi vender tilbage med en endelig bekræftelse.</p>
+  <% if (errors.form) { %><div class="flash flash-error" role="alert"><%= errors.form %></div><% } else if (Object.keys(errors).length) { %><div class="flash flash-error" role="alert">Der mangler noget. Se de røde beskeder herunder.</div><% } %>
+  <% if (conflicts.length) { %>
+    <div class="flash flash-error" role="alert">
+      <span><% conflicts.forEach(function (c) { %><%= c.available === 0 ? `${c.name} er optaget i perioden. ` : `Der er kun ${c.available} ledige af ${c.name} i perioden. ` %><% }) %></span>
+      <span class="actions"><a class="btn btn-primary btn-small" href="/forespoergsel">Ret forespørgsel</a></span>
+    </div>
+  <% } %>
+  <div class="request-layout">
+    <div>
+      <section class="panel" style="margin-bottom:22px">
+        <div class="section-head" style="margin-bottom:10px"><h2 style="margin:0">Din forespørgsel</h2><a href="/forespoergsel">Ret</a></div>
+        <dl class="spec" style="margin-bottom:16px">
+          <dt>Lejeperiode</dt><dd><%= period(cart.start, cart.end) %> (<%= plural(resolved.days, 'dag', 'dage') %>)</dd>
+          <dt><%= cart.fulfilment === 'levering' ? 'Levering til' : 'Afhentning' %></dt>
+          <dd><%= cart.fulfilment === 'levering' ? `${cart.address}, ${cart.postcode} ${cart.city}` : `Du henter selv på ${settings.pickup_address}` %></dd>
+          <% if (cart.wantsSetup || resolved.setupRequired) { %><dt>Opsætning</dt><dd>Ja tak</dd><% } %>
+        </dl>
+        <%- include('partials/overview-table', { lines: resolved.lines }) %>
+        <% if (resolved.needsPower) { %><p class="notice small" style="margin-top:16px">Noget af pynten kræver strøm. Sørg for, at der er en stikkontakt i nærheden – se mere på de enkelte produkter.</p><% } %>
+      </section>
+
+      <section class="panel" id="kontakt">
+        <h2>Dine kontaktoplysninger</h2>
+        <form method="post" action="/forespoergsel/send" novalidate>
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <div class="hp" aria-hidden="true"><label for="website">Lad dette felt være tomt</label><input type="text" id="website" name="website" tabindex="-1" autocomplete="off"></div>
+          <div class="field <%= errors.name ? 'has-error' : '' %>">
+            <label for="name">Navn</label>
+            <input type="text" id="name" name="name" value="<%= values.name || '' %>" autocomplete="name" required>
+            <%- include('partials/err', { name: 'name' }) %>
+          </div>
+          <div class="row-2">
+            <div class="field <%= errors.email ? 'has-error' : '' %>">
+              <label for="email">Mail</label>
+              <input type="email" id="email" name="email" value="<%= values.email || '' %>" autocomplete="email" inputmode="email" required>
+              <%- include('partials/err', { name: 'email' }) %>
+            </div>
+            <div class="field <%= errors.phone ? 'has-error' : '' %>">
+              <label for="phone">Telefon</label>
+              <input type="tel" id="phone" name="phone" value="<%= values.phone || '' %>" autocomplete="tel" inputmode="tel" required>
+              <%- include('partials/err', { name: 'phone' }) %>
+            </div>
+          </div>
+          <div class="field">
+            <label for="message">Besked <span class="muted">(valgfri)</span></label>
+            <textarea id="message" name="message" placeholder="Fx hvor pynten skal stå, eller hvornår vi bedst kan levere"><%= values.message || '' %></textarea>
+          </div>
+          <div class="field <%= errors.accept ? 'has-error' : '' %>">
+            <label class="check"><input type="checkbox" name="accept" value="1" <%= values.accept === '1' ? 'checked' : '' %>><span>Jeg har læst <a href="/saadan-fungerer-det" target="_blank" rel="noopener">hvordan lejen foregår</a>, og jeg ved, at forespørgslen først er en aftale, når I har bekræftet den.</span></label>
+            <%- include('partials/err', { name: 'accept' }) %>
+          </div>
+          <button class="btn btn-primary btn-block" type="submit" <%= conflicts.length ? 'disabled' : '' %>>Send lejeforespørgsel</button>
+        </form>
+      </section>
+    </div>
+    <aside class="panel summary" aria-labelledby="sum-title">
+      <h2 id="sum-title">Pris</h2>
+      <%- include('partials/totals', { fulfilment: cart.fulfilment, wantsSetup: cart.wantsSetup || resolved.setupRequired }) %>
+      <p class="small muted" style="margin:0"><%= settings.payment_note %></p>
+    </aside>
+  </div>
+</div>
+<%- include('partials/footer') %>

@@ -1,0 +1,11 @@
+<%- include('_layout-top') %>
+<h1 style="font-family:Georgia,serif;font-size:22px;margin:0 0 12px">Ny lejeforespørgsel <%= inquiry.ref %></h1>
+<table role="presentation" cellpadding="0" cellspacing="0" style="font-size:15px;margin-bottom:8px">
+  <tr><td style="padding:3px 16px 3px 0;font-weight:bold">Navn</td><td><%= inquiry.name %></td></tr>
+  <tr><td style="padding:3px 16px 3px 0;font-weight:bold">Mail</td><td><a href="mailto:<%= inquiry.email %>"><%= inquiry.email %></a></td></tr>
+  <tr><td style="padding:3px 16px 3px 0;font-weight:bold">Telefon</td><td><a href="tel:<%= inquiry.phone.replace(/\s/g, '') %>"><%= inquiry.phone %></a></td></tr>
+</table>
+<%- include('_summary') %>
+<% if (inquiry.message) { %><p><strong>Besked fra kunden:</strong><br><%= inquiry.message %></p><% } %>
+<p>Se og behandl forespørgslen i administrationen under Forespørgsler.</p>
+<%- include('_layout-bottom') %>

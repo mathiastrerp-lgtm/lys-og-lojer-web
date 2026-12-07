@@ -1,0 +1,19 @@
+<%- include('partials/header') %>
+<div class="wrap">
+  <header class="page-head">
+    <h1>Pyntpakker</h1>
+    <p>Færdigsammensatte pakker, der passer sammen. Du lejer det hele samlet – og det er billigere end at leje tingene hver for sig.</p>
+  </header>
+  <nav class="filters" aria-label="Filtrér pyntpakker">
+    <div class="chip-row" role="list">
+      <a role="listitem" class="chip" href="/pyntpakker" aria-current="<%= !occasion %>">Alle</a>
+      <% occasions.forEach(function (o) { %><a role="listitem" class="chip" href="/pyntpakker?anledning=<%= o.slug %>" aria-current="<%= occasion && occasion.id === o.id %>"><%= o.name %></a><% }) %>
+    </div>
+  </nav>
+  <% if (packages.length) { %>
+    <div class="card-grid" style="margin-bottom:50px"><% packages.forEach(function (pk) { %><%- include('partials/package-card', { pk }) %><% }) %></div>
+  <% } else { %>
+    <div class="empty" style="margin-bottom:50px"><h2>Ingen pakker til <%= occasion.name.toLowerCase() %> endnu</h2><p>Sæt din egen pakke sammen af enkelte produkter.</p><a class="btn btn-primary" href="/pynt?anledning=<%= occasion.slug %>">Se pynten</a></div>
+  <% } %>
+</div>
+<%- include('partials/footer') %>

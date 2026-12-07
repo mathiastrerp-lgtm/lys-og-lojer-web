@@ -1,0 +1,45 @@
+<%- include('partials/header') %>
+<div class="wrap">
+  <header class="page-head">
+    <h1>Kontakt</h1>
+    <p>Skal du bruge en større udsmykning til en butik, et firma eller en forening – eller noget helt særligt? Skriv til os, så finder vi en løsning.</p>
+  </header>
+  <div class="contact-grid">
+    <section class="panel">
+      <h2>Kontaktoplysninger</h2>
+      <ul class="contact-list">
+        <li><strong>Telefon</strong><a href="tel:<%= settings.phone.replace(/\s/g, '') %>"><%= settings.phone %></a></li>
+        <li><strong>Mail</strong><a href="mailto:<%= settings.email %>"><%= settings.email %></a></li>
+        <li><strong>Afhentning</strong><%= settings.pickup_address %></li>
+        <li><strong>Åbningstider</strong><%= settings.opening_hours %></li>
+        <% if (settings.cvr) { %><li><strong>CVR</strong><%= settings.cvr %></li><% } %>
+      </ul>
+    </section>
+    <section class="panel" id="besked">
+      <h2>Send os en besked</h2>
+      <% if (sent) { %>
+        <div class="flash flash-success" role="status">Tak for din besked! Vi svarer så hurtigt, vi kan – normalt inden for én hverdag.</div>
+      <% } else { %>
+      <% if (errors.form) { %><div class="flash flash-error" role="alert"><%= errors.form %></div><% } %>
+      <form method="post" action="/kontakt" novalidate>
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <div class="hp" aria-hidden="true"><label for="website">Lad dette felt være tomt</label><input type="text" id="website" name="website" tabindex="-1" autocomplete="off"></div>
+        <div class="field">
+          <label for="topic">Hvad drejer det sig om?</label>
+          <select id="topic" name="topic">
+            <% ['Spørgsmål om leje', 'Større udsmykning', 'Firma eller forening', 'Særlig løsning', 'Andet'].forEach(function (t) { %><option <%= values.topic === t ? 'selected' : '' %>><%= t %></option><% }) %>
+          </select>
+        </div>
+        <div class="field <%= errors.name ? 'has-error' : '' %>"><label for="name">Navn</label><input type="text" id="name" name="name" value="<%= values.name || '' %>" autocomplete="name"><%- include('partials/err', { name: 'name' }) %></div>
+        <div class="row-2">
+          <div class="field <%= errors.email ? 'has-error' : '' %>"><label for="email">Mail</label><input type="email" id="email" name="email" value="<%= values.email || '' %>" autocomplete="email" inputmode="email"><%- include('partials/err', { name: 'email' }) %></div>
+          <div class="field"><label for="phone">Telefon <span class="muted">(valgfri)</span></label><input type="tel" id="phone" name="phone" value="<%= values.phone || '' %>" autocomplete="tel"></div>
+        </div>
+        <div class="field <%= errors.message ? 'has-error' : '' %>"><label for="message">Besked</label><textarea id="message" name="message" placeholder="Fortæl kort, hvad du drømmer om – sted, anledning og periode"><%= values.message || '' %></textarea><%- include('partials/err', { name: 'message' }) %></div>
+        <button class="btn btn-primary" type="submit">Send besked</button>
+      </form>
+      <% } %>
+    </section>
+  </div>
+</div>
+<%- include('partials/footer') %>

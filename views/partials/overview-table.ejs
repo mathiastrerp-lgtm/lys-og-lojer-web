@@ -1,0 +1,15 @@
+<table class="overview-items">
+  <thead><tr><th>Pynt</th><th class="num qty">Antal</th><th class="num">Pris</th></tr></thead>
+  <tbody>
+    <% lines.forEach(function (l) { %>
+      <tr>
+        <td><strong><%= l.name %></strong>
+          <span class="sub"><%= l.quantity %> stk. à <%= kr(l.unitPrice) %><% if (l.deposit) { %> · depositum <%= kr(l.deposit) %><% } %></span>
+          <% if (l.kind === 'package') { %><span class="sub">Indeholder: <%= l.components.map(function (c) { return (c.quantity > 1 ? c.quantity + ' × ' : '') + c.name; }).join(', ') %></span><% } %>
+        </td>
+        <td class="num qty"><%= l.quantity %></td>
+        <td class="num"><%= kr(l.linePrice) %></td>
+      </tr>
+    <% }) %>
+  </tbody>
+</table>

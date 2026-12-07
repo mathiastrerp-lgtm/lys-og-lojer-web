@@ -1,0 +1,89 @@
+'use strict';
+// Formatering og dato-hjælpere. Alle datoer håndteres som 'ÅÅÅÅ-MM-DD' (lokal kalenderdato).
+
+const moneyFmt = new Intl.NumberFormat('da-DK', { maximumFractionDigits: 0 });
+const dateFmt = new Intl.DateTimeFormat('da-DK', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const shortDateFmt = new Intl.DateTimeFormat('da-DK', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const weekdayFmt = new Intl.DateTimeFormat('da-DK', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+function kr(amount) {
+  return `${moneyFmt.format(Number(amount) || 0)} kr.`;
+}
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function parseDate(str) {
+  if (typeof str !== 'string' || !DATE_RE.test(str)) return null;
+  const d = new Date(`${str}T00:00:00Z`);
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== str) return null;
+  return d;
+}
+
+function isoDate(d) {
+  return d.toISOString().slice(0, 10);
+}
+
+// "I dag" i dansk tid som 'ÅÅÅÅ-MM-DD'. Kan overstyres i tests via LYS_TODAY.
+function today() {
+  if (process.env.LYS_TODAY && parseDate(process.env.LYS_TODAY)) return process.env.LYS_TODAY;
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Copenhagen' }).format(new Date());
+}
+
+function addDays(str, n) {
+  const d = parseDate(str);
+  d.setUTCDate(d.getUTCDate() + n);
+  return isoDate(d);
+}
+
+// Antal lejedage inkl. både første og sidste dag.
+function rentalDays(start, end) {
+  const a = parseDate(start);
+  const b = parseDate(end);
+  if (!a || !b) return 0;
+  return Math.round((b - a) / 86400000) + 1;
+}
+
+function longDate(str) {
+  const d = parseDate(str);
+  return d ? dateFmt.format(d) : '';
+}
+function shortDate(str) {
+  const d = parseDate(str);
+  return d ? shortDateFmt.format(d) : '';
+}
+function weekdayDate(str) {
+  const d = parseDate(str);
+  return d ? weekdayFmt.format(d) : '';
+}
+
+function period(start, end) {
+  if (!start || !end) return '';
+  return `${longDate(start)} – ${longDate(end)}`;
+}
+
+// SQLite datetime('now') er UTC: vis i dansk tid.
+function timestamp(sqlDate) {
+  if (!sqlDate) return '';
+  const d = new Date(`${sqlDate.replace(' ', 'T')}Z`);
+  return new Intl.DateTimeFormat('da-DK', {
+    day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Copenhagen',
+  }).format(d);
+}
+
+function slugify(text) {
+  return String(text || '')
+    .toLowerCase()
+    .replace(/æ/g, 'ae').replace(/ø/g, 'oe').replace(/å/g, 'aa')
+    .normalize('NFKD').replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80) || 'pynt';
+}
+
+function plural(n, one, many) {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+module.exports = {
+  kr, parseDate, isoDate, today, addDays, rentalDays, longDate, shortDate, weekdayDate, period, timestamp, slugify, plural,
+};

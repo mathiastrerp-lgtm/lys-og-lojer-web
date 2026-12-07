@@ -1,0 +1,10 @@
+<%- include('_layout-top') %>
+<h1 style="font-family:Georgia,serif;font-size:24px;margin:0 0 12px">Din leje er bekræftet</h1>
+<p>Hej <%= inquiry.name.split(' ')[0] %></p>
+<p>Godt nyt – pynten er reserveret til dig. Her er den endelige aftale.</p>
+<% if (inquiry.customer_note) { %><div style="background:#e3f1e8;padding:12px 14px;border-radius:10px;white-space:pre-line"><%= inquiry.customer_note %></div><% } %>
+<%- include('_summary') %>
+<p style="font-size:14px;color:#4a4f66"><%= settings.payment_note %><% if (inquiry.deposit_total) { %> <%= settings.deposit_note %><% } %></p>
+<p>Har du spørgsmål, så svar bare på denne mail eller ring på <%= settings.phone %>.</p>
+<p>De bedste hilsner<br><%= settings.company_name %></p>
+<%- include('_layout-bottom') %>

@@ -1,0 +1,77 @@
+<%- include('_head') %>
+<p><a href="/admin/produkter">← Alle produkter</a></p>
+<div class="section-head"><h1 style="margin:0"><%= product.id ? product.name : 'Nyt produkt' %></h1><% if (product.id && product.active) { %><a href="/pynt/<%= product.slug %>" target="_blank" rel="noopener">Se på hjemmesiden ↗</a><% } %></div>
+<% if (Object.keys(errors).length) { %><div class="flash flash-error" role="alert"><%= Object.values(errors).join(' ') %></div><% } %>
+<form method="post" enctype="multipart/form-data" action="<%= product.id ? `/admin/produkter/${product.id}` : '/admin/produkter/ny' %>">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <div class="admin-grid">
+    <div>
+      <section class="admin-card">
+        <h2>Tekst</h2>
+        <div class="field <%= errors.name ? 'has-error' : '' %>"><label for="name">Navn</label><input type="text" id="name" name="name" value="<%= product.name %>" required></div>
+        <div class="field"><label for="summary">Kort beskrivelse</label><input type="text" id="summary" name="summary" value="<%= product.summary %>"><p class="hint">Vises på kortet i oversigten. Én sætning.</p></div>
+        <div class="field"><label for="description">Lang beskrivelse</label><textarea id="description" name="description" rows="6"><%= product.description %></textarea><p class="hint">Lav en tom linje mellem afsnit.</p></div>
+        <div class="field"><label for="dimensions">Mål</label><input type="text" id="dimensions" name="dimensions" value="<%= product.dimensions %>" placeholder="Højde 150 cm · bredde 45 cm"></div>
+        <div class="field"><label for="includes">Det følger med</label><textarea id="includes" name="includes" rows="4"><%= product.includes %></textarea><p class="hint">Én ting pr. linje.</p></div>
+      </section>
+      <section class="admin-card" id="billeder">
+        <h2>Billeder</h2>
+        <p class="small muted">Brug gerne billeder af pynten i brug – fx foran et hus – så kunden kan se størrelsen. Det første billede bruges på kortet.</p>
+        <% if (product.images.length) { %>
+          <div class="img-list" style="margin-bottom:16px">
+            <% product.images.forEach(function (img) { %>
+              <figure>
+                <img src="<%= img.url %>" alt="">
+                <div class="field" style="margin:8px 0 6px"><label for="alt_<%= img.id %>" class="small">Billedtekst</label><input type="text" id="alt_<%= img.id %>" name="alt_<%= img.id %>" value="<%= img.alt %>"></div>
+                <div class="field" style="margin:0 0 6px"><label for="sort_<%= img.id %>" class="small">Rækkefølge</label><input type="number" id="sort_<%= img.id %>" name="sort_<%= img.id %>" value="<%= img.sort %>"></div>
+                <button class="btn-link" type="submit" formaction="/admin/produkter/<%= product.id %>/billeder/<%= img.id %>/slet" formenctype="application/x-www-form-urlencoded" formnovalidate>Slet billede</button>
+              </figure>
+            <% }) %>
+          </div>
+        <% } %>
+        <div class="field"><label for="images">Tilføj billeder</label><input type="file" id="images" name="images" accept="image/jpeg,image/png,image/webp" multiple><p class="hint">JPG, PNG eller WebP, højst 8 MB pr. billede.</p></div>
+      </section>
+    </div>
+    <div>
+      <section class="admin-card">
+        <h2>Pris og lager</h2>
+        <div class="row-2">
+          <div class="field"><label for="price">Lejepris (kr.)</label><input type="number" id="price" name="price" min="0" value="<%= product.price %>"></div>
+          <div class="field"><label for="included_days">For op til (dage)</label><input type="number" id="included_days" name="included_days" min="1" value="<%= product.included_days %>"></div>
+          <div class="field"><label for="extra_day_price">Pris pr. ekstra dag (kr.)</label><input type="number" id="extra_day_price" name="extra_day_price" min="0" value="<%= product.extra_day_price %>"></div>
+          <div class="field"><label for="deposit">Depositum (kr.)</label><input type="number" id="deposit" name="deposit" min="0" value="<%= product.deposit %>"></div>
+        </div>
+        <div class="field"><label for="quantity">Antal på lager</label><input type="number" id="quantity" name="quantity" min="0" value="<%= product.quantity %>"><p class="hint">Bekræftede bookinger kan aldrig overstige dette antal.</p></div>
+      </section>
+      <section class="admin-card">
+        <h2>Praktisk</h2>
+        <div class="field"><label for="placement">Placering</label><select id="placement" name="placement"><% Object.entries(PLACEMENTS).forEach(function ([k, v]) { %><option value="<%= k %>" <%= product.placement === k ? 'selected' : '' %>><%= v %></option><% }) %></select></div>
+        <label class="check" style="margin-bottom:10px"><input type="checkbox" name="needs_power" value="1" <%= product.needs_power ? 'checked' : '' %>><span>Kræver strøm</span></label>
+        <div class="field"><label for="power_note">Om strøm</label><input type="text" id="power_note" name="power_note" value="<%= product.power_note %>" placeholder="Kræver en udendørs stikkontakt inden for 10 m"></div>
+        <div class="field"><label for="setup">Opsætning</label><select id="setup" name="setup"><% Object.entries(SETUP_OPTIONS).forEach(function ([k, v]) { %><option value="<%= k %>" <%= product.setup === k ? 'selected' : '' %>><%= v %></option><% }) %></select></div>
+        <div class="field"><label for="setup_note">Om opsætning</label><input type="text" id="setup_note" name="setup_note" value="<%= product.setup_note %>"></div>
+      </section>
+      <section class="admin-card">
+        <h2>Visning</h2>
+        <fieldset style="border:0;padding:0;margin:0 0 14px"><legend class="legend" style="margin-bottom:6px">Anledninger</legend>
+          <div class="checks"><% occasions.forEach(function (o) { %><label class="check"><input type="checkbox" name="occasions" value="<%= o.id %>" <%= product.occasions.some(function (x) { return x.id === o.id; }) ? 'checked' : '' %>><span><%= o.name %></span></label><% }) %></div>
+        </fieldset>
+        <label class="check" style="margin-bottom:8px"><input type="checkbox" name="featured" value="1" <%= product.featured ? 'checked' : '' %>><span>Fremhæv på forsiden i sæsonen</span></label>
+        <label class="check" style="margin-bottom:14px"><input type="checkbox" name="active" value="1" <%= product.active ? 'checked' : '' %>><span>Vis på hjemmesiden</span></label>
+        <div class="row-2">
+          <div class="field"><label for="sort">Rækkefølge</label><input type="number" id="sort" name="sort" value="<%= product.sort %>"></div>
+          <div class="field"><label for="slug">Webadresse</label><input type="text" id="slug" name="slug" value="<%= product.slug %>" placeholder="laves automatisk"></div>
+        </div>
+      </section>
+      <button class="btn btn-primary btn-block" type="submit"><%= product.id ? 'Gem produkt' : 'Opret produkt' %></button>
+    </div>
+  </div>
+</form>
+<% if (product.id) { %>
+<form method="post" action="/admin/produkter/<%= product.id %>/slet" style="margin-top:24px">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <button class="btn btn-danger btn-small" type="submit">Slet produkt</button>
+  <span class="small muted">Produkter, der indgår i tidligere forespørgsler, bliver skjult i stedet.</span>
+</form>
+<% } %>
+<%- include('_foot') %>
