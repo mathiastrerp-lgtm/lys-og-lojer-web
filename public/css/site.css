@@ -7,22 +7,28 @@
 @font-face { font-family: 'Nunito'; font-style: normal; font-weight: 800; font-display: swap; src: url('/fonts/nunito/nunito-latin-800-normal.woff2') format('woff2'); }
 
 :root {
-  --ink: #1d2340;
-  --ink-soft: #4a4f66;
-  --muted: #6a6f84;
-  --night: #16204a;
-  --night-2: #222e63;
+  /* Version 3: creme og sand som baggrund, dyb grøn til primære knapper, mørk tekst (designbeskrivelsen afsnit 2). */
   --cream: #fbf6ee;
+  --sand: #f3eadb;
   --paper: #ffffff;
-  --line: #e8dfd1;
-  --berry: #c4314b;
-  --berry-dark: #9f2238;
+  --line: #e6dccb;
+  --ink: #1f2a25;
+  --ink-soft: #46524b;
+  --muted: #5c675f;
+  --green: #1f5a41;
+  --green-dark: #164330;
+  --green-soft: #e4efe8;
   --gold: #f4b63f;
   --gold-soft: #fff1cf;
-  --pine: #2d6a4a;
-  --pine-soft: #e3f1e8;
   --danger: #b3261e;
   --danger-soft: #fdecea;
+  /* Gamle farver – udgår, når det nye udtryk er bygget færdigt. */
+  --night: #16204a;
+  --night-2: #222e63;
+  --berry: #c4314b;
+  --berry-dark: #9f2238;
+  --pine: #2d6a4a;
+  --pine-soft: #e3f1e8;
   --radius: 14px;
   --radius-lg: 22px;
   --shadow: 0 1px 2px rgba(22, 32, 74, .06), 0 8px 24px rgba(22, 32, 74, .08);
