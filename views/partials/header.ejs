@@ -24,8 +24,8 @@
     </button>
     <nav class="main-nav" id="hovedmenu" aria-label="Hovedmenu">
       <ul>
-        <li><a href="/pynt" <%- path.startsWith('/pynt') ? 'aria-current="page"' : '' %>>Se pynten</a></li>
-        <li><a href="/pyntpakker" <%- path.startsWith('/pyntpakker') ? 'aria-current="page"' : '' %>>Pyntpakker</a></li>
+        <li><a href="/opsaetninger" <%- path.startsWith('/opsaetninger') ? 'aria-current="page"' : '' %>>Færdige opsætninger</a></li>
+        <li><a href="/pynt" <%- path.startsWith('/pynt') ? 'aria-current="page"' : '' %>>Find pynt</a></li>
         <li><a href="/saadan-fungerer-det" <%- path === '/saadan-fungerer-det' ? 'aria-current="page"' : '' %>>Sådan fungerer det</a></li>
         <li><a href="/kontakt" <%- path === '/kontakt' ? 'aria-current="page"' : '' %>>Kontakt</a></li>
         <li><a class="cart-link" href="/forespoergsel" <%- path.startsWith('/forespoergsel') ? 'aria-current="page"' : '' %>><%- include('icon-cart') %>Min lejeforespørgsel<% if (cartCount) { %> <span class="badge"><%= cartCount %></span><% } %></a></li>

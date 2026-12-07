@@ -37,6 +37,15 @@ const OCCASIONS = [
 
 const PRODUCTS = [
   {
+    slug: 'bordlys-led', name: 'Bordlys med LED (sæt af 6)', occasions: ['fest'], placement: 'begge', featured: 1,
+    summary: 'Seks lanterner med flakkende LED-lys, der giver hyggeligt lys på bordet – uden levende ild.',
+    description: 'Lanternerne kører på genopladelige batterier og holder en hel aften. De kan stå på bordet, langs stien eller på trappen.',
+    price: 145, included_days: 7, extra_day_price: 10, deposit: 150, dimensions: 'Højde 22 cm · diameter 12 cm',
+    includes: '6 lanterner\nGenopladelige batterier – opladet ved udlevering',
+    needs_power: 0, power_note: '', setup: 'ingen', setup_note: 'Stil dem frem og tænd.', quantity: 8,
+    images: [['bordlys', 'Seks lanterner med lys på et langbord i haven']],
+  },
+  {
     slug: 'oplyst-rensdyr', name: 'Oplyst rensdyr', occasions: ['jul'], placement: 'udendoers', featured: 1,
     summary: 'Et stort rensdyr med 300 varmhvide LED-lys, der lyser haven op hele aftenen.',
     description: 'Rensdyret er lavet af en let metalramme med varmhvide LED-lys og står stabilt på plænen med de medfølgende jordspyd. Det tåler regn og frost, og lyset kan styres med den indbyggede timer, så det tænder, når det bliver mørkt.',
@@ -160,43 +169,123 @@ const PRODUCTS = [
     price: 650, included_days: 7, extra_day_price: 40, deposit: 500, dimensions: 'Højde 220 cm · bredde 160 cm pr. bue',
     includes: '3 lysbuer\nJordspyd\nStrømforsyning med 15 m ledning',
     needs_power: 1, power_note: 'Kræver en udendørs stikkontakt inden for 15 meter.', setup: 'kraeves', setup_note: 'Vi stiller buerne op og henter dem igen. Pris efter adresse.', quantity: 2,
+    clearance: 'Fri passage 140 cm i bredden og 200 cm i højden',
     images: [['lysbuer', 'Tre lysbuer over en havegang']],
   },
 ];
 
 const PACKAGES = [
   {
-    slug: 'julehuset', name: 'Julehuset', occasion: 'jul', featured: 1,
-    summary: 'Alt hvad forhaven skal bruge: rensdyr, julemand, gaveæsker og krans.',
-    description: 'Vores mest populære julepakke. Du får et komplet udtryk med lys, figurer og krans – og sparer i forhold til at leje tingene hver for sig.',
+    slug: 'sommerfest-lille-have', name: 'Sommerfest i en lille have', occasion: 'fest', featured: 1,
+    situation: 'Til haver fra ca. 50 m² og fester for 10–30 gæster',
+    summary: 'Lyskæde over bordet og lanterner på bordet – haven er klar, når solen går ned.',
+    description: 'Opsætningen giver et varmt, jævnt lys over et langbord og stemningslys på selve bordet. Den passer til fødselsdage, konfirmationer og sommerfester i en almindelig villahave.\n\nVil du have en lysende indgang eller lys over et større område, kan du vælge tilvalgene herunder.',
+    price: 325, included_days: 7, extra_day_price: 20, deposit: 300, image_url: IMG('fest-hero'),
+    space_needed: 'Lyskæden dækker et område på ca. 8 × 4 m. Den skal hænges op mellem huset, træer eller stænger i ca. 2,5 m højde.',
+    power_needed: '1 udendørs stikkontakt inden for 10 m',
+    setup_time: 'Ca. 30 minutter for 2 personer. Vi kan også gøre det for dig.',
+    not_included: 'Bord, bænke, duge og service på billedet er kundens egne.',
+    items: [['lyskaede-20-m', 1], ['bordlys-led', 1]],
+    addons: [['lyskaede-20-m', 'Tilføj 20 m ekstra lyskæde – til et større område'], ['lysbuer', 'Tilføj lysbuer over indgangen'], ['bordlys-led', 'Tilføj 6 ekstra lanterner']],
+  },
+  {
+    slug: 'julehuset', name: 'Jul i forhaven', occasion: 'jul', featured: 1,
+    situation: 'Til villaer og rækkehuse med forhave mod vejen',
+    summary: 'Rensdyr, julemand, lysende gaveæsker og krans på døren – det komplette juleudtryk.',
+    description: 'Vores mest populære juleopsætning. Du får et samlet udtryk med lys, figurer og krans – og sparer i forhold til at leje tingene hver for sig.',
     price: 1095, included_days: 30, extra_day_price: 30, deposit: 1000, image_url: IMG('jul-hero'),
+    space_needed: 'Ca. 4 × 2 m græs eller fliser foran huset',
+    power_needed: '2 udendørs stikkontakter – eller 1 med forlænger',
+    setup_time: 'Ca. 20 minutter for 2 personer',
+    not_included: 'Lyskæden på huset er ikke en del af opsætningen – den kan vælges som tilvalg.',
     items: [['oplyst-rensdyr', 1], ['julemand-180-cm', 1], ['lysende-gaveaesker', 1], ['julekrans-med-lys', 1]],
+    addons: [['lyskaede-20-m', 'Tilføj lyskæde til tagrenden'], ['oplyst-rensdyr', 'Tilføj et rensdyr mere']],
   },
   {
-    slug: 'uhyggelig-indkoersel', name: 'Uhyggelig indkørsel', occasion: 'halloween', featured: 1,
+    slug: 'firmaets-indgang', name: 'Pynt til firmaets indgang', occasion: 'jul', featured: 1,
+    situation: 'Til butikker, kontorer og foreninger, der vil byde kunderne velkommen',
+    summary: 'Julemand ved døren, krans og lysende gaveæsker – synligt fra gaden.',
+    description: 'En indgang, kunderne lægger mærke til. Opsætningen er nem at stille op før åbningstid og fylder ikke mere, end at døren stadig er fri.',
+    price: 725, included_days: 30, extra_day_price: 25, deposit: 700, image_url: IMG('firma-indgang'),
+    space_needed: 'Ca. 1,5 × 1 m på hver side af døren. Døren holdes fri.',
+    power_needed: '1 stikkontakt til gaveæskerne',
+    setup_time: 'Ca. 15 minutter. Vi kan også sætte op uden for åbningstid.',
+    not_included: 'Skilte og facade på billedet er kundens egne.',
+    items: [['julemand-180-cm', 1], ['julekrans-med-lys', 1], ['lysende-gaveaesker', 1]],
+    addons: [['juletrae-med-lys', 'Tilføj juletræ med lys i butikken']],
+  },
+  {
+    slug: 'uhyggelig-indkoersel', name: 'Halloween i indkørslen', occasion: 'halloween', featured: 1,
+    situation: 'Til indkørsler og forhaver, hvor børnene kommer forbi',
     summary: 'Græskarlygter, skelet og spøgelse til den perfekte halloweenaften.',
-    description: 'Pakken giver en komplet halloweenforhave, der er klar til slik eller ballade.',
+    description: 'Opsætningen giver en komplet halloweenforhave, der er klar til slik eller ballade.',
     price: 595, included_days: 14, extra_day_price: 20, deposit: 500, image_url: IMG('halloween-hero'),
+    space_needed: 'Ca. 5 × 2 m langs indkørslen',
+    power_needed: '1 udendørs stikkontakt til spøgelset',
+    setup_time: 'Ca. 15 minutter',
+    not_included: '',
     items: [['graeskarlygter', 1], ['skelet-160-cm', 1], ['lysende-spoegelse', 1]],
+    addons: [['graeskarlygter', 'Tilføj 5 græskarlygter mere'], ['spindelvaev-saet', 'Tilføj spindelvæv til vinduerne']],
   },
   {
-    slug: 'paaskehaven', name: 'Påskehaven', occasion: 'paaske', featured: 1,
+    slug: 'paaskehaven', name: 'Påske i forhaven', occasion: 'paaske', featured: 1,
+    situation: 'Til familier, børnehaver og butikker, der vil byde foråret velkommen',
     summary: 'Påskehare og kæmpe påskeæg til forhaven.',
-    description: 'En glad påskehave til familier, børnehaver og butikker.',
+    description: 'En glad påskehave, der kan ses fra vejen.',
     price: 525, included_days: 14, extra_day_price: 15, deposit: 450, image_url: IMG('paaske-hero'),
+    space_needed: 'Ca. 3 × 2 m græsplæne',
+    power_needed: 'Kræver ikke strøm',
+    setup_time: 'Ca. 10 minutter',
+    not_included: '',
     items: [['paaskehare-120-cm', 1], ['kaempe-paaskeaeg', 1]],
+    addons: [['paasketrae', 'Tilføj påsketræ til stuen']],
   },
   {
-    slug: 'havefesten', name: 'Havefesten', occasion: 'fest', featured: 0,
-    summary: 'To lyskæder og tre lysbuer til fødselsdag, konfirmation eller bryllup.',
+    slug: 'havefesten', name: 'Bryllup i haven', occasion: 'fest', featured: 0,
+    situation: 'Til store havefester og bryllupper med telt eller langborde',
+    summary: 'To lyskæder og tre lysbuer – lys over bordene og en lysende indgang.',
     description: 'Lys over bordet og en lysende indgang. Vi sætter buerne op, så du kan koncentrere dig om gæsterne.',
-    price: 995, included_days: 7, extra_day_price: 60, deposit: 800, image_url: IMG('fest-hero'),
+    price: 995, included_days: 7, extra_day_price: 60, deposit: 800, image_url: IMG('lysbuer'),
+    space_needed: 'Lyskæderne dækker ca. 16 × 4 m. Buerne kræver en sti på mindst 1,6 m i bredden.',
+    power_needed: '2 udendørs stikkontakter',
+    setup_time: 'Vi sætter op – ca. 1 time',
+    not_included: 'Telt, borde og stole er ikke med.',
     items: [['lyskaede-20-m', 2], ['lysbuer', 1]],
+    addons: [['bordlys-led', 'Tilføj lanterner til bordene']],
   },
 ];
 
+// Gamle demonavne, der må opdateres automatisk (kun hvis de ikke er rettet i admin).
+const OLD_PACKAGE_NAMES = { julehuset: 'Julehuset', 'uhyggelig-indkoersel': 'Uhyggelig indkørsel', paaskehaven: 'Påskehaven', havefesten: 'Havefesten' };
+
+function insertProduct(db, p, occIds, sort) {
+  const { occasions, images, ...row } = p;
+  const data = { weatherproof: p.placement === 'indendoers' ? 0 : 1, clearance: '', ...row, sort };
+  const cols = Object.keys(data);
+  const pid = Number(db.run(`INSERT INTO products (${cols.join(',')}) VALUES (${cols.map((c) => `:${c}`).join(',')})`, data).lastInsertRowid);
+  for (const o of occasions) if (occIds[o]) db.run('INSERT INTO product_occasions (product_id, occasion_id) VALUES (:pid, :oid)', { pid, oid: occIds[o] });
+  images.forEach(([img, alt], k) => db.run('INSERT INTO product_images (product_id, url, alt, sort) VALUES (:pid, :url, :alt, :k)', { pid, url: IMG(img), alt, k }));
+  return pid;
+}
+
+function insertPackage(db, pk, occIds, prodIds, sort) {
+  const { items, addons, occasion, ...row } = pk;
+  const data = { ...row, occasion_id: occIds[occasion] || null, sort };
+  const cols = Object.keys(data);
+  const id = Number(db.run(`INSERT INTO packages (${cols.join(',')}) VALUES (${cols.map((c) => `:${c}`).join(',')})`, data).lastInsertRowid);
+  for (const [slug, qty] of items) db.run('INSERT INTO package_items (package_id, product_id, quantity) VALUES (:id, :pid, :qty)', { id, pid: prodIds[slug], qty });
+  setAddons(db, id, addons, prodIds);
+  return id;
+}
+
+function setAddons(db, id, addons, prodIds) {
+  addons.forEach(([slug, label], k) => {
+    if (prodIds[slug]) db.run('INSERT OR IGNORE INTO package_addons (package_id, product_id, label, sort) VALUES (:id, :pid, :label, :k)', { id, pid: prodIds[slug], label, k });
+  });
+}
+
 function seedIfEmpty(db) {
-  if (db.get('SELECT COUNT(*) AS n FROM occasions').n > 0) return false;
+  if (db.get('SELECT COUNT(*) AS n FROM occasions').n > 0) return upgradeSeed(db);
   db.tx(() => {
     const occIds = {};
     for (const o of OCCASIONS) {
@@ -206,30 +295,39 @@ function seedIfEmpty(db) {
       ).lastInsertRowid);
     }
     const prodIds = {};
-    PRODUCTS.forEach((p, i) => {
-      const { occasions, images, ...row } = p;
-      const pid = Number(db.run(
-        `INSERT INTO products (slug, name, summary, description, placement, price, included_days, extra_day_price, deposit, dimensions, includes,
-           needs_power, power_note, setup, setup_note, quantity, featured, sort)
-         VALUES (:slug, :name, :summary, :description, :placement, :price, :included_days, :extra_day_price, :deposit, :dimensions, :includes,
-           :needs_power, :power_note, :setup, :setup_note, :quantity, :featured, :sort)`, { ...row, sort: i },
-      ).lastInsertRowid);
-      prodIds[p.slug] = pid;
-      for (const o of occasions) db.run('INSERT INTO product_occasions (product_id, occasion_id) VALUES (:pid, :oid)', { pid, oid: occIds[o] });
-      images.forEach(([img, alt], k) => db.run('INSERT INTO product_images (product_id, url, alt, sort) VALUES (:pid, :url, :alt, :k)', { pid, url: IMG(img), alt, k }));
-    });
-    PACKAGES.forEach((pk, i) => {
-      const { items, occasion, ...row } = pk;
-      const id = Number(db.run(
-        `INSERT INTO packages (slug, name, summary, description, price, included_days, extra_day_price, deposit, image_url, occasion_id, featured, sort)
-         VALUES (:slug, :name, :summary, :description, :price, :included_days, :extra_day_price, :deposit, :image_url, :occasion_id, :featured, :sort)`,
-        { ...row, occasion_id: occIds[occasion], sort: i },
-      ).lastInsertRowid);
-      for (const [slug, qty] of items) db.run('INSERT INTO package_items (package_id, product_id, quantity) VALUES (:id, :pid, :qty)', { id, pid: prodIds[slug], qty });
-    });
+    PRODUCTS.forEach((p, i) => { prodIds[p.slug] = insertProduct(db, p, occIds, i); });
+    PACKAGES.forEach((pk, i) => insertPackage(db, pk, occIds, prodIds, i));
     db.setSetting('frontpage_occasion', 'auto');
+    db.setSetting('seed_version', '2');
   });
   return true;
 }
 
-module.exports = { seedIfEmpty };
+// Bringer en database fra version 1 op til version 2 uden at røre ved det, I selv har rettet.
+function upgradeSeed(db) {
+  if (db.getSetting('seed_version', '1') >= '2') return false;
+  db.tx(() => {
+    const occIds = Object.fromEntries(db.all('SELECT id, slug FROM occasions').map((o) => [o.slug, o.id]));
+    const prodIds = Object.fromEntries(db.all('SELECT id, slug FROM products').map((p) => [p.slug, p.id]));
+    db.run("UPDATE products SET weatherproof = 1 WHERE placement != 'indendoers'");
+    db.run("UPDATE products SET clearance = 'Fri passage 140 cm i bredden og 200 cm i højden' WHERE slug = 'lysbuer' AND clearance = ''");
+    PRODUCTS.forEach((p, i) => { if (!prodIds[p.slug]) prodIds[p.slug] = insertProduct(db, p, occIds, -1 - i); });
+    PACKAGES.forEach((pk, i) => {
+      const existing = db.get('SELECT * FROM packages WHERE slug = :slug', { slug: pk.slug });
+      if (!existing) return insertPackage(db, pk, occIds, prodIds, i);
+      const name = existing.name === OLD_PACKAGE_NAMES[pk.slug] ? pk.name : existing.name;
+      db.run(`UPDATE packages SET name = :name,
+          situation = CASE WHEN situation = '' THEN :situation ELSE situation END,
+          space_needed = CASE WHEN space_needed = '' THEN :space ELSE space_needed END,
+          power_needed = CASE WHEN power_needed = '' THEN :power ELSE power_needed END,
+          setup_time = CASE WHEN setup_time = '' THEN :time ELSE setup_time END,
+          not_included = CASE WHEN not_included = '' THEN :notIncl ELSE not_included END
+        WHERE id = :id`, { id: existing.id, name, situation: pk.situation, space: pk.space_needed, power: pk.power_needed, time: pk.setup_time, notIncl: pk.not_included });
+      if (!db.get('SELECT 1 AS x FROM package_addons WHERE package_id = :id', { id: existing.id })) setAddons(db, existing.id, pk.addons, prodIds);
+    });
+    db.setSetting('seed_version', '2');
+  });
+  return true;
+}
+
+module.exports = { seedIfEmpty, upgradeSeed };

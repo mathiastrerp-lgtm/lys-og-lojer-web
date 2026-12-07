@@ -88,6 +88,7 @@ function attachProductExtras(db, products) {
     p.priceLabel = priceLabel(p);
     p.extraDayLabel = extraDayLabel(p);
     p.url = `/pynt/${p.slug}`;
+    p.weatherLabel = p.placement === 'indendoers' ? 'Kun til indendørs brug' : p.weatherproof ? 'Tåler regn og frost' : 'Skal stå i ly for regn';
   }
   return products;
 }
@@ -130,6 +131,12 @@ function attachPackageExtras(db, packages) {
   // quantity = antal i pakken; stock = antal på lager
   for (const i of items) { i.stock = i.quantity; i.quantity = i.package_qty; }
   const occ = db.all('SELECT * FROM occasions');
+  const addons = db.all(
+    `SELECT p.*, pa.package_id, pa.label AS addon_label FROM package_addons pa JOIN products p ON p.id = pa.product_id
+     WHERE pa.package_id IN (${ids}) AND p.active = 1 ORDER BY pa.sort, p.name`,
+  );
+  attachProductExtras(db, addons);
+  for (const a of addons) a.addonLabel = a.addon_label || `Tilføj ${a.name.toLowerCase()}`;
   for (const pk of packages) {
     pk.items = items.filter((i) => i.package_id === pk.id);
     pk.occasion = occ.find((o) => o.id === pk.occasion_id) || null;
@@ -137,8 +144,12 @@ function attachPackageExtras(db, packages) {
     pk.needsPower = pk.items.some((i) => i.needs_power);
     pk.priceLabel = priceLabel(pk);
     pk.extraDayLabel = extraDayLabel(pk);
-    pk.url = `/pyntpakker/${pk.slug}`;
+    pk.url = `/opsaetninger/${pk.slug}`;
     pk.image = pk.image_url ? { url: pk.image_url, alt: pk.name } : pk.items[0]?.image || null;
+    pk.addons = addons.filter((a) => a.package_id === pk.id);
+    pk.weatherproof = pk.items.length > 0 && pk.items.every((i) => i.weatherproof || i.placement === 'indendoers');
+    pk.setupRequired = pk.items.some((i) => i.setup === 'kraeves');
+    pk.setupPossible = pk.items.some((i) => i.setup !== 'ingen');
   }
   return packages;
 }

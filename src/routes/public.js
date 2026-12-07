@@ -1,10 +1,12 @@
 'use strict';
 const express = require('express');
 const catalog = require('../catalog');
+const { priceFor } = catalog;
 const cartLib = require('../cart');
 const { validateContact, createInquiry, getInquiry } = require('../inquiries');
 const { verifyCsrf } = require('../app');
-const { today } = require('../format');
+const { today, parseDate, rentalDays } = require('../format');
+const { requiredByProduct, findConflicts } = require('../availability');
 
 module.exports = function publicRoutes() {
   const r = express.Router();
@@ -14,22 +16,23 @@ module.exports = function publicRoutes() {
   r.get('/', (req, res) => {
     const season = catalog.frontpageOccasion(db(req), today());
     let featured = season ? catalog.listProducts(db(req), { occasion: season.slug, featured: true }) : [];
-    if (featured.length < 3 && season) {
+    if (featured.length < 4 && season) {
       const more = catalog.listProducts(db(req), { occasion: season.slug }).filter((p) => !featured.some((f) => f.id === p.id));
       featured = featured.concat(more);
     }
-    const packages = catalog.listPackages(db(req), { featured: true });
-    packages.sort((a, b) => (b.occasion_id === season?.id) - (a.occasion_id === season?.id));
+    // Opsætninger: sæsonens først, derefter de andre fremhævede.
+    const setups = catalog.listPackages(db(req), { featured: true });
+    setups.sort((a, b) => (b.occasion_id === season?.id) - (a.occasion_id === season?.id));
     res.render('home', {
       season,
-      featured: featured.slice(0, 4),
-      packages: packages.slice(0, 3),
+      featured: featured.slice(0, 8),
+      setups: setups.slice(0, 6),
       occasions: catalog.listOccasions(db(req)),
-      metaDescription: 'Lej julepynt, halloweenpynt, påskepynt og festpynt hos Lys og Løjer. Se prisen for lejen og send en lejeforespørgsel direkte fra mobilen.',
+      metaDescription: 'Lej færdige opsætninger og pynt til haven, indgangen og festen hos Lys og Løjer. Se prisen for din periode og send en lejeforespørgsel fra mobilen.',
     });
   });
 
-  // ---------- Se pynten ----------
+  // ---------- Find pynt enkeltvis ----------
   r.get('/pynt', (req, res) => {
     const occasions = catalog.listOccasions(db(req));
     const occasion = occasions.find((o) => o.slug === req.query.anledning) || null;
@@ -37,8 +40,8 @@ module.exports = function publicRoutes() {
     const products = catalog.listProducts(db(req), { occasion: occasion?.slug, placement });
     const packages = occasion ? catalog.listPackages(db(req), { occasion: occasion.slug }) : [];
     res.render('catalog', {
-      pageTitle: occasion ? `${occasion.name} – se pynten` : 'Se pynten',
-      metaDescription: occasion ? occasion.intro : 'Se alt det pynt, du kan leje hos Lys og Løjer.',
+      pageTitle: occasion ? `${occasion.name} – find pynt enkeltvis` : 'Find pynt enkeltvis',
+      metaDescription: occasion ? occasion.intro : 'Find det pynt, du vil leje hos Lys og Løjer – enkeltvis.',
       occasions, occasion, placement, products, packages,
     });
   });
@@ -53,24 +56,79 @@ module.exports = function publicRoutes() {
     res.render('product', { pageTitle: product.name, metaDescription: product.summary, product, inPackages, related });
   });
 
-  // ---------- Pyntpakker ----------
-  r.get('/pyntpakker', (req, res) => {
+  // ---------- Færdige opsætninger ----------
+  // De gamle adresser fra første version sender videre.
+  r.get('/pyntpakker', (req, res) => res.redirect(301, `/opsaetninger${req.url.slice('/pyntpakker'.length)}`));
+  r.get('/pyntpakker/:slug', (req, res) => res.redirect(301, `/opsaetninger/${encodeURIComponent(req.params.slug)}`));
+
+  r.get('/opsaetninger', (req, res) => {
     const occasions = catalog.listOccasions(db(req));
     const occasion = occasions.find((o) => o.slug === req.query.anledning) || null;
     const packages = catalog.listPackages(db(req), { occasion: occasion?.slug });
     res.render('packages', {
-      pageTitle: 'Pyntpakker', metaDescription: 'Færdigsammensatte pyntpakker, du lejer samlet til én pris.',
+      pageTitle: occasion ? `Færdige opsætninger til ${occasion.name.toLowerCase()}` : 'Færdige opsætninger',
+      metaDescription: 'Se færdige opsætninger med lys og pynt – lej det hele samlet, eller vælg de dele, du kan lide.',
       occasions, occasion, packages,
     });
   });
 
-  r.get('/pyntpakker/:slug', (req, res, next) => {
+  // Pris og ledighed for en opsætning i den periode, kunden har valgt.
+  function quoteSetup(req, pkg) {
+    const d = db(req);
+    const cart = cartLib.getCart(req);
+    const start = parseDate(req.query.fra) ? req.query.fra : cart.start || '';
+    const end = parseDate(req.query.til) ? req.query.til : cart.end || '';
+    const chosen = !!(req.query.fra || req.query.til);
+    let errors = {};
+    let days = 0;
+    if (start || end) {
+      errors = cartLib.validatePeriod(d, { start, end, fulfilment: 'afhentning' }).errors;
+      if (!Object.keys(errors).length) days = rentalDays(start, end);
+      else if (!chosen) errors = {}; // gamle datoer i kurven, der ikke længere gælder: vis bare intet
+    }
+    const need = requiredByProduct([{ quantity: 1, components: pkg.items.map((i) => ({ product_id: i.id, quantity: i.quantity })) }]);
+    const conflicts = days ? findConflicts(d, need, start, end) : [];
+    for (const i of pkg.items) i.periodPrice = priceFor(i, days) * i.quantity;
+    for (const a of pkg.addons) {
+      a.periodPrice = priceFor(a, days);
+      if (days) {
+        const withAddon = new Map(need);
+        withAddon.set(a.id, (withAddon.get(a.id) || 0) + 1);
+        a.unavailable = findConflicts(d, withAddon, start, end).some((c) => c.productId === a.id);
+      }
+    }
+    return {
+      start: days ? start : chosen ? start : '', end: days ? end : chosen ? end : '',
+      days, errors, conflicts, price: priceFor(pkg, days),
+      separate: pkg.items.reduce((sum, i) => sum + i.periodPrice, 0),
+    };
+  }
+
+  r.get('/opsaetninger/:slug', (req, res, next) => {
     const pkg = catalog.getPackage(db(req), { slug: req.params.slug });
     if (!pkg) return next();
-    res.render('package', { pageTitle: pkg.name, metaDescription: pkg.summary, pkg });
+    const quote = quoteSetup(req, pkg);
+    const cart = cartLib.getCart(req);
+    res.render('package', {
+      pageTitle: pkg.name, metaDescription: pkg.summary, pkg, quote,
+      earliest: cartLib.earliestStart(db(req)), fulfilment: cart.fulfilment || '',
+      back: `${pkg.url}${quote.days ? `?fra=${quote.start}&til=${quote.end}` : ''}`,
+    });
   });
 
   // ---------- Min lejeforespørgsel ----------
+  // Gemmer datoerne i forespørgslen, hvis de er gyldige.
+  function rememberPeriod(req, cart) {
+    if (!req.body.start || !req.body.end) return false;
+    const { errors } = cartLib.validatePeriod(db(req), { start: req.body.start, end: req.body.end, fulfilment: 'afhentning' });
+    if (Object.keys(errors).length) return false;
+    cart.start = req.body.start;
+    cart.end = req.body.end;
+    return true;
+  }
+
+  const BACK_RE = /^\/opsaetninger\/[a-z0-9-]+(\?fra=\d{4}-\d{2}-\d{2}&til=\d{4}-\d{2}-\d{2})?$/;
+
   r.post('/forespoergsel/tilfoej', verifyCsrf, (req, res) => {
     const kind = req.body.kind === 'package' ? 'package' : 'product';
     const id = Number(req.body.id);
@@ -81,9 +139,35 @@ module.exports = function publicRoutes() {
     }
     const cart = cartLib.getCart(req);
     cartLib.addItem(cart, kind, id, cartLib.clampQty(req.body.qty || 1));
+    rememberPeriod(req, cart);
     req.session.cart = { ...cart }; // markér sessionen som ændret
     req.flash('added', `${item.name} er lagt i din lejeforespørgsel.`);
-    res.redirect(`${item.url}#tilfoejet`);
+    const back = typeof req.body.back === 'string' && BACK_RE.test(req.body.back) ? req.body.back : item.url;
+    res.redirect(`${back}#tilfoejet`);
+  });
+
+  // Hele opsætningen med tilvalg, dato og afhentning/levering på én gang.
+  r.post('/forespoergsel/opsaetning', verifyCsrf, (req, res) => {
+    const pkg = catalog.getPackage(db(req), { id: Number(req.body.id) });
+    if (!pkg) {
+      req.flash('error', 'Opsætningen findes ikke længere.');
+      return res.redirect('/opsaetninger');
+    }
+    const cart = cartLib.getCart(req);
+    cartLib.addItem(cart, 'package', pkg.id, 1);
+    const chosenAddons = new Set([].concat(req.body.addons || []).map(Number));
+    for (const a of pkg.addons) if (chosenAddons.has(a.id)) cartLib.addItem(cart, 'product', a.id, 1);
+    const periodOk = rememberPeriod(req, cart);
+    if (req.body.fulfilment === 'afhentning' || req.body.fulfilment === 'levering') cart.fulfilment = req.body.fulfilment;
+    if (req.body.wants_setup === '1') cart.wantsSetup = true;
+    req.session.cart = { ...cart };
+    if (periodOk && cart.fulfilment === 'afhentning') {
+      req.flash('success', `${pkg.name} er lagt i din lejeforespørgsel. Tjek oversigten, og skriv dine kontaktoplysninger.`);
+      return res.redirect('/forespoergsel/oversigt');
+    }
+    const missing = !periodOk ? 'Vælg lejeperiode' : cart.fulfilment === 'levering' ? 'Skriv adressen, vi skal levere til' : 'Vælg afhentning eller levering';
+    req.flash('success', `${pkg.name} er lagt i din lejeforespørgsel. ${missing} herunder.`);
+    res.redirect('/forespoergsel#periode');
   });
 
   function renderCart(req, res, { errors = {}, values } = {}) {

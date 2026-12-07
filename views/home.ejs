@@ -1,71 +1,71 @@
 <%- include('partials/header') %>
-<% if (season) { %>
 <section class="hero" aria-labelledby="hero-title">
-  <% if (season.hero_image) { %><img class="hero-img" src="<%= season.hero_image %>" alt="" width="1200" height="900"><% } %>
+  <% if (season && season.hero_image) { %><img class="hero-img" src="<%= season.hero_image %>" alt="" width="1200" height="900"><% } %>
   <div class="wrap hero-inner">
-    <span class="eyebrow">Lej pynt til <%= season.name.toLowerCase() %></span>
-    <h1 id="hero-title"><%= season.hero_heading || season.name %></h1>
-    <p><%= season.hero_text %></p>
+    <% if (season) { %><span class="eyebrow">Lige nu: <%= season.name %></span><% } %>
+    <h1 id="hero-title"><%= settings.frontpage_heading %></h1>
+    <p><%= season ? season.hero_text : settings.tagline %></p>
     <div class="hero-actions">
-      <a class="btn btn-gold" href="/pynt?anledning=<%= season.slug %>"><%= season.button_label || `Se ${season.name.toLowerCase()}` %></a>
-      <a class="btn btn-light" href="/pyntpakker?anledning=<%= season.slug %>">Se pyntpakker</a>
+      <a class="btn btn-gold" href="/opsaetninger">Se færdige opsætninger</a>
+      <a class="btn btn-light" href="/pynt">Find pynt enkeltvis</a>
+    </div>
+  </div>
+</section>
+
+<section class="section section-tight" aria-labelledby="ann-title">
+  <div class="wrap">
+    <h2 id="ann-title" class="h-small">Find pynt efter anledning</h2>
+    <div class="circle-row">
+      <% occasions.forEach(function (o) { %>
+        <a class="circle-link" href="/pynt?anledning=<%= o.slug %>">
+          <img src="<%= o.card_image || o.hero_image %>" alt="" loading="lazy" width="200" height="200">
+          <span><%= o.name %></span>
+        </a>
+      <% }) %>
+      <a class="circle-link" href="/pynt?placering=udendoers"><span class="circle-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/><path d="M2 20h20"/></svg></span><span>Udendørs</span></a>
+      <a class="circle-link" href="/pynt?placering=indendoers"><span class="circle-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 11V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v4"/><path d="M3 12a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v5H3z"/><path d="M5 17v2M19 17v2"/></svg></span><span>Indendørs</span></a>
+    </div>
+  </div>
+</section>
+
+<% if (setups.length) { %>
+<section class="section section-alt" aria-labelledby="ops-title">
+  <div class="wrap">
+    <div class="section-head">
+      <div>
+        <h2 id="ops-title">Færdige opsætninger</h2>
+        <p class="muted" style="margin:0">Se resultatet først. Lej det hele samlet – eller vælg kun de dele, du kan lide.</p>
+      </div>
+      <a class="btn btn-ghost btn-small" href="/opsaetninger">Se alle opsætninger</a>
+    </div>
+    <div class="setup-grid">
+      <% setups.forEach(function (pk) { %><%- include('partials/package-card', { pk }) %><% }) %>
     </div>
   </div>
 </section>
 <% } %>
 
-<section class="section">
-  <div class="wrap">
-    <div class="section-head">
-      <h2>Hvad skal du pynte op til?</h2>
-      <a href="/pynt">Se al pynten</a>
-    </div>
-    <div class="occasion-grid">
-      <% occasions.forEach(function (o) { %>
-        <a class="occasion-card" href="/pynt?anledning=<%= o.slug %>">
-          <img src="<%= o.card_image || o.hero_image %>" alt="" loading="lazy" width="600" height="750">
-          <span><%= o.name %><small><%= o.button_label || 'Se pynten' %> →</small></span>
-        </a>
-      <% }) %>
-    </div>
-  </div>
-</section>
-
 <% if (featured.length) { %>
-<section class="section section-alt">
+<section class="section" aria-labelledby="pop-title">
   <div class="wrap">
     <div class="section-head">
-      <h2>Populært til <%= season.name.toLowerCase() %></h2>
-      <a class="btn btn-ghost btn-small" href="/pynt?anledning=<%= season.slug %>"><%= season.button_label || 'Se mere' %></a>
+      <h2 id="pop-title">Populært til <%= season.name.toLowerCase() %></h2>
+      <a href="/pynt?anledning=<%= season.slug %>"><%= season.button_label || 'Se mere' %></a>
     </div>
-    <div class="card-grid">
+    <div class="scroll-row">
       <% featured.forEach(function (p) { %><%- include('partials/product-card', { p }) %><% }) %>
     </div>
   </div>
 </section>
 <% } %>
 
-<% if (packages.length) { %>
-<section class="section">
-  <div class="wrap">
-    <div class="section-head">
-      <h2>Pyntpakker – det hele på én gang</h2>
-      <a href="/pyntpakker">Se alle pyntpakker</a>
-    </div>
-    <div class="card-grid">
-      <% packages.forEach(function (pk) { %><%- include('partials/package-card', { pk }) %><% }) %>
-    </div>
-  </div>
-</section>
-<% } %>
-
 <section class="section section-alt">
   <div class="wrap">
-    <div class="section-head"><h2>Sådan lejer du pynt</h2><a href="/saadan-fungerer-det">Læs mere om betaling og levering</a></div>
+    <div class="section-head"><h2>Sådan lejer du</h2><a href="/saadan-fungerer-det">Om betaling, depositum og levering</a></div>
     <ol class="steps-strip">
-      <li><h3>Vælg pynten</h3><p>Læg det, du kan lide, i din lejeforespørgsel. Du kan blande produkter og pakker.</p></li>
-      <li><h3>Vælg lejeperiode</h3><p>Vælg datoer og om du vil hente pynten eller have den leveret. Du ser prisen med det samme.</p></li>
-      <li><h3>Vi bekræfter</h3><p>Vi tjekker, at alt er ledigt, og sender en endelig bekræftelse med pris og aftale. Først da betaler du.</p></li>
+      <li><h3>Find det, du vil leje</h3><p>Start med en færdig opsætning, eller find pynten enkeltvis. Du kan blande begge dele.</p></li>
+      <li><h3>Vælg dato og levering</h3><p>Se med det samme, om det er ledigt, og hvad det koster. Hent selv i Roskilde, eller få det leveret og sat op.</p></li>
+      <li><h3>Vi bekræfter</h3><p>Vi tjekker de praktiske detaljer og sender en endelig bekræftelse med pris og aftale. Først da betaler du.</p></li>
     </ol>
   </div>
 </section>

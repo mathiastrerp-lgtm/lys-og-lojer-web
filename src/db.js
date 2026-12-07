@@ -165,6 +165,7 @@ function openDb(dbPath) {
   db.exec('PRAGMA foreign_keys = ON;');
   if (dbPath !== ':memory:') db.exec('PRAGMA journal_mode = WAL;');
   db.exec(SCHEMA);
+  migrate(db);
 
   // Små hjælpere, så resten af koden bliver kort.
   db.all = (sql, params = {}) => db.prepare(sql).all(params);
@@ -191,6 +192,29 @@ function openDb(dbPath) {
       value: String(value ?? ''),
     });
   return db;
+}
+
+// Tilføjer nye kolonner og tabeller til databaser, der er oprettet med en ældre version.
+function migrate(db) {
+  const addColumn = (table, column, def) => {
+    const cols = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
+    if (!cols.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${def}`);
+  };
+  // Version 2: opsætninger med "Passer det hos dig?" og tilvalg
+  addColumn('products', 'weatherproof', 'INTEGER NOT NULL DEFAULT 0');
+  addColumn('products', 'clearance', "TEXT NOT NULL DEFAULT ''");
+  addColumn('packages', 'situation', "TEXT NOT NULL DEFAULT ''");
+  addColumn('packages', 'space_needed', "TEXT NOT NULL DEFAULT ''");
+  addColumn('packages', 'power_needed', "TEXT NOT NULL DEFAULT ''");
+  addColumn('packages', 'setup_time', "TEXT NOT NULL DEFAULT ''");
+  addColumn('packages', 'not_included', "TEXT NOT NULL DEFAULT ''");
+  db.exec(`CREATE TABLE IF NOT EXISTS package_addons (
+    package_id INTEGER NOT NULL REFERENCES packages(id) ON DELETE CASCADE,
+    product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+    label TEXT NOT NULL DEFAULT '',
+    sort INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (package_id, product_id)
+  )`);
 }
 
 module.exports = { openDb };

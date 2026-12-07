@@ -82,11 +82,12 @@ function createMailer({ transport, db, helpers }) {
 
 const SETTING_DEFAULTS = {
   company_name: 'Lys og Løjer',
+  frontpage_heading: 'Lej pynt til haven, indgangen og festen',
   tagline: 'Udlejning af pynt til jul, halloween, påske og fest',
   email: 'hej@lysogloejer.dk',
   phone: '12 34 56 78',
-  address: 'Lyskæden 1, 8000 Aarhus C',
-  pickup_address: 'Lyskæden 1, 8000 Aarhus C',
+  address: 'Roskilde',
+  pickup_address: 'Roskilde',
   opening_hours: 'Afhentning og aflevering efter aftale – typisk hverdage kl. 16–19 og lørdag kl. 10–13',
   cvr: '',
   delivery_note: 'Levering beregnes efter afstand. Du får prisen i vores bekræftelse, før noget er aftalt.',

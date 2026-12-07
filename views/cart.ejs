@@ -8,7 +8,7 @@
       <p>Find pynten, du vil leje, og tryk på »Læg i lejeforespørgsel«.</p>
       <div class="hero-actions" style="justify-content:center">
         <% navOccasions.slice(0, 2).forEach(function (o) { %><a class="btn btn-primary" href="/pynt?anledning=<%= o.slug %>"><%= o.button_label || 'Se ' + o.name.toLowerCase() %></a><% }) %>
-        <a class="btn btn-ghost" href="/pyntpakker">Se pyntpakker</a>
+        <a class="btn btn-ghost" href="/opsaetninger">Se færdige opsætninger</a>
       </div>
     </div>
   <% } else { %>
@@ -31,7 +31,7 @@
                 <% if (l.image) { %><img src="<%= l.image.url %>" alt="" loading="lazy"><% } else { %><span></span><% } %>
                 <div>
                   <h3><a href="<%= l.url %>"><%= l.name %></a></h3>
-                  <p class="meta"><%= l.kind === 'package' ? 'Pyntpakke · ' : '' %><%= kr(l.unitPrice) %> pr. stk.<%= resolved.days ? ` for ${plural(resolved.days, 'dag', 'dage')}` : '' %><% if (l.needsPower) { %> · kræver strøm<% } %></p>
+                  <p class="meta"><%= l.kind === 'package' ? 'Opsætning · ' : '' %><%= kr(l.unitPrice) %> pr. stk.<%= resolved.days ? ` for ${plural(resolved.days, 'dag', 'dage')}` : '' %><% if (l.needsPower) { %> · kræver strøm<% } %></p>
                   <% bad.forEach(function (c) { const cf = conflicts.find(function (x) { return x.productId === c.product_id; }); %>
                     <p class="availability bad"><%= cf.available === 0 ? `${cf.name} er optaget i perioden.` : `Der er kun ${cf.available} ledig${cf.available === 1 ? '' : 'e'} af ${cf.name} i perioden.` %></p>
                   <% }) %>

@@ -16,6 +16,7 @@
       <ul class="facts">
         <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 21h18M5 21V8l7-5 7 5v13"/><path d="M9 21v-6h6v6"/></svg><div><strong>Mål</strong><%= product.dimensions || 'Spørg os' %></div></li>
         <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg><div><strong><%= product.needs_power ? 'Kræver strøm' : 'Kræver ikke strøm' %></strong><%= product.needs_power ? product.power_note : 'Kan stå hvor som helst.' %></div></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 16.6A5 5 0 0 0 18 7h-1.3A8 8 0 1 0 4 15.3"/><path d="M8 19v2M8 13v2M12 21v2M12 15v2M16 19v2M16 13v2"/></svg><div><strong><%= product.weatherLabel %></strong><%= product.clearance ? product.clearance + '.' : '' %></div></li>
         <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg><div><strong><%= product.setupLabel %></strong><%= product.setup_note || (product.setup === 'ingen' ? 'Du får en kort vejledning med.' : '') %><% if (product.setup !== 'ingen') { %> Prisen for opsætning beregnes.<% } %></div></li>
       </ul>
       <form class="add-form" method="post" action="/forespoergsel/tilfoej">
@@ -46,7 +47,7 @@
 
   <% if (inPackages.length) { %>
     <section class="section" style="padding-bottom:0">
-      <div class="section-head"><h2>Findes også i en pyntpakke</h2></div>
+      <div class="section-head"><h2>Se den i en færdig opsætning</h2></div>
       <div class="card-grid"><% inPackages.forEach(function (pk) { %><%- include('partials/package-card', { pk }) %><% }) %></div>
     </section>
   <% } %>

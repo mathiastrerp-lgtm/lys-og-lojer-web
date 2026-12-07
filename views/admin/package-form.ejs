@@ -1,5 +1,5 @@
 <%- include('_head') %>
-<p><a href="/admin/pakker">← Alle pyntpakker</a></p>
+<p><a href="/admin/pakker">← Alle opsætninger</a></p>
 <h1><%= pkg.id ? pkg.name : 'Ny pyntpakke' %></h1>
 <% if (Object.keys(errors).length) { %><div class="flash flash-error" role="alert"><%= Object.values(errors).join(' ') %></div><% } %>
 <form method="post" enctype="multipart/form-data" action="<%= pkg.id ? `/admin/pakker/${pkg.id}` : '/admin/pakker/ny' %>">
@@ -10,7 +10,15 @@
         <h2>Tekst</h2>
         <div class="field <%= errors.name ? 'has-error' : '' %>"><label for="name">Navn</label><input type="text" id="name" name="name" value="<%= pkg.name %>" required></div>
         <div class="field"><label for="summary">Kort beskrivelse</label><input type="text" id="summary" name="summary" value="<%= pkg.summary %>"></div>
+        <div class="field"><label for="situation">Hvem eller hvad passer den til?</label><input type="text" id="situation" name="situation" value="<%= pkg.situation %>" placeholder="Til haver fra ca. 50 m² og fester for 10–30 gæster"><p class="hint">Vises under navnet, så kunden kan genkende sin egen situation.</p></div>
         <div class="field"><label for="description">Lang beskrivelse</label><textarea id="description" name="description" rows="5"><%= pkg.description %></textarea></div>
+      </section>
+      <section class="admin-card">
+        <h2>Passer opsætningen hos dig?</h2>
+        <div class="field"><label for="space_needed">Plads</label><textarea id="space_needed" name="space_needed" rows="2" placeholder="Lyskæden dækker et område på ca. 8 × 4 m"><%= pkg.space_needed %></textarea></div>
+        <div class="field"><label for="power_needed">Strøm</label><input type="text" id="power_needed" name="power_needed" value="<%= pkg.power_needed %>" placeholder="1 udendørs stikkontakt inden for 10 m"></div>
+        <div class="field"><label for="setup_time">Opsætning</label><input type="text" id="setup_time" name="setup_time" value="<%= pkg.setup_time %>" placeholder="Ca. 30 minutter for 2 personer"></div>
+        <div class="field"><label for="not_included">Ikke med (fx kundens egne møbler på billedet)</label><input type="text" id="not_included" name="not_included" value="<%= pkg.not_included %>" placeholder="Bord, bænke og service på billedet er kundens egne."></div>
       </section>
       <section class="admin-card <%= errors.items ? 'has-error' : '' %>">
         <h2>Indhold</h2>
@@ -20,6 +28,18 @@
           <tbody><% products.forEach(function (p) { const it = pkg.items.find(function (i) { return i.id === p.id; }); %>
             <tr><td><label for="qty_<%= p.id %>"><%= p.name %></label><% if (!p.active) { %> <span class="small muted">(skjult)</span><% } %></td><td class="num"><%= kr(p.price) %></td>
               <td class="num"><input type="number" id="qty_<%= p.id %>" name="qty_<%= p.id %>" min="0" max="100" value="<%= it ? it.quantity : '' %>" style="min-height:42px"></td></tr>
+          <% }) %></tbody>
+        </table></div>
+      </section>
+      <section class="admin-card">
+        <h2>Tilvalg</h2>
+        <p class="small muted">Produkter, kunden kan lægge oven i opsætningen. Skriv en tekst, der forklarer, hvad tilvalget løser – fx »Tilføj 20 m ekstra lyskæde – til et større område«.</p>
+        <div class="table-wrap" style="box-shadow:none"><table class="table">
+          <thead><tr><th style="width:60px">Med</th><th>Produkt</th><th>Tekst til kunden</th></tr></thead>
+          <tbody><% products.forEach(function (p) { const a = (pkg.addons || []).find(function (x) { return x.id === p.id; }); %>
+            <tr><td><input type="checkbox" id="addon_<%= p.id %>" name="addon_<%= p.id %>" value="1" <%= a ? 'checked' : '' %> style="width:22px;height:22px"></td>
+              <td><label for="addon_<%= p.id %>"><%= p.name %></label><br><span class="small muted"><%= kr(p.price) %></span></td>
+              <td><input type="text" name="addon_label_<%= p.id %>" value="<%= a ? a.addon_label : '' %>" placeholder="Tilføj <%= p.name.toLowerCase() %>" style="min-height:42px"></td></tr>
           <% }) %></tbody>
         </table></div>
       </section>

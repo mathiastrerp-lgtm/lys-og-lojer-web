@@ -76,4 +76,27 @@
     });
     form.querySelectorAll('[data-js-hide]').forEach(function (el) { el.hidden = true; });
   }
+
+  // Opsætningsside: samlet pris med tilvalg, og datovalg der opdaterer pris og ledighed
+  var setup = document.querySelector('[data-setup-form]');
+  if (setup) {
+    var base = +setup.dataset.base;
+    var fmt2 = function (v) { return v.toLocaleString('da-DK') + ' kr.'; };
+    var recalc = function () {
+      var extra = 0;
+      setup.querySelectorAll('input[name="addons"]:checked').forEach(function (c) { extra += +c.dataset.price; });
+      setup.querySelector('[data-addon-row]').hidden = extra === 0;
+      setup.querySelector('[data-addon-total]').textContent = fmt2(extra);
+      setup.querySelector('[data-total]').textContent = fmt2(base + extra);
+    };
+    setup.addEventListener('change', recalc);
+    recalc();
+  }
+  var check = document.querySelector('[data-date-check]');
+  if (check) {
+    var fra = check.querySelector('#fra');
+    var til = check.querySelector('#til');
+    fra.addEventListener('change', function () { if (fra.value) til.min = fra.value; if (til.value && til.value < fra.value) til.value = ''; });
+    til.addEventListener('change', function () { if (fra.value && til.value) check.submit(); });
+  }
 })();
