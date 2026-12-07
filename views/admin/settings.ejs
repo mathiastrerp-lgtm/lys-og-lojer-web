@@ -1,0 +1,12 @@
+<%- include('_head') %>
+<h1>Indstillinger</h1>
+<form method="post" action="/admin/indstillinger" class="admin-card" style="max-width:760px">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <% fields.forEach(function ([key, label]) { const long = ['payment_note', 'deposit_note', 'delivery_note', 'setup_note', 'opening_hours'].includes(key); %>
+    <div class="field"><label for="<%= key %>"><%= label %></label>
+      <% if (long) { %><textarea id="<%= key %>" name="<%= key %>" rows="3"><%= values[key] %></textarea><% } else { %><input type="<%= ['min_lead_days', 'max_days'].includes(key) ? 'number' : key === 'email' ? 'email' : 'text' %>" id="<%= key %>" name="<%= key %>" value="<%= values[key] %>"><% } %>
+    </div>
+  <% }) %>
+  <button class="btn btn-primary" type="submit">Gem indstillinger</button>
+</form>
+<%- include('_foot') %>

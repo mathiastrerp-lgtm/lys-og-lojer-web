@@ -1,0 +1,42 @@
+<%- include('partials/header') %>
+<div class="wrap">
+  <nav class="crumbs" aria-label="Brødkrummer"><a href="/pyntpakker">Pyntpakker</a> › <%= pkg.name %></nav>
+  <%- include('partials/added') %>
+  <div class="product-layout">
+    <%- include('partials/gallery', { images: pkg.image ? [pkg.image].concat(pkg.items.filter(function (i) { return i.image; }).map(function (i) { return i.image; })) : [], name: pkg.name }) %>
+    <div class="buy-box">
+      <div class="tags" style="margin-bottom:10px"><span class="tag">Pyntpakke</span><% if (pkg.occasion) { %><span class="tag"><%= pkg.occasion.name %></span><% } %></div>
+      <h1><%= pkg.name %></h1>
+      <p class="lead"><%= pkg.summary %></p>
+      <p class="price-big"><%= pkg.priceLabel %></p>
+      <p class="price-note"><%= pkg.extraDayLabel %><% if (pkg.deposit) { %> · Depositum <%= kr(pkg.deposit) %><% } %></p>
+      <% if (pkg.separatePrice > pkg.price) { %><p><span class="saving">Spar <%= kr(pkg.separatePrice - pkg.price) %> i forhold til at leje tingene hver for sig</span></p><% } %>
+      <% if (pkg.needsPower) { %><p class="small"><span class="tag tag-power">Kræver strøm</span> Noget af pynten skal have en stikkontakt.</p><% } %>
+      <form class="add-form" method="post" action="/forespoergsel/tilfoej">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <input type="hidden" name="kind" value="package">
+        <input type="hidden" name="id" value="<%= pkg.id %>">
+        <input type="hidden" name="qty" value="1">
+        <button class="btn btn-primary" type="submit">Vælg pakken</button>
+      </form>
+    </div>
+  </div>
+  <div class="details-grid" style="margin-bottom:50px">
+    <section class="panel">
+      <h2>Det er i pakken</h2>
+      <ul class="package-items">
+        <% pkg.items.forEach(function (i) { %>
+          <li>
+            <% if (i.image) { %><img src="<%= i.image.url %>" alt="" loading="lazy"><% } %>
+            <div><strong><%= i.quantity > 1 ? `${i.quantity} × ` : '' %><a href="<%= i.url %>"><%= i.name %></a></strong><br><span class="small muted"><%= i.dimensions %></span></div>
+          </li>
+        <% }) %>
+      </ul>
+    </section>
+    <section class="panel">
+      <h2>Om pakken</h2>
+      <% pkg.description.split(/\n\n+/).forEach(function (para) { %><p><%= para %></p><% }) %>
+    </section>
+  </div>
+</div>
+<%- include('partials/footer') %>

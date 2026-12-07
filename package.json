@@ -1,0 +1,37 @@
+{
+  "name": "lys-og-lojer-web",
+  "version": "1.0.0",
+  "description": "Hjemmeside for Lys og Løjer – udlejning af pynt med lejeforespørgsler og administration",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "ADMIN_PASSWORD=${ADMIN_PASSWORD:-admin} node --watch server.js",
+    "test": "node --test test/*.test.js",
+    "illustrationer": "node scripts/illustrations.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mathiastrerp-lgtm/lys-og-lojer-web.git"
+  },
+  "license": "UNLICENSED",
+  "bugs": {
+    "url": "https://github.com/mathiastrerp-lgtm/lys-og-lojer-web/issues"
+  },
+  "homepage": "https://github.com/mathiastrerp-lgtm/lys-og-lojer-web#readme",
+  "dependencies": {
+    "@fontsource/fraunces": "^5.3.1",
+    "@fontsource/nunito": "^5.3.1",
+    "cookie-session": "^2.1.1",
+    "ejs": "^7.0.2",
+    "express": "^5.3.0",
+    "multer": "^2.5.0",
+    "nodemailer": "^10.6.4"
+  },
+  "devDependencies": {
+    "supertest": "^7.3.2"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=22.13"
+  }
+}

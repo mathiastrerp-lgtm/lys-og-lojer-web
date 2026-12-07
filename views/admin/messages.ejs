@@ -1,0 +1,12 @@
+<%- include('_head') %>
+<h1>Beskeder fra kontaktformularen</h1>
+<% if (!messages.length) { %><div class="admin-card"><p style="margin:0">Ingen beskeder endnu.</p></div><% } %>
+<% messages.forEach(function (m) { %>
+  <section class="admin-card" style="<%= m.handled ? 'opacity:.65' : '' %>">
+    <div class="section-head" style="margin-bottom:6px"><h2 style="margin:0;font-size:1.1rem"><%= m.topic || 'Besked' %> – <%= m.name %></h2><span class="small muted"><%= timestamp(m.created_at) %></span></div>
+    <p class="small"><a href="mailto:<%= m.email %>"><%= m.email %></a><% if (m.phone) { %> · <a href="tel:<%= m.phone.replace(/\s/g, '') %>"><%= m.phone %></a><% } %></p>
+    <p style="white-space:pre-line"><%= m.message %></p>
+    <form method="post" action="/admin/beskeder/<%= m.id %>"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="handled" value="<%= m.handled ? '0' : '1' %>"><button class="btn btn-ghost btn-small" type="submit"><%= m.handled ? 'Markér som ubehandlet' : 'Markér som besvaret' %></button></form>
+  </section>
+<% }) %>
+<%- include('_foot') %>

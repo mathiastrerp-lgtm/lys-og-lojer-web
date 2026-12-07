@@ -1,0 +1,72 @@
+<%- include('partials/header') %>
+<% if (season) { %>
+<section class="hero" aria-labelledby="hero-title">
+  <% if (season.hero_image) { %><img class="hero-img" src="<%= season.hero_image %>" alt="" width="1200" height="900"><% } %>
+  <div class="wrap hero-inner">
+    <span class="eyebrow">Lej pynt til <%= season.name.toLowerCase() %></span>
+    <h1 id="hero-title"><%= season.hero_heading || season.name %></h1>
+    <p><%= season.hero_text %></p>
+    <div class="hero-actions">
+      <a class="btn btn-gold" href="/pynt?anledning=<%= season.slug %>"><%= season.button_label || `Se ${season.name.toLowerCase()}` %></a>
+      <a class="btn btn-light" href="/pyntpakker?anledning=<%= season.slug %>">Se pyntpakker</a>
+    </div>
+  </div>
+</section>
+<% } %>
+
+<section class="section">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Hvad skal du pynte op til?</h2>
+      <a href="/pynt">Se al pynten</a>
+    </div>
+    <div class="occasion-grid">
+      <% occasions.forEach(function (o) { %>
+        <a class="occasion-card" href="/pynt?anledning=<%= o.slug %>">
+          <img src="<%= o.card_image || o.hero_image %>" alt="" loading="lazy" width="600" height="750">
+          <span><%= o.name %><small><%= o.button_label || 'Se pynten' %> →</small></span>
+        </a>
+      <% }) %>
+    </div>
+  </div>
+</section>
+
+<% if (featured.length) { %>
+<section class="section section-alt">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Populært til <%= season.name.toLowerCase() %></h2>
+      <a class="btn btn-ghost btn-small" href="/pynt?anledning=<%= season.slug %>"><%= season.button_label || 'Se mere' %></a>
+    </div>
+    <div class="card-grid">
+      <% featured.forEach(function (p) { %><%- include('partials/product-card', { p }) %><% }) %>
+    </div>
+  </div>
+</section>
+<% } %>
+
+<% if (packages.length) { %>
+<section class="section">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Pyntpakker – det hele på én gang</h2>
+      <a href="/pyntpakker">Se alle pyntpakker</a>
+    </div>
+    <div class="card-grid">
+      <% packages.forEach(function (pk) { %><%- include('partials/package-card', { pk }) %><% }) %>
+    </div>
+  </div>
+</section>
+<% } %>
+
+<section class="section section-alt">
+  <div class="wrap">
+    <div class="section-head"><h2>Sådan lejer du pynt</h2><a href="/saadan-fungerer-det">Læs mere om betaling og levering</a></div>
+    <ol class="steps-strip">
+      <li><h3>Vælg pynten</h3><p>Læg det, du kan lide, i din lejeforespørgsel. Du kan blande produkter og pakker.</p></li>
+      <li><h3>Vælg lejeperiode</h3><p>Vælg datoer og om du vil hente pynten eller have den leveret. Du ser prisen med det samme.</p></li>
+      <li><h3>Vi bekræfter</h3><p>Vi tjekker, at alt er ledigt, og sender en endelig bekræftelse med pris og aftale. Først da betaler du.</p></li>
+    </ol>
+  </div>
+</section>
+<%- include('partials/footer') %>

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title><%= pageTitle %> – Administration – <%= settings.company_name %></title>
+  <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/site.css">
+  <script src="/js/early.js"></script>
+</head>
+<body class="admin">
+<header class="admin-header">
+  <div class="wrap">
+    <a class="logo" href="/admin"><%- include('../partials/logo') %><span>Lys <em>og</em> Løjer</span></a>
+    <% if (isAdmin) { %>
+    <nav class="admin-nav" aria-label="Administration">
+      <a href="/admin/forespoergsler" <%- path.startsWith('/admin/forespoergsler') ? 'aria-current="page"' : '' %>>Forespørgsler<% if (counts.modtaget) { %> <span class="badge"><%= counts.modtaget %></span><% } %></a>
+      <a href="/admin/reservationer" <%- path.startsWith('/admin/reservationer') ? 'aria-current="page"' : '' %>>Reservationer</a>
+      <a href="/admin/produkter" <%- path.startsWith('/admin/produkter') ? 'aria-current="page"' : '' %>>Produkter</a>
+      <a href="/admin/pakker" <%- path.startsWith('/admin/pakker') ? 'aria-current="page"' : '' %>>Pyntpakker</a>
+      <a href="/admin/forside" <%- path.startsWith('/admin/forside') || path.startsWith('/admin/anledninger') ? 'aria-current="page"' : '' %>>Forside og anledninger</a>
+      <a href="/admin/beskeder" <%- path.startsWith('/admin/beskeder') ? 'aria-current="page"' : '' %>>Beskeder<% if (unreadMessages) { %> <span class="badge"><%= unreadMessages %></span><% } %></a>
+      <a href="/admin/indstillinger" <%- path.startsWith('/admin/indstillinger') ? 'aria-current="page"' : '' %>>Indstillinger</a>
+      <a href="/" target="_blank" rel="noopener">Se hjemmesiden ↗</a>
+    </nav>
+    <% } %>
+  </div>
+</header>
+<main class="admin-main"><div class="wrap">
+<% if (flash) { %><div class="flash flash-<%= flash.type %>" role="status"><%= flash.text %></div><% } %>

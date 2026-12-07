@@ -1,0 +1,60 @@
+<%- include('partials/header') %>
+<div class="wrap">
+  <nav class="crumbs" aria-label="Brødkrummer"><a href="/pynt">Se pynten</a><% if (product.occasions[0]) { %> › <a href="/pynt?anledning=<%= product.occasions[0].slug %>"><%= product.occasions[0].name %></a><% } %> › <%= product.name %></nav>
+  <%- include('partials/added') %>
+  <div class="product-layout">
+    <%- include('partials/gallery', { images: product.images, name: product.name }) %>
+    <div class="buy-box">
+      <div class="tags" style="margin-bottom:10px">
+        <% product.occasions.forEach(function (o) { %><span class="tag"><%= o.name %></span><% }) %>
+        <span class="tag"><%= product.placementLabel %></span>
+      </div>
+      <h1><%= product.name %></h1>
+      <p class="lead"><%= product.summary %></p>
+      <p class="price-big"><%= product.priceLabel %></p>
+      <p class="price-note"><%= product.extraDayLabel %><% if (product.deposit) { %> · Depositum <%= kr(product.deposit) %><% } %></p>
+      <ul class="facts">
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 21h18M5 21V8l7-5 7 5v13"/><path d="M9 21v-6h6v6"/></svg><div><strong>Mål</strong><%= product.dimensions || 'Spørg os' %></div></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg><div><strong><%= product.needs_power ? 'Kræver strøm' : 'Kræver ikke strøm' %></strong><%= product.needs_power ? product.power_note : 'Kan stå hvor som helst.' %></div></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg><div><strong><%= product.setupLabel %></strong><%= product.setup_note || (product.setup === 'ingen' ? 'Du får en kort vejledning med.' : '') %><% if (product.setup !== 'ingen') { %> Prisen for opsætning beregnes.<% } %></div></li>
+      </ul>
+      <form class="add-form" method="post" action="/forespoergsel/tilfoej">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <input type="hidden" name="kind" value="product">
+        <input type="hidden" name="id" value="<%= product.id %>">
+        <div class="field">
+          <label for="qty">Antal</label>
+          <select id="qty" name="qty"><% for (let i = 1; i <= Math.max(1, Math.min(product.quantity, 20)); i++) { %><option><%= i %></option><% } %></select>
+        </div>
+        <button class="btn btn-primary" type="submit">Læg i lejeforespørgsel</button>
+      </form>
+      <p class="small muted" style="margin:12px 0 0">Du vælger lejeperiode i næste trin. Det er gratis og uforpligtende at sende en forespørgsel.</p>
+    </div>
+  </div>
+
+  <div class="details-grid">
+    <section class="panel">
+      <h2>Om <%= product.name.toLowerCase() %></h2>
+      <% product.description.split(/\n\n+/).forEach(function (para) { %><p><%= para %></p><% }) %>
+    </section>
+    <section class="panel">
+      <h2>Det følger med</h2>
+      <ul class="checklist"><% product.includes.split('\n').filter(Boolean).forEach(function (l) { %><li><%= l %></li><% }) %></ul>
+      <% if (product.deposit) { %><p class="small muted" style="margin-top:12px"><%= settings.deposit_note %></p><% } %>
+    </section>
+  </div>
+
+  <% if (inPackages.length) { %>
+    <section class="section" style="padding-bottom:0">
+      <div class="section-head"><h2>Findes også i en pyntpakke</h2></div>
+      <div class="card-grid"><% inPackages.forEach(function (pk) { %><%- include('partials/package-card', { pk }) %><% }) %></div>
+    </section>
+  <% } %>
+  <% if (related.length) { %>
+    <section class="section">
+      <div class="section-head"><h2>Passer godt sammen med</h2></div>
+      <div class="card-grid"><% related.forEach(function (p) { %><%- include('partials/product-card', { p }) %><% }) %></div>
+    </section>
+  <% } %>
+</div>
+<%- include('partials/footer') %>

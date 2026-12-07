@@ -1,0 +1,26 @@
+<%- include('partials/header') %>
+<div class="wrap narrow" style="padding-bottom:50px">
+  <%- include('partials/steps') %>
+  <div class="thanks-hero">
+    <svg viewBox="0 0 90 90" aria-hidden="true"><circle cx="45" cy="45" r="42" fill="#e3f1e8"/><path d="M27 46l12 12 24-26" fill="none" stroke="#2d6a4a" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <h1>Vi har modtaget din forespørgsel</h1>
+    <p>Tak, <%= inquiry.name.split(' ')[0] %>! Dit forespørgselsnummer er <span class="ref"><%= inquiry.ref %></span></p>
+    <p class="muted">Vi har sendt en kopi til <strong><%= inquiry.email %></strong>. Vi tjekker, at det hele er ledigt, og vender tilbage med en endelig bekræftelse med pris og aftale – normalt inden for én hverdag.</p>
+  </div>
+  <section class="panel" style="margin-top:20px">
+    <h2>Din forespørgsel</h2>
+    <dl class="spec" style="margin-bottom:16px">
+      <dt>Lejeperiode</dt><dd><%= period(inquiry.start_date, inquiry.end_date) %> (<%= plural(inquiry.days, 'dag', 'dage') %>)</dd>
+      <dt><%= inquiry.fulfilment === 'levering' ? 'Levering til' : 'Afhentning' %></dt>
+      <dd><%= inquiry.fulfilment === 'levering' ? `${inquiry.address}, ${inquiry.postcode} ${inquiry.city}` : settings.pickup_address %></dd>
+      <% if (inquiry.wants_setup) { %><dt>Opsætning</dt><dd>Ja tak – pris følger</dd><% } %>
+    </dl>
+    <%- include('partials/overview-table', { lines: inquiry.items.map(function (i) { return { name: i.name, kind: i.kind, quantity: i.quantity, unitPrice: i.unit_price, linePrice: i.line_price, deposit: i.deposit, components: i.components }; }) }) %>
+    <table class="totals" style="margin-top:14px">
+      <tr class="total"><th>Leje i alt<% if (inquiry.fulfilment === 'levering' || inquiry.wants_setup) { %><span class="note">+ levering/opsætning, som vi beregner</span><% } %></th><td><%= kr(inquiry.subtotal) %></td></tr>
+      <% if (inquiry.deposit_total) { %><tr><th>Depositum<span class="note">Betales særskilt og fås tilbage</span></th><td><%= kr(inquiry.deposit_total) %></td></tr><% } %>
+    </table>
+  </section>
+  <p style="text-align:center;margin-top:24px"><a class="btn btn-ghost" href="/">Til forsiden</a></p>
+</div>
+<%- include('partials/footer') %>

@@ -1,0 +1,15 @@
+<table class="totals">
+  <tbody>
+    <tr><th>Leje<span class="note" data-days-note><%= resolved.days ? plural(resolved.days, 'dag', 'dage') : 'Prisen afhænger af lejeperioden' %></span></th><td data-subtotal><%= kr(resolved.subtotal) %></td></tr>
+    <tr><th><%= fulfilment === 'levering' ? 'Levering og afhentning' : fulfilment === 'afhentning' ? 'Du henter selv' : 'Levering' %>
+      <% if (fulfilment === 'levering') { %><span class="note"><%= settings.delivery_note %></span><% } %></th>
+      <td><%- fulfilment === 'levering' ? '<span class="tbd">Beregnes</span>' : fulfilment === 'afhentning' ? '0 kr.' : '–' %></td></tr>
+    <% if (wantsSetup) { %>
+    <tr><th>Opsætning<span class="note"><%= settings.setup_note %></span></th><td><span class="tbd">Beregnes</span></td></tr>
+    <% } %>
+    <tr class="total"><th>Leje i alt<% if (fulfilment === 'levering' || wantsSetup) { %><span class="note">+ det, der beregnes</span><% } %></th><td data-subtotal><%= kr(resolved.subtotal) %></td></tr>
+    <% if (resolved.depositTotal) { %>
+    <tr><th>Depositum<span class="note">Betales særskilt og fås tilbage</span></th><td><%= kr(resolved.depositTotal) %></td></tr>
+    <% } %>
+  </tbody>
+</table>

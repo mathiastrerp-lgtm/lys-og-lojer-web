@@ -1,0 +1,15 @@
+Hej <%- inquiry.name.split(' ')[0] %>
+
+Tak for din lejeforespørgsel. Vi tjekker, at det hele er ledigt, og vender tilbage med en endelig bekræftelse med pris og aftale – normalt inden for én hverdag.
+
+Bemærk: Forespørgslen er ikke en endelig booking, før vi har bekræftet den.
+
+DIN OVERSIGT
+<%- include('_summary.txt.ejs') %>
+<% if (needsPower) { %>Noget af pynten kræver strøm. Sørg for, at der er en stikkontakt i nærheden.
+<% } %><% if (inquiry.message) { %>Din besked: <%- inquiry.message %>
+<% } %>
+Har du spørgsmål, så svar bare på denne mail eller ring på <%- settings.phone %>.
+
+De bedste hilsner
+<%- settings.company_name %>

@@ -1,0 +1,60 @@
+<%- include('_head') %>
+<p><a href="/admin/pakker">← Alle pyntpakker</a></p>
+<h1><%= pkg.id ? pkg.name : 'Ny pyntpakke' %></h1>
+<% if (Object.keys(errors).length) { %><div class="flash flash-error" role="alert"><%= Object.values(errors).join(' ') %></div><% } %>
+<form method="post" enctype="multipart/form-data" action="<%= pkg.id ? `/admin/pakker/${pkg.id}` : '/admin/pakker/ny' %>">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <div class="admin-grid">
+    <div>
+      <section class="admin-card">
+        <h2>Tekst</h2>
+        <div class="field <%= errors.name ? 'has-error' : '' %>"><label for="name">Navn</label><input type="text" id="name" name="name" value="<%= pkg.name %>" required></div>
+        <div class="field"><label for="summary">Kort beskrivelse</label><input type="text" id="summary" name="summary" value="<%= pkg.summary %>"></div>
+        <div class="field"><label for="description">Lang beskrivelse</label><textarea id="description" name="description" rows="5"><%= pkg.description %></textarea></div>
+      </section>
+      <section class="admin-card <%= errors.items ? 'has-error' : '' %>">
+        <h2>Indhold</h2>
+        <p class="small muted">Skriv hvor mange af hvert produkt, pakken indeholder. Lad feltet stå tomt for produkter, der ikke er med.</p>
+        <div class="table-wrap" style="box-shadow:none"><table class="table">
+          <thead><tr><th>Produkt</th><th class="num">Enkeltpris</th><th class="num" style="width:110px">Antal</th></tr></thead>
+          <tbody><% products.forEach(function (p) { const it = pkg.items.find(function (i) { return i.id === p.id; }); %>
+            <tr><td><label for="qty_<%= p.id %>"><%= p.name %></label><% if (!p.active) { %> <span class="small muted">(skjult)</span><% } %></td><td class="num"><%= kr(p.price) %></td>
+              <td class="num"><input type="number" id="qty_<%= p.id %>" name="qty_<%= p.id %>" min="0" max="100" value="<%= it ? it.quantity : '' %>" style="min-height:42px"></td></tr>
+          <% }) %></tbody>
+        </table></div>
+      </section>
+    </div>
+    <div>
+      <section class="admin-card">
+        <h2>Pris</h2>
+        <div class="row-2">
+          <div class="field"><label for="price">Lejepris (kr.)</label><input type="number" id="price" name="price" min="0" value="<%= pkg.price %>"></div>
+          <div class="field"><label for="included_days">For op til (dage)</label><input type="number" id="included_days" name="included_days" min="1" value="<%= pkg.included_days %>"></div>
+          <div class="field"><label for="extra_day_price">Pris pr. ekstra dag (kr.)</label><input type="number" id="extra_day_price" name="extra_day_price" min="0" value="<%= pkg.extra_day_price %>"></div>
+          <div class="field"><label for="deposit">Depositum (kr.)</label><input type="number" id="deposit" name="deposit" min="0" value="<%= pkg.deposit %>"></div>
+        </div>
+        <% if (pkg.separatePrice) { %><p class="small muted">Lejet enkeltvis koster indholdet <%= kr(pkg.separatePrice) %>.</p><% } %>
+      </section>
+      <section class="admin-card">
+        <h2>Billede</h2>
+        <% if (pkg.image_url) { %><img src="<%= pkg.image_url %>" alt="" style="border-radius:10px;margin-bottom:10px"><label class="check" style="margin-bottom:12px"><input type="checkbox" name="remove_image" value="1"><span>Fjern billedet (så bruges det første produktbillede)</span></label><% } %>
+        <div class="field"><label for="image">Nyt billede</label><input type="file" id="image" name="image" accept="image/jpeg,image/png,image/webp"></div>
+      </section>
+      <section class="admin-card">
+        <h2>Visning</h2>
+        <div class="field"><label for="occasion_id">Anledning</label><select id="occasion_id" name="occasion_id"><option value="">Ingen</option><% occasions.forEach(function (o) { %><option value="<%= o.id %>" <%= pkg.occasion_id === o.id ? 'selected' : '' %>><%= o.name %></option><% }) %></select></div>
+        <label class="check" style="margin-bottom:8px"><input type="checkbox" name="featured" value="1" <%= pkg.featured ? 'checked' : '' %>><span>Fremhæv på forsiden</span></label>
+        <label class="check" style="margin-bottom:14px"><input type="checkbox" name="active" value="1" <%= pkg.active ? 'checked' : '' %>><span>Vis på hjemmesiden</span></label>
+        <div class="row-2">
+          <div class="field"><label for="sort">Rækkefølge</label><input type="number" id="sort" name="sort" value="<%= pkg.sort %>"></div>
+          <div class="field"><label for="slug">Webadresse</label><input type="text" id="slug" name="slug" value="<%= pkg.slug %>" placeholder="laves automatisk"></div>
+        </div>
+      </section>
+      <button class="btn btn-primary btn-block" type="submit"><%= pkg.id ? 'Gem pakke' : 'Opret pakke' %></button>
+    </div>
+  </div>
+</form>
+<% if (pkg.id) { %>
+<form method="post" action="/admin/pakker/<%= pkg.id %>/slet" style="margin-top:24px"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-danger btn-small" type="submit">Slet pakke</button></form>
+<% } %>
+<%- include('_foot') %>
