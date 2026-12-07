@@ -1,119 +1,240 @@
 <%- include('partials/header') %>
-<div class="wrap">
+<%
+  // »I« bruges kun, når forespørgslen udelukkende er et forslag til virksomhed. Ellers »du«.
+  const I = resolved.onlyAgreement;
+  const empty = !resolved.hasLines && !resolved.agreement;
+  const dateMode = values.date_mode === 'senere' ? 'senere' : 'dato';
+  // Feltets hjælpetekst og fejl, så skærmlæsere læser dem sammen med feltet.
+  const describedBy = function (name, ids) {
+    const list = (ids || []).concat(errors[name] ? [name + '-fejl'] : []);
+    return (list.length ? ' aria-describedby="' + list.join(' ') + '"' : '') + (errors[name] ? ' aria-invalid="true"' : '');
+  };
+%>
+<div class="wrap fq">
   <%- include('partials/steps') %>
-  <h1>Min lejeforespørgsel</h1>
-  <% if (!resolved.lines.length) { %>
-    <div class="empty" style="margin-bottom:50px">
-      <h2>Din lejeforespørgsel er tom</h2>
-      <p>Find pynten, du vil leje, og tryk på »Læg i lejeforespørgsel«.</p>
-      <div class="hero-actions" style="justify-content:center">
-        <% navOccasions.slice(0, 2).forEach(function (o) { %><a class="btn btn-primary" href="/pynt?anledning=<%= o.slug %>"><%= o.button_label || 'Se ' + o.name.toLowerCase() %></a><% }) %>
-        <a class="btn btn-ghost" href="/opsaetninger">Se færdige opsætninger</a>
-      </div>
-    </div>
+  <h1>Min forespørgsel</h1>
+
+  <% if (empty) { %>
+    <section class="fq-empty" aria-labelledby="tom-titel">
+      <h2 id="tom-titel">Din forespørgsel er tom</h2>
+      <p>Find en pakke eller en enkelt vare, og tryk på »Føj til forespørgsel«. Er det til en virksomhed, kan du bede om et forslag.</p>
+      <p class="fq-actions">
+        <a class="btn btn-primary" href="/opsaetninger">Se pakker</a>
+        <a class="btn btn-ghost" href="/pynt">Lej enkeltvis</a>
+        <a class="btn btn-ghost" href="/erhverv">Løsninger til erhverv</a>
+      </p>
+    </section>
   <% } else { %>
-  <% const conflictIds = conflicts.map(function (c) { return c.productId; }); %>
-  <% if (Object.keys(errors).length) { %><div class="flash flash-error" role="alert">Der mangler noget. Se de røde beskeder herunder.</div><% } %>
-  <% if (conflicts.length) { %>
-    <div class="flash flash-error" role="alert">Noget af pynten er desværre optaget i den valgte periode. Vælg andre datoer, sæt antallet ned eller fjern det.</div>
+
+  <p class="fq-lead">Her samler <%= I ? 'I' : 'du' %> <%= I ? 'jeres' : 'dine' %> valg. Vi tjekker dato, lager og bemanding og sender et tilbud.</p>
+
+  <% if (errorList.length) { %>
+    <div class="fq-errors" role="alert" tabindex="-1" data-fq-errors>
+      <h2>Der er noget, der skal rettes</h2>
+      <ul>
+        <% errorList.forEach(function (e) { %><li><a href="#<%= e.id %>"><%= e.text %></a></li><% }) %>
+      </ul>
+    </div>
   <% } %>
-  <form method="post" action="/forespoergsel" data-period-form novalidate>
+
+  <form method="post" action="/forespoergsel" novalidate data-fq-form>
     <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <%# Enter i et tekstfelt skal betyde »Fortsæt« – ikke »Fjern« den første linje. %>
     <button type="submit" name="action" value="continue" class="visually-hidden" tabindex="-1" aria-hidden="true">Fortsæt</button>
-    <div class="request-layout">
-      <div>
-        <section class="panel" id="pynt" style="margin-bottom:22px">
-          <h2>Din pynt</h2>
-          <ul class="lines">
+
+    <div class="fq-layout">
+      <div class="fq-main">
+
+        <section class="fq-panel" id="valg" aria-labelledby="valg-titel">
+          <h2 id="valg-titel"><%= I ? 'Jeres' : 'Dine' %> valg</h2>
+          <ul class="fq-lines">
             <% resolved.lines.forEach(function (l) { %>
-              <% const bad = l.components.filter(function (c) { return conflictIds.includes(c.product_id); }); %>
-              <li class="line" data-line data-price="<%= l.item.price %>" data-incl="<%= l.item.included_days %>" data-extra="<%= l.item.extra_day_price %>" data-qty="<%= l.quantity %>">
-                <% if (l.image) { %><img src="<%= l.image.url %>" alt="" loading="lazy"><% } else { %><span></span><% } %>
-                <div>
-                  <h3><a href="<%= l.url %>"><%= l.name %></a></h3>
-                  <p class="meta"><%= l.kind === 'package' ? 'Opsætning · ' : '' %><%= kr(l.unitPrice) %> pr. stk.<%= resolved.days ? ` for ${plural(resolved.days, 'dag', 'dage')}` : '' %><% if (l.needsPower) { %> · kræver strøm<% } %></p>
-                  <% bad.forEach(function (c) { const cf = conflicts.find(function (x) { return x.productId === c.product_id; }); %>
-                    <p class="availability bad"><%= cf.available === 0 ? `${cf.name} er optaget i perioden.` : `Der er kun ${cf.available} ledig${cf.available === 1 ? '' : 'e'} af ${cf.name} i perioden.` %></p>
-                  <% }) %>
-                  <div class="line-controls">
+              <li class="fq-line" data-fq-line data-price="<%= l.needsQuote ? 0 : l.item.price %>" data-incl="<%= l.item.included_days %>" data-extra="<%= l.item.extra_day_price %>" data-qty="<%= l.quantity %>">
+                <% if (l.image) { %><img class="fq-line-img" src="<%= l.image.url %>" alt="" width="96" height="72" loading="lazy"><% } else { %><span class="fq-line-img" aria-hidden="true"></span><% } %>
+                <div class="fq-line-body">
+                  <h3 class="fq-line-name"><a href="<%= l.url %>"><%= l.name %></a></h3>
+                  <p class="fq-line-meta"><%= l.kind === 'package' ? 'Pakke' : 'Enkelt vare' %> · <span data-fq-unit><%= l.unitText %></span><% if (l.needsPower) { %> · kræver strøm<% } %></p>
+                  <% if (l.kind === 'package') { %><p class="fq-line-meta">Indeholder: <%= l.components.map(function (c) { return (c.quantity > 1 ? c.quantity + ' × ' : '') + c.name; }).join(', ') %></p><% } %>
+                  <% if (l.busy) { %><p class="fq-busy" data-fq-busy><%= l.busy %></p><% } %>
+                  <div class="fq-line-controls">
                     <label class="visually-hidden" for="qty_<%= l.kind %>_<%= l.id %>">Antal af <%= l.name %></label>
-                    <select id="qty_<%= l.kind %>_<%= l.id %>" name="qty_<%= l.kind %>_<%= l.id %>" data-qty>
+                    <select id="qty_<%= l.kind %>_<%= l.id %>" name="qty_<%= l.kind %>_<%= l.id %>" data-fq-qty>
                       <% for (let i = 1; i <= Math.max(l.quantity, 10); i++) { %><option value="<%= i %>" <%= i === l.quantity ? 'selected' : '' %>><%= i %> stk.</option><% } %>
                     </select>
-                    <button class="btn-link" type="submit" name="action" value="remove:<%= l.kind %>:<%= l.id %>">Fjern<span class="visually-hidden"> <%= l.name %></span></button>
+                    <button class="fq-linkbtn" type="submit" name="action" value="remove:<%= l.kind %>:<%= l.id %>">Fjern<span class="visually-hidden"> <%= l.name %></span></button>
                   </div>
                 </div>
-                <div class="line-price" data-line-price><%= kr(l.linePrice) %></div>
+                <p class="fq-line-price"><% if (l.needsQuote) { %><span class="fq-tag"><%= l.priceText %></span><% } else { %><span data-fq-line-price><%= l.priceText %></span><% } %></p>
               </li>
             <% }) %>
+            <% if (resolved.agreement) { const a = resolved.agreement; %>
+              <li class="fq-line fq-line-agreement">
+                <span class="fq-line-img fq-line-icon" aria-hidden="true"><svg viewBox="0 0 48 48" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 20l4-11h26l4 11"/><path d="M7 20c0 3 2 5 5 5s5-2 5-5c0 3 2 5 5 5s5-2 5-5c0 3 2 5 5 5s5-2 5-5"/><path d="M10 25v14h28V25"/><path d="M20 39v-9h8v9"/></svg></span>
+                <div class="fq-line-body">
+                  <h3 class="fq-line-name"><%= a.name %></h3>
+                  <p class="fq-line-meta">Forslag til virksomhed · <%= a.note %></p>
+                  <% if (example) { %><p class="fq-line-meta"><%= example %></p><% } %>
+                  <div class="fq-line-controls">
+                    <a href="/erhverv#forslag">Ret forslaget</a>
+                    <button class="fq-linkbtn" type="submit" name="action" value="remove:agreement">Fjern<span class="visually-hidden"> forslaget til virksomhed</span></button>
+                  </div>
+                </div>
+                <p class="fq-line-price"><span class="fq-tag">Kræver tilbud</span></p>
+              </li>
+            <% } %>
           </ul>
-          <div class="form-actions" style="margin-top:14px">
-            <button class="btn btn-ghost btn-small" type="submit" name="action" value="update" data-js-hide>Opdater antal</button>
-            <a href="/pynt">+ Tilføj mere pynt</a>
+          <div class="fq-line-foot">
+            <% if (resolved.hasLines) { %><button class="btn btn-ghost btn-small" type="submit" name="action" value="update" data-fq-nojs>Opdater antal og priser</button><% } %>
+            <p class="fq-more">Tilføj mere: <a href="/opsaetninger">pakker</a> eller <a href="/pynt">enkelte varer</a></p>
           </div>
         </section>
 
-        <section class="panel" id="periode">
-          <h2>Lejeperiode</h2>
-          <div class="row-2">
-            <div class="field <%= errors.start ? 'has-error' : '' %>">
-              <label for="start">Første dag</label>
-              <input type="date" id="start" name="start" value="<%= values.start || '' %>" min="<%= earliest %>" required <%- errors.start ? 'aria-invalid="true" aria-describedby="start-fejl"' : '' %>>
-              <%- include('partials/err', { name: 'start' }) %>
+        <section class="fq-panel" id="periode" aria-labelledby="periode-titel">
+          <h2 id="periode-titel">Hvornår?</h2>
+          <% if (resolved.hasLines) { %>
+            <fieldset class="fq-group">
+              <legend class="visually-hidden">Kender du datoen?</legend>
+
+              <label class="fq-choice" for="date_mode-dato">
+                <input type="radio" id="date_mode-dato" name="date_mode" value="dato" <%= dateMode === 'dato' ? 'checked' : '' %>>
+                <span><strong>Jeg kender datoen</strong></span>
+              </label>
+              <div class="fq-under" data-fq-mode="dato">
+                <div class="fq-row">
+                  <div class="field <%= errors.start ? 'has-error' : '' %>">
+                    <label for="start">Første dag</label>
+                    <input type="date" id="start" name="start" value="<%= values.start %>" min="<%= earliest %>"<%- describedBy('start', ['start-udskrevet']) %>>
+                    <p class="fq-date-text" id="start-udskrevet" data-fq-date-text="start"><%= weekdayDate(values.start) %></p>
+                    <%- include('partials/err', { name: 'start' }) %>
+                  </div>
+                  <div class="field <%= errors.end ? 'has-error' : '' %>">
+                    <label for="end">Sidste dag</label>
+                    <input type="date" id="end" name="end" value="<%= values.end %>" min="<%= parseDate(values.start) ? values.start : earliest %>"<%- describedBy('end', ['end-udskrevet']) %>>
+                    <p class="fq-date-text" id="end-udskrevet" data-fq-date-text="end"><%= weekdayDate(values.end) %></p>
+                    <%- include('partials/err', { name: 'end' }) %>
+                  </div>
+                </div>
+                <p class="hint">Tidligst <%= longDate(earliest) %>. Højst <%= maxDays %> dage. <strong data-fq-days aria-live="polite"><%= resolved.days ? plural(resolved.days, 'dag', 'dage') + ' i alt' : '' %></strong></p>
+              </div>
+
+              <label class="fq-choice" for="date_mode-senere">
+                <input type="radio" id="date_mode-senere" name="date_mode" value="senere" <%= dateMode === 'senere' ? 'checked' : '' %>>
+                <span><strong>Jeg kender ikke datoen endnu</strong></span>
+              </label>
+              <div class="fq-under" data-fq-mode="senere">
+                <div class="field <%= errors.when_text ? 'has-error' : '' %>">
+                  <label for="when_text">Hvornår cirka?</label>
+                  <input type="text" id="when_text" name="when_text" value="<%= values.when_text %>" maxlength="<%= limits.whenText %>" autocomplete="off"<%- describedBy('when_text', ['when_text-hint']) %>>
+                  <p class="hint" id="when_text-hint">Fx »en lørdag i maj« eller »uge 42«. Uden dato tjekker vi ledigheden, når vi kender den.</p>
+                  <%- include('partials/err', { name: 'when_text' }) %>
+                </div>
+              </div>
+            </fieldset>
+          <% } else { %>
+            <div class="field <%= errors.when_text ? 'has-error' : '' %>">
+              <label for="when_text">Hvornår vil I gerne i gang? <span class="fq-optional">(valgfrit)</span></label>
+              <input type="text" id="when_text" name="when_text" value="<%= values.when_text %>" maxlength="<%= limits.whenText %>" autocomplete="off"<%- describedBy('when_text', ['when_text-hint']) %>>
+              <p class="hint" id="when_text-hint">Fx »til foråret« eller »fra 1. marts«.</p>
+              <%- include('partials/err', { name: 'when_text' }) %>
             </div>
-            <div class="field <%= errors.end ? 'has-error' : '' %>">
-              <label for="end">Sidste dag</label>
-              <input type="date" id="end" name="end" value="<%= values.end || '' %>" min="<%= values.start || earliest %>" required <%- errors.end ? 'aria-invalid="true" aria-describedby="end-fejl"' : '' %>>
-              <%- include('partials/err', { name: 'end' }) %>
-            </div>
+          <% } %>
+        </section>
+
+        <section class="fq-panel" id="hvor" aria-labelledby="hvor-titel">
+          <h2 id="hvor-titel">Hvor og hvordan?</h2>
+          <div class="field fq-short <%= errors.postcode ? 'has-error' : '' %>">
+            <label for="postcode">Postnummer</label>
+            <input type="text" id="postcode" name="postcode" value="<%= values.postcode %>" inputmode="numeric" maxlength="4" autocomplete="postal-code"<%- describedBy('postcode', ['postcode-hint']) %>>
+            <p class="hint" id="postcode-hint">Så kan vi se, om vi leverer hos <%= I ? 'jer' : 'dig' %>.<% if (settings.service_area) { %> Serviceområde: <%= settings.service_area %>.<% } %></p>
+            <%- include('partials/err', { name: 'postcode' }) %>
           </div>
-          <p class="hint muted small" style="margin-top:-6px">Tidligst <%= longDate(earliest) %>. Højst <%= maxDays %> dage. <strong data-days aria-live="polite"><%= resolved.days ? plural(resolved.days, 'dag', 'dage') : '' %></strong></p>
 
-          <fieldset class="choice-group <%= errors.fulfilment ? 'has-error' : '' %>">
-            <legend>Hvordan får du pynten?</legend>
-            <label class="choice"><input type="radio" name="fulfilment" value="afhentning" <%= values.fulfilment === 'afhentning' ? 'checked' : '' %>><div><strong>Jeg henter selv</strong><span><%= settings.pickup_address %></span></div></label>
-            <label class="choice"><input type="radio" name="fulfilment" value="levering" <%= values.fulfilment === 'levering' ? 'checked' : '' %>><div><strong>Lever til mig</strong><span>Prisen beregnes efter adresse</span></div></label>
-          </fieldset>
-          <%- include('partials/err', { name: 'fulfilment' }) %>
+          <% if (resolved.hasLines) { %>
+            <fieldset class="fq-group <%= errors.fulfilment ? 'has-error' : '' %>"<%- errors.fulfilment ? ' aria-describedby="fulfilment-fejl"' : '' %>>
+              <legend>Hvordan får du pynten?</legend>
+              <label class="fq-choice" for="fulfilment-afhentning">
+                <input type="radio" id="fulfilment-afhentning" name="fulfilment" value="afhentning" <%= values.fulfilment === 'afhentning' ? 'checked' : '' %>>
+                <span><strong>Jeg henter selv</strong><span class="fq-sub"><%= settings.pickup_address ? settings.pickup_address + ' · ' : '' %><%= kr(0) %></span></span>
+              </label>
+              <label class="fq-choice" for="fulfilment-levering">
+                <input type="radio" id="fulfilment-levering" name="fulfilment" value="levering" <%= values.fulfilment === 'levering' ? 'checked' : '' %>>
+                <span><strong>Lever til mig</strong> <span class="fq-tag">Kræver tilbud</span><span class="fq-sub"><%= settings.delivery_note %></span></span>
+              </label>
+              <%- include('partials/err', { name: 'fulfilment' }) %>
+            </fieldset>
 
-          <div data-address>
-            <p class="small muted">Udfyldes kun ved levering.</p>
-            <div class="field <%= errors.address ? 'has-error' : '' %>">
-              <label for="address">Adresse</label>
-              <input type="text" id="address" name="address" value="<%= values.address || '' %>" autocomplete="street-address">
-              <%- include('partials/err', { name: 'address' }) %>
-            </div>
-            <div class="row-3">
-              <div class="field <%= errors.postcode ? 'has-error' : '' %>">
-                <label for="postcode">Postnr.</label>
-                <input type="text" id="postcode" name="postcode" value="<%= values.postcode || '' %>" inputmode="numeric" maxlength="4" autocomplete="postal-code">
-                <%- include('partials/err', { name: 'postcode' }) %>
+            <div class="fq-under" data-fq-address>
+              <p class="hint" data-fq-nojs>Adressen udfyldes kun ved levering.</p>
+              <div class="field <%= errors.address ? 'has-error' : '' %>">
+                <label for="address">Adresse</label>
+                <input type="text" id="address" name="address" value="<%= values.address %>" maxlength="<%= limits.address %>" autocomplete="street-address"<%- describedBy('address') %>>
+                <%- include('partials/err', { name: 'address' }) %>
               </div>
               <div class="field <%= errors.city ? 'has-error' : '' %>">
                 <label for="city">By</label>
-                <input type="text" id="city" name="city" value="<%= values.city || '' %>" autocomplete="address-level2">
+                <input type="text" id="city" name="city" value="<%= values.city %>" maxlength="<%= limits.city %>" autocomplete="address-level2"<%- describedBy('city') %>>
                 <%- include('partials/err', { name: 'city' }) %>
               </div>
             </div>
-          </div>
 
-          <% if (resolved.setupPossible) { %>
-            <label class="check" style="margin-top:6px">
-              <input type="checkbox" name="wants_setup" value="1" <%= values.wantsSetup || resolved.setupRequired ? 'checked' : '' %>>
-              <span>Jeg vil gerne have, at I sætter pynten op<% if (resolved.setupRequired) { %><br><span class="small muted">Noget af pynten sættes altid op af os.</span><% } %></span>
-            </label>
+            <fieldset class="fq-group"<%- resolved.setupRequired ? ' aria-describedby="service-laast"' : '' %>>
+              <legend>Opsætning og nedtagning <span class="fq-optional">(valgfrit)</span></legend>
+              <label class="fq-choice" for="wants_setup">
+                <input type="checkbox" id="wants_setup" name="wants_setup" value="1" <%= resolved.wantsSetup ? 'checked' : '' %> <%= resolved.setupRequired ? 'disabled' : '' %>>
+                <span><strong>Sæt pynten op for mig</strong> <span class="fq-tag">Kræver tilbud</span></span>
+              </label>
+              <label class="fq-choice" for="wants_takedown">
+                <input type="checkbox" id="wants_takedown" name="wants_takedown" value="1" <%= resolved.wantsTakedown ? 'checked' : '' %> <%= resolved.setupRequired ? 'disabled' : '' %>>
+                <span><strong>Tag pynten ned igen</strong> <span class="fq-tag">Kræver tilbud</span></span>
+              </label>
+              <% if (resolved.setupRequired) { %><p class="hint" id="service-laast"><strong>Noget af pynten sætter vi altid selv op og tager ned igen.</strong> Derfor er begge dele valgt.</p><% } %>
+              <% if (settings.setup_note) { %><p class="hint"><%= settings.setup_note %></p><% } %>
+            </fieldset>
+          <% } else { %>
+            <p class="fq-notice">Levering og opsætning indgår i forslaget.</p>
+            <div class="field">
+              <label for="address">Adresse <span class="fq-optional">(valgfrit)</span></label>
+              <input type="text" id="address" name="address" value="<%= values.address %>" maxlength="<%= limits.address %>" autocomplete="street-address">
+            </div>
+            <div class="field">
+              <label for="city">By <span class="fq-optional">(valgfrit)</span></label>
+              <input type="text" id="city" name="city" value="<%= values.city %>" maxlength="<%= limits.city %>" autocomplete="address-level2">
+            </div>
           <% } %>
         </section>
+
+        <% if (resolved.hasLines) { %>
+          <section class="fq-panel" id="arrangement" aria-labelledby="arrangement-titel">
+            <h2 id="arrangement-titel">Om arrangementet</h2>
+            <p class="fq-intro">Valgfrit. Tallene hjælper os med at tjekke, at der er pynt nok.</p>
+            <div class="fq-row">
+              <div class="field <%= errors.guests ? 'has-error' : '' %>">
+                <label for="guests">Antal gæster <span class="fq-optional">(valgfrit)</span></label>
+                <input type="text" id="guests" name="guests" value="<%= values.guests %>" inputmode="numeric" maxlength="5" autocomplete="off"<%- describedBy('guests') %>>
+                <%- include('partials/err', { name: 'guests' }) %>
+              </div>
+              <div class="field <%= errors.tables ? 'has-error' : '' %>">
+                <label for="tables">Antal borde <span class="fq-optional">(valgfrit)</span></label>
+                <input type="text" id="tables" name="tables" value="<%= values.tables %>" inputmode="numeric" maxlength="5" autocomplete="off"<%- describedBy('tables') %>>
+                <%- include('partials/err', { name: 'tables' }) %>
+              </div>
+            </div>
+          </section>
+        <% } %>
       </div>
 
-      <aside class="panel summary" aria-labelledby="sum-title">
-        <h2 id="sum-title">Pris</h2>
-        <%- include('partials/totals', { fulfilment: values.fulfilment, wantsSetup: values.wantsSetup || resolved.setupRequired }) %>
-        <button class="btn btn-primary btn-block" type="submit" name="action" value="continue">Fortsæt til oversigt</button>
-        <p class="small muted" style="margin:12px 0 0">Prisen opdateres, når du har valgt datoer. Du binder dig ikke til noget endnu.</p>
+      <aside class="fq-aside" aria-labelledby="overblik-titel">
+        <div class="fq-panel fq-sticky" id="overblik">
+          <h2 id="overblik-titel">Overblik</h2>
+          <%- include('partials/totals', { totals: totals, live: true }) %>
+          <p class="fq-promise">Vi sender et tilbud. Intet er aftalt, før <%= I ? 'I' : 'du' %> har sagt ja.</p>
+          <button class="btn btn-primary fq-block" type="submit" name="action" value="continue">Fortsæt</button>
+          <p class="hint fq-center">I næste trin skriver <%= I ? 'I jeres' : 'du dine' %> kontaktoplysninger.</p>
+        </div>
       </aside>
     </div>
   </form>
   <% } %>
 </div>
+<script src="/js/forespoergsel.js" defer></script>
 <%- include('partials/footer') %>

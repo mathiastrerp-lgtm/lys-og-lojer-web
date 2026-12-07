@@ -1,13 +1,19 @@
+<%# Billedgalleri: stryg på mobil, miniaturer på større skærme. Hvert billede får mærket »Inspiration«, når det gælder.
+    Brug: include('partials/gallery', { images, name }) – images er en liste af { url, alt, inspiration }, name bruges, hvor et billede mangler beskrivelse. %>
 <div class="gallery" data-gallery>
-  <div class="gallery-track" tabindex="0" aria-label="Billeder – stryg for at se flere">
+  <% if (images.length) { %>
+  <div class="gallery-track"<% if (images.length > 1) { %> tabindex="0" role="group" aria-label="Billeder af <%= name %> – stryg eller brug piletasterne for at se flere"<% } %>>
     <% images.forEach(function (img, i) { %>
-      <figure><img src="<%= img.url %>" alt="<%= img.alt || name %>" width="1200" height="900" <%- i ? 'loading="lazy"' : '' %>></figure>
+      <figure><img src="<%= img.url %>" alt="<%= img.alt || name %>" width="1200" height="900" <%- i ? 'loading="lazy"' : '' %>><%- include('inspiration-mark', { image: img }) %></figure>
     <% }) %>
   </div>
+  <% } else { %>
+  <div class="gallery-empty"><p>Der er ikke noget billede endnu.</p></div>
+  <% } %>
   <% if (images.length > 1) { %>
     <div class="gallery-thumbs">
       <% images.forEach(function (img, i) { %>
-        <button type="button" aria-label="Vis billede <%= i + 1 %>" aria-current="<%= i === 0 %>"><img src="<%= img.url %>" alt="" loading="lazy"></button>
+        <button type="button" aria-label="Vis billede <%= i + 1 %> af <%= images.length %>" aria-current="<%= i === 0 %>"><img src="<%= img.url %>" alt="" loading="lazy"></button>
       <% }) %>
     </div>
     <div class="gallery-dots" aria-hidden="true"><% images.forEach(function (img, i) { %><span class="<%= i ? '' : 'on' %>"></span><% }) %></div>

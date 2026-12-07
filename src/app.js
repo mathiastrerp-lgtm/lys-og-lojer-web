@@ -21,7 +21,8 @@ function createApp(options = {}) {
 
   const helpers = { ...format, STATUSES, PLACEMENTS: catalog.PLACEMENTS, SETUP_OPTIONS: catalog.SETUP_OPTIONS };
   const transport = options.transport || createTransport({ outboxDir: path.join(dataDir, 'outbox') });
-  const mailer = createMailer({ transport, db, helpers });
+  // testMode: true|false tvinger testtilstanden (til tests); ellers afgør mailopsætningen den (se src/mail.js).
+  const mailer = createMailer({ transport, db, helpers, testMode: options.testMode });
   const uploadDir = path.join(dataDir, 'uploads');
 
   let secret = options.sessionSecret || process.env.SESSION_SECRET;
@@ -40,6 +41,10 @@ function createApp(options = {}) {
   app.locals.uploadDir = uploadDir;
   app.locals.adminPassword = options.adminPassword ?? process.env.ADMIN_PASSWORD ?? '';
   Object.assign(app.locals, helpers);
+  // Faste lister og tekster, som skallen (sidehoved, sidefod og de fælles kort) bruger i alle skabeloner.
+  app.locals.GROUPS = catalog.GROUPS;
+  app.locals.INSPIRATION_LABEL = catalog.INSPIRATION_LABEL;
+  app.locals.INSPIRATION_TEXT = catalog.INSPIRATION_TEXT;
 
   app.use((req, res, next) => {
     res.set({
@@ -72,6 +77,11 @@ function createApp(options = {}) {
     if (!req.session.csrf) req.session.csrf = crypto.randomBytes(18).toString('base64url');
     res.locals.csrf = req.session.csrf;
     res.locals.settings = siteSettings(db);
+    // Testtilstand: der mangler en mailserver, en afsender eller en modtager. testModeNote siger hvad (kun til administrationen).
+    const mailStatus = mailer.status(res.locals.settings);
+    res.locals.testMode = mailStatus.testMode;
+    res.locals.testModeNote = mailStatus.testMode ? mailer.testModeNote(mailStatus) : '';
+    Object.assign(res.locals, shellLocals(db, res.locals.settings));
     res.locals.cartCount = cartCount(req);
     res.locals.navOccasions = catalog.listOccasions(db);
     res.locals.path = req.path;
@@ -98,6 +108,7 @@ function createApp(options = {}) {
       csrf: res.locals.csrf || '', settings: res.locals.settings || siteSettings(db), cartCount: res.locals.cartCount || 0,
       navOccasions: res.locals.navOccasions || [], path: req.path, flash: null, pageTitle: '', metaDescription: '',
     });
+    if (!res.locals.isInspiration) Object.assign(res.locals, shellLocals(db, res.locals.settings));
     if (err.code === 'EBADCSRFTOKEN') {
       return res.status(403).render('error', { pageTitle: 'Siden er udløbet', heading: 'Siden er udløbet', text: 'Formularen var for gammel. Gå tilbage, genindlæs siden og prøv igen.' });
     }
@@ -108,10 +119,27 @@ function createApp(options = {}) {
       return res.status(400).render('error', { pageTitle: 'Noget gik galt', heading: 'Noget gik galt', text: err.message });
     }
     console.error(err);
-    res.status(500).render('error', { pageTitle: 'Der skete en fejl', heading: 'Der skete en fejl', text: 'Beklager, noget gik galt hos os. Prøv igen om lidt, eller ring til os, hvis det bliver ved.' });
+    // Fejlsiden skriver kun »ring«, når der er et telefonnummer at ringe til.
+    const hjaelp = res.locals.settings.phone ? `ring til os på ${res.locals.settings.phone}` : 'skriv til os';
+    res.status(500).render('error', { pageTitle: 'Der skete en fejl', heading: 'Der skete en fejl', text: `Beklager, noget gik galt hos os. Prøv igen om lidt, eller ${hjaelp}, hvis det bliver ved.` });
   });
 
   return app;
+}
+
+// Det, skallen og de fælles kort skal bruge på hver side: prismærket og tjekket af, om et billede er inspiration.
+// isInspiration(url) slår højst op i databasen én gang pr. forespørgsel – og slet ikke, hvis siden ikke spørger.
+function shellLocals(db, settings) {
+  let check = null;
+  return {
+    priceNote: catalog.priceNote(settings),
+    priceNoteBlock: catalog.priceNoteBlock(settings),
+    pricesApproved: catalog.pricesApproved(settings),
+    isInspiration: (url) => {
+      if (!check) check = catalog.inspirationCheck(db);
+      return check(url);
+    },
+  };
 }
 
 function verifyCsrf(req, res, next) {

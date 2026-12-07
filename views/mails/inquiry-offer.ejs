@@ -1,0 +1,16 @@
+<%# Tilbud til kunden: linjer, de priser teamet har sat, teamets besked – og at intet er aftalt, før kunden har svaret ja. %>
+<% const I = view.I; %>
+<%- include('_layout-top') %>
+<h1 style="font-family:Georgia,serif;font-size:24px;line-height:1.25;margin:0 0 12px;color:#1f2a25">Tilbud på <%= I ? 'jeres' : 'din' %> forespørgsel</h1>
+<p style="margin:0 0 12px">Hej <%= view.firstName %></p>
+<p style="margin:0 0 12px">Tak for <%= I ? 'jeres' : 'din' %> forespørgsel <strong><%= inquiry.ref %></strong>. Her er vores tilbud.</p>
+<% if (inquiry.customer_note) { %><div style="background:#e4efe8;padding:12px 14px;border-radius:10px;margin:16px 0;white-space:pre-line"><%= inquiry.customer_note %></div><% } %>
+<h2 style="font-size:17px;margin:22px 0 4px;color:#1f2a25">Det gælder tilbuddet</h2>
+<%- include('_summary') %>
+<% if (view.prices.length) { %>
+<h2 style="font-size:17px;margin:22px 0 4px;color:#1f2a25">Pris</h2>
+<%- include('_prices') %>
+<% } %>
+<p style="background:#fff1cf;padding:12px 14px;border-radius:10px;margin:16px 0"><strong>Intet er aftalt, før <%= I ? 'I' : 'du' %> har svaret ja.</strong> Svar på denne mail, hvis <%= I ? 'I' : 'du' %> vil sige ja eller har spørgsmål.<% if (settings.phone) { %> <%= I ? 'I' : 'Du' %> kan også ringe på <%= settings.phone %>.<% } %></p>
+<p style="margin:0">Venlig hilsen<br><%= settings.company_name %></p>
+<%- include('_layout-bottom') %>

@@ -1,68 +1,97 @@
 <%- include('partials/header') %>
-<div class="wrap">
+<%
+  // »I« bruges kun, når forespørgslen udelukkende er et forslag til virksomhed. Ellers »du«.
+  const I = summary.onlyAgreement;
+  const describedBy = function (name, ids) {
+    const list = (ids || []).concat(errors[name] ? [name + '-fejl'] : []);
+    return (list.length ? ' aria-describedby="' + list.join(' ') + '"' : '') + (errors[name] ? ' aria-invalid="true"' : '');
+  };
+%>
+<div class="wrap fq">
   <%- include('partials/steps') %>
-  <h1>Oversigt</h1>
-  <p class="muted">Tjek at det hele er rigtigt, og skriv dine kontaktoplysninger. Vi vender tilbage med en endelig bekræftelse.</p>
-  <% if (errors.form) { %><div class="flash flash-error" role="alert"><%= errors.form %></div><% } else if (Object.keys(errors).length) { %><div class="flash flash-error" role="alert">Der mangler noget. Se de røde beskeder herunder.</div><% } %>
-  <% if (conflicts.length) { %>
-    <div class="flash flash-error" role="alert">
-      <span><% conflicts.forEach(function (c) { %><%= c.available === 0 ? `${c.name} er optaget i perioden. ` : `Der er kun ${c.available} ledige af ${c.name} i perioden. ` %><% }) %></span>
-      <span class="actions"><a class="btn btn-primary btn-small" href="/forespoergsel">Ret forespørgsel</a></span>
+  <h1>Oversigt og kontakt</h1>
+  <p class="fq-lead">Tjek, at det hele er rigtigt, og skriv <%= I ? 'jeres' : 'dine' %> kontaktoplysninger. Vi vender tilbage med et tilbud.</p>
+  <%- include('partials/testmode', { hvad: 'forespørgsel' }) %>
+
+  <% if (errors.form || errorList.length) { %>
+    <div class="fq-errors" role="alert" tabindex="-1" data-fq-errors>
+      <% if (errors.form) { %>
+        <h2><%= errors.form %></h2>
+      <% } else { %>
+        <h2>Der er noget, der skal rettes</h2>
+      <% } %>
+      <% if (errorList.length) { %>
+        <ul>
+          <% errorList.forEach(function (e) { %><li><a href="#<%= e.id %>"><%= e.text %></a></li><% }) %>
+        </ul>
+      <% } %>
     </div>
   <% } %>
-  <div class="request-layout">
-    <div>
-      <section class="panel" style="margin-bottom:22px">
-        <div class="section-head" style="margin-bottom:10px"><h2 style="margin:0">Din forespørgsel</h2><a href="/forespoergsel">Ret</a></div>
-        <dl class="spec" style="margin-bottom:16px">
-          <dt>Lejeperiode</dt><dd><%= period(cart.start, cart.end) %> (<%= plural(resolved.days, 'dag', 'dage') %>)</dd>
-          <dt><%= cart.fulfilment === 'levering' ? 'Levering til' : 'Afhentning' %></dt>
-          <dd><%= cart.fulfilment === 'levering' ? `${cart.address}, ${cart.postcode} ${cart.city}` : `Du henter selv på ${settings.pickup_address}` %></dd>
-          <% if (cart.wantsSetup || resolved.setupRequired) { %><dt>Opsætning</dt><dd>Ja tak</dd><% } %>
-        </dl>
-        <%- include('partials/overview-table', { lines: resolved.lines }) %>
-        <% if (resolved.needsPower) { %><p class="notice small" style="margin-top:16px">Noget af pynten kræver strøm. Sørg for, at der er en stikkontakt i nærheden – se mere på de enkelte produkter.</p><% } %>
-      </section>
 
-      <section class="panel" id="kontakt">
-        <h2>Dine kontaktoplysninger</h2>
-        <form method="post" action="/forespoergsel/send" novalidate>
-          <input type="hidden" name="_csrf" value="<%= csrf %>">
-          <div class="hp" aria-hidden="true"><label for="website">Lad dette felt være tomt</label><input type="text" id="website" name="website" tabindex="-1" autocomplete="off"></div>
-          <div class="field <%= errors.name ? 'has-error' : '' %>">
-            <label for="name">Navn</label>
-            <input type="text" id="name" name="name" value="<%= values.name || '' %>" autocomplete="name" required>
-            <%- include('partials/err', { name: 'name' }) %>
-          </div>
-          <div class="row-2">
-            <div class="field <%= errors.email ? 'has-error' : '' %>">
-              <label for="email">Mail</label>
-              <input type="email" id="email" name="email" value="<%= values.email || '' %>" autocomplete="email" inputmode="email" required>
-              <%- include('partials/err', { name: 'email' }) %>
-            </div>
-            <div class="field <%= errors.phone ? 'has-error' : '' %>">
-              <label for="phone">Telefon</label>
-              <input type="tel" id="phone" name="phone" value="<%= values.phone || '' %>" autocomplete="tel" inputmode="tel" required>
-              <%- include('partials/err', { name: 'phone' }) %>
-            </div>
-          </div>
-          <div class="field">
-            <label for="message">Besked <span class="muted">(valgfri)</span></label>
-            <textarea id="message" name="message" placeholder="Fx hvor pynten skal stå, eller hvornår vi bedst kan levere"><%= values.message || '' %></textarea>
-          </div>
-          <div class="field <%= errors.accept ? 'has-error' : '' %>">
-            <label class="check"><input type="checkbox" name="accept" value="1" <%= values.accept === '1' ? 'checked' : '' %>><span>Jeg har læst <a href="/saadan-fungerer-det" target="_blank" rel="noopener">hvordan lejen foregår</a>, og jeg ved, at forespørgslen først er en aftale, når I har bekræftet den.</span></label>
-            <%- include('partials/err', { name: 'accept' }) %>
-          </div>
-          <button class="btn btn-primary btn-block" type="submit" <%= conflicts.length ? 'disabled' : '' %>>Send lejeforespørgsel</button>
-        </form>
-      </section>
-    </div>
-    <aside class="panel summary" aria-labelledby="sum-title">
-      <h2 id="sum-title">Pris</h2>
-      <%- include('partials/totals', { fulfilment: cart.fulfilment, wantsSetup: cart.wantsSetup || resolved.setupRequired }) %>
-      <p class="small muted" style="margin:0"><%= settings.payment_note %></p>
+  <div class="fq-layout fq-layout-overview">
+    <section class="fq-panel fq-area-summary" aria-labelledby="valg-titel">
+      <div class="fq-panel-head">
+        <h2 id="valg-titel"><%= I ? 'Jeres' : 'Din' %> forespørgsel</h2>
+        <a href="/forespoergsel">Ret<span class="visually-hidden"> valg, dato og sted</span></a>
+      </div>
+      <%- include('partials/overview-table', { lines: summary.lines }) %>
+      <dl class="fq-facts">
+        <% summary.facts.forEach(function (f) { %><div><dt><%= f.label %></dt><dd><%= f.value %></dd></div><% }) %>
+      </dl>
+      <% if (resolved.needsPower) { %><p class="fq-notice">Noget af pynten kræver strøm. Sørg for, at der er en stikkontakt i nærheden – se mere ved de enkelte varer.</p><% } %>
+    </section>
+
+    <aside class="fq-panel fq-area-totals" aria-labelledby="overblik-titel">
+      <h2 id="overblik-titel">Overblik</h2>
+      <%- include('partials/totals', { totals: summary.totals }) %>
+      <p class="fq-promise">Vi sender et tilbud. Intet er aftalt, før <%= I ? 'I' : 'du' %> har sagt ja.</p>
+      <% if (settings.payment_note && !I) { %><p class="hint"><%= settings.payment_note %></p><% } %>
     </aside>
+
+    <section class="fq-panel fq-area-contact" id="kontakt" aria-labelledby="kontakt-titel">
+      <h2 id="kontakt-titel"><%= I ? 'Jeres' : 'Dine' %> kontaktoplysninger</h2>
+      <form method="post" action="/forespoergsel/send" novalidate>
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <div class="fq-hp" aria-hidden="true"><label for="website">Lad dette felt være tomt</label><input type="text" id="website" name="website" tabindex="-1" autocomplete="off"></div>
+        <div class="field <%= errors.name ? 'has-error' : '' %>">
+          <label for="name">Navn</label>
+          <input type="text" id="name" name="name" value="<%= values.name || '' %>" maxlength="80" autocomplete="name"<%- describedBy('name') %>>
+          <%- include('partials/err', { name: 'name' }) %>
+        </div>
+        <div class="fq-row">
+          <div class="field <%= errors.email ? 'has-error' : '' %>">
+            <label for="email">Mail</label>
+            <input type="email" id="email" name="email" value="<%= values.email || '' %>" maxlength="120" autocomplete="email" inputmode="email"<%- describedBy('email') %>>
+            <%- include('partials/err', { name: 'email' }) %>
+          </div>
+          <div class="field <%= errors.phone ? 'has-error' : '' %>">
+            <label for="phone">Telefon</label>
+            <input type="tel" id="phone" name="phone" value="<%= values.phone || '' %>" maxlength="30" autocomplete="tel" inputmode="tel"<%- describedBy('phone') %>>
+            <%- include('partials/err', { name: 'phone' }) %>
+          </div>
+        </div>
+        <div class="field <%= errors.company ? 'has-error' : '' %>">
+          <label for="company">Virksomhed<% if (!companyRequired) { %> <span class="fq-optional">(valgfrit)</span><% } %></label>
+          <input type="text" id="company" name="company" value="<%= values.company || '' %>" maxlength="100" autocomplete="organization"<%- describedBy('company') %>>
+          <%- include('partials/err', { name: 'company' }) %>
+        </div>
+        <div class="field">
+          <label for="message">Besked til os <span class="fq-optional">(valgfrit)</span></label>
+          <textarea id="message" name="message" rows="4" maxlength="3000" aria-describedby="message-hint"><%= values.message || '' %></textarea>
+          <p class="hint" id="message-hint"><%= I ? 'Fx hvad I har i tankerne, eller hvornår vi bedst kan se stedet.' : 'Fx hvor pynten skal stå, eller hvad vi skal vide om stedet.' %></p>
+        </div>
+        <div class="field <%= errors.accept ? 'has-error' : '' %>">
+          <label class="fq-choice fq-accept" for="accept">
+            <input type="checkbox" id="accept" name="accept" value="1" <%= values.accept === '1' ? 'checked' : '' %><%- describedBy('accept') %>>
+            <span>Jeg har læst, <a href="/praktisk-info" target="_blank" rel="noopener">hvordan det foregår (åbner i et nyt vindue)</a>, og jeg ved, at forespørgslen først er en aftale, når jeg har sagt ja til jeres tilbud.</span>
+          </label>
+          <%- include('partials/err', { name: 'accept' }) %>
+        </div>
+        <button class="btn btn-primary fq-block" type="submit">Send forespørgsel</button>
+        <p class="hint fq-center">Det er uforpligtende at sende en forespørgsel.</p>
+      </form>
+    </section>
   </div>
 </div>
+<script src="/js/forespoergsel.js" defer></script>
 <%- include('partials/footer') %>

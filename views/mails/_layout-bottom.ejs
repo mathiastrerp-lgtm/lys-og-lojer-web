@@ -1,4 +1,4 @@
 </td></tr>
-<tr><td style="background:#f3efe7;padding:16px 24px;font-size:13px;color:#4a4f66">
-<%= settings.company_name %> · <%= settings.address %><br>Telefon <%= settings.phone %> · <a href="mailto:<%= settings.email %>" style="color:#9f2238"><%= settings.email %></a>
+<tr><td style="background:#f3eadb;padding:16px 24px;font-size:13px;line-height:1.5;color:#46524b">
+<%= settings.company_name %><% if (settings.address) { %> · <%= settings.address %><% } %><% if (settings.phone || settings.email) { %><br><% } %><% if (settings.phone) { %>Telefon <%= settings.phone %><% } %><% if (settings.phone && settings.email) { %> · <% } %><% if (settings.email) { %><a href="mailto:<%= settings.email %>" style="color:#1f5a41"><%= settings.email %></a><% } %>
 </td></tr></table></td></tr></table></body></html>

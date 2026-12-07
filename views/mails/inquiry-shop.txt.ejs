@@ -1,10 +1,48 @@
-Ny lejeforespørgsel <%- inquiry.ref %>
+Ny forespørgsel <%- inquiry.ref %>
 
+KONTAKT
 Navn: <%- inquiry.name %>
+<% if (inquiry.company) { -%>
+Virksomhed: <%- inquiry.company %>
+<% } -%>
 Mail: <%- inquiry.email %>
 Telefon: <%- inquiry.phone %>
 
-<%- include('_summary.txt.ejs') %>
-<% if (inquiry.message) { %>Besked fra kunden: <%- inquiry.message %>
-<% } %>
-Se og behandl forespørgslen i administrationen under Forespørgsler.
+FORESPØRGSLEN
+<%- include('_summary.txt.ejs') -%>
+<% if (inquiry.context) { -%>
+<%- inquiry.context %>
+<% } -%>
+<% if (needsPower) { -%>
+Noget af pynten kræver strøm.
+<% } -%>
+<% if (conflicts.length) { -%>
+
+SER OPTAGET UD I PERIODEN
+<% conflicts.forEach(function (c) { -%>
+- <%- c.name %>: ønsker <%- c.requested %>, ledige <%- c.available %> af <%- c.stock %>
+<% }) -%>
+<% } -%>
+
+KENDTE PRISER
+<% if (view.prices.length) { -%>
+<%- include('_prices.txt.ejs') -%>
+<% } else { -%>
+Ingen – alt kræver tilbud.
+<% } -%>
+
+KRÆVER TILBUD
+<% if (view.quote.length) { -%>
+<% view.quote.forEach(function (q) { -%>
+- <%- q.label %><% if (q.detail) { %> (<%- q.detail %>)<% } %>
+<% }) -%>
+<% } else { -%>
+Intet – alt i forespørgslen har en kendt pris.
+<% } -%>
+<% if (inquiry.message) { -%>
+
+Besked fra kunden:
+<%- inquiry.message %>
+<% } -%>
+
+Åbn forespørgslen i administrationen under Forespørgsler for at sende et tilbud.

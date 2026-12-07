@@ -1,0 +1,7 @@
+<%# De tre trin fra første klik til aftale – på forsiden og på Praktisk info.
+    Brug: include('partials/three-steps') – eller include('partials/three-steps', { row: true }) for tre ved siden af hinanden på brede skærme. %>
+<ol class="step-list<%= locals.row ? ' step-list-row' : '' %>">
+  <li><h3>Find en løsning</h3><p>Start med en færdig pakke, eller lej pynten enkeltvis. Du kan blande begge dele.</p></li>
+  <li><h3>Send en forespørgsel</h3><p>Fortæl os, hvornår og hvor pynten skal bruges. Det er uforpligtende.</p></li>
+  <li><h3>Vi sender et tilbud</h3><p>Vi tjekker dato, lager og bemanding og sender et tilbud. Først når du har sagt ja, er der en aftale.</p></li>
+</ol>

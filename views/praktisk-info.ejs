@@ -1,0 +1,96 @@
+<%- include('partials/header') %>
+<%# Praktisk info. Afsnittene har faste id'er, som sidefoden og andre sider linker til – ret dem ikke:
+    saadan, betaling, depositum, levering, afhentning, opsaetning, returnering, aendring-af-dato.
+    Teksterne kommer fra indstillingerne (Admin → Indstillinger → Praktisk info). Er en tekst tom, står afsnittets faste linje alene. %>
+<% const afsnit = [
+  ['saadan', 'Sådan foregår det'], ['betaling', 'Betaling'], ['depositum', 'Depositum'], ['levering', 'Levering'],
+  ['afhentning', 'Afhentning'], ['opsaetning', 'Opsætning og nedtagning'], ['returnering', 'Returnering'], ['aendring-af-dato', 'Ændring af dato'],
+]; %>
+<div class="wrap page-end">
+  <header class="page-head">
+    <h1>Praktisk info</h1>
+    <p>Fra forespørgsel til returnering: sådan foregår det, når du lejer pynt hos os.</p>
+  </header>
+  <div class="info-layout">
+    <nav class="info-toc" aria-labelledby="indhold-title">
+      <h2 id="indhold-title">På denne side</h2>
+      <ul>
+        <% afsnit.forEach(function (a) { %><li><a href="#<%= a[0] %>"><%= a[1] %></a></li>
+        <% }) %>
+      </ul>
+    </nav>
+    <div class="info-body">
+      <section class="info-section" id="saadan">
+        <h2>Sådan foregår det</h2>
+        <%- include('partials/three-steps') %>
+        <p>Du binder dig ikke til noget ved at sende en forespørgsel. <a href="/opsaetninger">Se pakkerne</a>, eller <a href="/pynt">lej enkeltvis</a>.</p>
+      </section>
+
+      <section class="info-section" id="betaling">
+        <h2>Betaling</h2>
+        <%- include('partials/prose', { prose: settings.payment_note }) %>
+        <p>Prisen står ved hver pakke og hver vare. Står der »Pris efter aftale« eller »Kræver tilbud«, får du prisen i vores tilbud.</p>
+        <% if (pricesApproved) { %>
+        <p>Alle beløb på siden er inkl. moms.</p>
+        <% } else { %>
+        <p>Beløbene på siden er eksempelpriser inkl. moms. Den pris, der gælder, står i dit tilbud.</p>
+        <% } %>
+      </section>
+
+      <section class="info-section" id="depositum">
+        <h2>Depositum</h2>
+        <p>Ved noget af pynten betaler du et depositum. Beløbet står ved prisen og vises for sig i din forespørgsel.</p>
+        <%- include('partials/prose', { prose: settings.deposit_note }) %>
+      </section>
+
+      <section class="info-section" id="levering">
+        <h2>Levering</h2>
+        <%- include('partials/prose', { prose: settings.delivery_note }) %>
+        <p><% if (settings.service_area) { %>Vores serviceområde er <strong><%= settings.service_area %></strong>. <% } %>Skriv dit postnummer i forespørgslen, så kan vi se, om vi leverer hos dig.</p>
+      </section>
+
+      <section class="info-section" id="afhentning">
+        <h2>Afhentning</h2>
+        <p>Du kan hente pynten selv<% if (settings.pickup_address) { %> i <strong><%= settings.pickup_address %></strong><% } %>. Selvafhentning koster ikke ekstra.</p>
+        <%# Tider vises kun, når de er udfyldt i admin – ellers aftales tidspunktet. %>
+        <% if (settings.opening_hours) { %>
+        <p class="pre-line"><strong>Tider for afhentning og aflevering</strong>
+<%= settings.opening_hours %></p>
+        <% } else { %>
+        <p>Tidspunktet aftaler vi med dig.</p>
+        <% } %>
+      </section>
+
+      <section class="info-section" id="opsaetning">
+        <h2>Opsætning og nedtagning</h2>
+        <%- include('partials/prose', { prose: settings.setup_note }) %>
+        <p>Ved hver vare står der, om den er nem at sætte op selv, om vi kan sætte den op for dig, eller om vi altid sætter den op. I din forespørgsel kan du bede om et tilbud på både opsætning og nedtagning.</p>
+      </section>
+
+      <section class="info-section" id="returnering">
+        <h2>Returnering</h2>
+        <% if (String(settings.return_note || '').trim()) { %>
+        <%- include('partials/prose', { prose: settings.return_note }) %>
+        <% } else { %>
+        <p>Hvordan og hvornår pynten skal afleveres, står i dit tilbud. <a href="/kontakt">Skriv til os</a>, hvis du er i tvivl.</p>
+        <% } %>
+      </section>
+
+      <section class="info-section" id="aendring-af-dato">
+        <h2>Ændring af dato</h2>
+        <% if (String(settings.date_change_note || '').trim()) { %>
+        <%- include('partials/prose', { prose: settings.date_change_note }) %>
+        <% } else { %>
+        <p>Skriv til os så tidligt som muligt, hvis datoen ændrer sig. De præcise vilkår står i dit tilbud.</p>
+        <% } %>
+      </section>
+
+      <section class="info-section info-end" aria-labelledby="mere-title">
+        <h2 id="mere-title">Fandt du ikke svaret?</h2>
+        <p>Skriv til os, så svarer vi på det, du er i tvivl om.</p>
+        <p class="form-actions"><a class="btn btn-primary" href="/kontakt">Skriv til os</a> <a class="btn btn-ghost" href="/opsaetninger">Se pakkerne</a></p>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('partials/footer') %>

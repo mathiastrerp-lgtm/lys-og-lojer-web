@@ -1,15 +1,41 @@
-<table class="totals">
-  <tbody>
-    <tr><th>Leje<span class="note" data-days-note><%= resolved.days ? plural(resolved.days, 'dag', 'dage') : 'Prisen afhænger af lejeperioden' %></span></th><td data-subtotal><%= kr(resolved.subtotal) %></td></tr>
-    <tr><th><%= fulfilment === 'levering' ? 'Levering og afhentning' : fulfilment === 'afhentning' ? 'Du henter selv' : 'Levering' %>
-      <% if (fulfilment === 'levering') { %><span class="note"><%= settings.delivery_note %></span><% } %></th>
-      <td><%- fulfilment === 'levering' ? '<span class="tbd">Beregnes</span>' : fulfilment === 'afhentning' ? '0 kr.' : '–' %></td></tr>
-    <% if (wantsSetup) { %>
-    <tr><th>Opsætning<span class="note"><%= settings.setup_note %></span></th><td><span class="tbd">Beregnes</span></td></tr>
-    <% } %>
-    <tr class="total"><th>Leje i alt<% if (fulfilment === 'levering' || wantsSetup) { %><span class="note">+ det, der beregnes</span><% } %></th><td data-subtotal><%= kr(resolved.subtotal) %></td></tr>
-    <% if (resolved.depositTotal) { %>
-    <tr><th>Depositum<span class="note">Betales særskilt og fås tilbage</span></th><td><%= kr(resolved.depositTotal) %></td></tr>
-    <% } %>
-  </tbody>
-</table>
+<%# »Kendte priser« og listen »Det kræver et tilbud«. Brug: include('partials/totals', { totals, fqPriceNote, live }).
+    totals kommer fra totalsOf/summaryFromCart (src/cart.js) eller summaryFromInquiry (src/inquiries.js).
+    live = true på trin 1: så står alle mulige rækker i siden, og scriptet viser og skjuler dem, når kunden vælger om. %>
+<%
+  const t = totals;
+  const isLive = !!locals.live;
+  const youWord = t.onlyAgreement ? 'I' : 'Du';
+  const inQuote = function (label) { return t.quote.some(function (q) { return q.label === label; }); };
+  const services = [['Levering', 'levering'], ['Opsætning', 'opsaetning'], ['Nedtagning', 'nedtagning']];
+  const others = t.quote.filter(function (q) { return !services.some(function (s) { return s[0] === q.label; }); });
+  const openPeriod = 'Lejeperioden er ikke fastlagt endnu – den endelige pris står i tilbuddet';
+  const daysNote = t.days ? 'for ' + plural(t.days, 'dag', 'dage') : (t.from || t.undated) ? openPeriod : '';
+%>
+<div class="fq-totals-block">
+  <h3 class="fq-h3">Kendte priser</h3>
+  <% if (t.hasPriced) { %>
+    <table class="fq-totals">
+      <tbody>
+        <tr class="fq-total"><th scope="row">Leje i alt<span class="fq-sub" data-fq-days-note data-open="<%= openPeriod %>"><%= daysNote %></span></th><td data-fq-subtotal><%= t.from ? 'fra ' : '' %><%= kr(t.subtotal) %></td></tr>
+        <% if (isLive || t.pickup) { %><tr data-fq-row="afhentning" <%= t.pickup ? '' : 'hidden' %>><th scope="row">Du henter selv</th><td><%= kr(0) %></td></tr><% } %>
+        <% if (t.depositTotal) { %><tr><th scope="row">Depositum<span class="fq-sub">Betales særskilt og fås tilbage</span></th><td><%= kr(t.depositTotal) %></td></tr><% } %>
+      </tbody>
+    </table>
+    <p class="fq-pricenote"><%= fqPriceNote %></p>
+  <% } else { %>
+    <p class="fq-none">Ingen endnu. <%= youWord %> får prisen i tilbuddet.</p>
+  <% } %>
+
+  <h3 class="fq-h3">Det kræver et tilbud</h3>
+  <% if (isLive || t.quote.length) { %>
+    <ul class="fq-quote" data-fq-quote-list <%= t.quote.length ? '' : 'hidden' %>>
+      <% services.forEach(function (s) { const on = inQuote(s[0]); if (isLive || on) { %>
+        <li data-fq-quote="<%= s[1] %>" <%= on ? '' : 'hidden' %>><%= s[0] %></li>
+      <% } }) %>
+      <% others.forEach(function (q) { %>
+        <li><%= q.label %><% if (q.detail) { %> <span class="fq-sub">(<%= q.detail %>)</span><% } %></li>
+      <% }) %>
+    </ul>
+  <% } %>
+  <% if (isLive || !t.quote.length) { %><p class="fq-none" data-fq-quote-empty <%= t.quote.length ? 'hidden' : '' %>>Alt i forespørgslen har en kendt pris.</p><% } %>
+</div>

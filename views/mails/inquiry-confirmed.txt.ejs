@@ -1,13 +1,24 @@
-Hej <%- inquiry.name.split(' ')[0] %>
+Hej <%- view.firstName %>
 
-Godt nyt – pynten er reserveret til dig. Her er den endelige aftale.
-<% if (inquiry.customer_note) { %>
+Tak, fordi <%- view.I ? 'I' : 'du' %> sagde ja. Booking <%- inquiry.ref %> er bekræftet – her er den endelige aftale.
+<% if (inquiry.customer_note) { -%>
+
 <%- inquiry.customer_note %>
-<% } %>
-<%- include('_summary.txt.ejs') %>
-<%- settings.payment_note %><% if (inquiry.deposit_total) { %> <%- settings.deposit_note %><% } %>
+<% } -%>
 
-Har du spørgsmål, så svar bare på denne mail eller ring på <%- settings.phone %>.
+AFTALEN
+<%- include('_summary.txt.ejs') -%>
+<% if (view.prices.length) { -%>
 
-De bedste hilsner
+PRIS
+<%- include('_prices.txt.ejs') -%>
+<% } -%>
+<% if (view.hasLines && (settings.payment_note || (inquiry.deposit_total && settings.deposit_note))) { -%>
+
+<%- settings.payment_note %><% if (inquiry.deposit_total && settings.deposit_note) { %> <%- settings.deposit_note %><% } %>
+<% } -%>
+
+Har <%- view.I ? 'I' : 'du' %> spørgsmål, så svar på denne mail<% if (settings.phone) { %>, eller ring på <%- settings.phone %><% } %>.
+
+Venlig hilsen
 <%- settings.company_name %>

@@ -1,9 +1,10 @@
+<%# Beskeden på pakke- og produktsider, lige efter at noget er føjet til »Min forespørgsel«. %>
 <% if (flash && flash.type === 'added') { %>
   <div class="flash flash-added" id="tilfoejet" role="status">
-    <span>✓ <%= flash.text %></span>
+    <span><%= flash.text %></span>
     <span class="actions">
-      <a class="btn btn-primary btn-small" href="/forespoergsel#periode">Vælg lejeperiode</a>
-      <a class="btn btn-ghost btn-small" href="/forespoergsel">Se min forespørgsel</a>
+      <a class="btn btn-primary btn-small" href="/forespoergsel">Se min forespørgsel</a>
+      <a class="btn btn-ghost btn-small" href="/forespoergsel#periode">Vælg lejeperiode</a>
     </span>
   </div>
 <% } %>

@@ -1,0 +1,3 @@
+<%# Prismærket ved et beløb fra kataloget: »Eksempelpris inkl. moms«, indtil priserne er godkendt i admin – derefter »inkl. moms«.
+    Brug: include('partials/price-note') lige efter beløbet. Til en hel prisblok (fx en tabel): include('partials/price-note', { block: true }). %>
+<% if (locals.block) { %><p class="price-note price-note-block<%= pricesApproved ? '' : ' price-note-example' %>"><%= priceNoteBlock %></p><% } else { %><span class="price-note<%= pricesApproved ? '' : ' price-note-example' %>"><%= priceNote %></span><% } %>

@@ -153,46 +153,180 @@ module.exports = function adminRoutes() {
   r.get('/', (req, res) => res.redirect('/admin/forespoergsler'));
 
   // ---------- Forespørgsler ----------
+  // Teamets vej gennem en forespørgsel: Modtaget → »Send tilbud« → »Kunden har sagt ja – bekræft booking« → Afsluttet.
+  // Siden afgør aldrig selv, om noget kan bookes: det gør teamet her – og først ved bekræftelsen tjekkes lageret.
+  const inquiryFormat = require('../format');
+
   r.get('/forespoergsler', (req, res) => {
     const status = oneOf(inquiries.STATUSES, req.query.status);
     res.render('admin/inquiries', { pageTitle: 'Forespørgsler', list: inquiries.listInquiries(db(req), { status }), status });
   });
 
+  // Siden om én forespørgsel. Ved en fejl vises den igen med det, teamet skrev (values), og fejlene ved felterne (errors).
+  // conflicts er det, der ser optaget ud: gives de ikke med, slås de op, så længe forespørgslen ikke er bekræftet.
+  function inquiryPage(req, res, inq, { status = 200, error = '', errors = {}, conflicts = null, values = {} } = {}) {
+    const d = db(req);
+    const open = inquiries.OFFER_STATUSES.includes(inq.status);
+    const busy = conflicts || (open ? inquiries.conflictsFor(d, inq) : []);
+    const busyIds = new Set(busy.map((c) => c.productId));
+    const summary = inquiries.summaryFromInquiry(inq, { settings: res.locals.settings });
+    const hasRental = inq.items.some((i) => i.kind !== 'agreement');
+    res.status(status).render('admin/inquiry', {
+      pageTitle: `Forespørgsel ${inq.ref}`,
+      inq, error, errors, values, conflicts: busy,
+      // Linjer, hvor noget af indholdet ser optaget ud i perioden
+      busyLines: new Set(inq.items.filter((i) => i.components.some((c) => busyIds.has(c.product_id))).map((i) => i.id)),
+      quote: summary.totals.quote,
+      hasPriced: summary.totals.hasPriced,
+      hasRental,
+      hasDates: inquiries.hasDates(inq),
+      onlyAgreement: inquiries.isOnlyAgreement(inq),
+      // Bekræftelse kræver datoer, når der er varer, som skal reserveres
+      needsDates: !inquiries.hasDates(inq) && inquiries.hasComponents(inq),
+      can: {
+        offer: open,
+        confirm: open,
+        period: inquiries.PERIOD_STATUSES.includes(inq.status) && hasRental,
+        finish: inq.status === 'bekraeftet',
+        cancel: open || inq.status === 'bekraeftet',
+        reopen: inq.status === 'annulleret' ? 'modtaget' : inq.status === 'afsluttet' ? 'bekraeftet' : '',
+      },
+    });
+  }
+
   r.get('/forespoergsler/:id', (req, res, next) => {
     const inq = inquiries.getInquiry(db(req), req.params.id);
     if (!inq) return next();
-    const conflicts = inq.status === 'modtaget' ? inquiries.conflictsFor(db(req), inq) : [];
-    res.render('admin/inquiry', { pageTitle: `Forespørgsel ${inq.ref}`, inq, conflicts, error: '' });
+    inquiryPage(req, res, inq);
   });
 
-  r.post('/forespoergsler/:id/status', verifyCsrf, async (req, res, next) => {
+  // Priserne og beskeden i et tilbud eller en bekræftelse. Feltnavne: delivery_price, setup_price, takedown_price, final_total
+  // (hele kroner; tomt felt = intet beløb) og customer_note. Et felt, formularen ikke har med, røres ikke (undefined).
+  const PRICE_FIELDS = [['delivery_price', 'deliveryPrice'], ['setup_price', 'setupPrice'], ['takedown_price', 'takedownPrice'], ['final_total', 'finalTotal']];
+  function offerFields(body) {
+    const errors = {};
+    const values = {};
+    const data = {};
+    for (const [field, key] of PRICE_FIELDS) {
+      if (body[field] === undefined) continue;
+      const raw = String(last(body[field]) ?? '').replace(/\s/g, '').replace(/kr\.?$/i, '');
+      values[field] = String(last(body[field]) ?? '').trim().slice(0, 20);
+      if (!raw) data[key] = null;
+      else if (/^\d{1,7}$/.test(raw)) data[key] = Number(raw);
+      else if (/^\d{1,3}(\.\d{3}){1,2}$/.test(raw)) data[key] = Number(raw.replace(/\./g, '')); // 1.300 skrevet med tusindtalspunktum
+      else errors[field] = 'Skriv beløbet i hele kroner, fx 250.';
+    }
+    if (body.customer_note !== undefined) {
+      data.customerNote = str(last(body.customer_note), 3000);
+      values.customer_note = data.customerNote;
+    }
+    return { errors, values, data };
+  }
+
+  // »Send tilbud«: gemmer priserne og beskeden, sætter status til »Tilbud sendt«, sender tilbudsmailen og skriver en linje
+  // i historikken. Kan sendes igen. Felter: delivery_price, setup_price, takedown_price, final_total, customer_note.
+  r.post('/forespoergsler/:id/tilbud', verifyCsrf, async (req, res, next) => {
     try {
-      // En ukendt status bliver til den tomme, som changeStatus afviser.
-      const status = oneOf(inquiries.STATUSES, req.body.status);
-      const result = inquiries.changeStatus(db(req), req.params.id, status, {
-        note: str(req.body.note, 500),
-        deliveryPrice: optInt(req.body.delivery_price),
-        setupPrice: optInt(req.body.setup_price),
-        finalTotal: optInt(req.body.final_total),
-        customerNote: str(req.body.customer_note, 3000),
-      });
+      const d = db(req);
+      const inq = inquiries.getInquiry(d, req.params.id);
+      if (!inq) return next();
+      const { errors, values, data } = offerFields(req.body);
+      if (Object.keys(errors).length) {
+        return inquiryPage(req, res, inq, { status: 422, error: 'Tilbuddet blev ikke sendt. Ret felterne, og prøv igen.', errors, values });
+      }
+      const result = inquiries.saveOffer(d, inq.id, data);
       if (!result.ok) {
-        const inq = inquiries.getInquiry(db(req), req.params.id);
-        if (!inq) return next();
-        return res.status(409).render('admin/inquiry', {
-          pageTitle: `Forespørgsel ${inq.ref}`, inq, conflicts: result.conflicts || [], error: result.error,
-        });
+        return inquiryPage(req, res, inq, { status: result.errors ? 422 : 409, error: result.error, errors: result.errors || {}, values });
       }
-      let msg = `Status er ændret til ${inquiries.STATUSES[status]}.`;
-      if (status === 'bekraeftet' && req.body.send_mail === '1') {
-        const sent = await req.app.locals.mailer.inquiryConfirmed(result.inquiry);
-        msg += sent ? ` Bekræftelsen er sendt til ${result.inquiry.email}.` : ' Men mailen kunne ikke sendes – kontakt kunden direkte.';
+      const offer = result.inquiry;
+      const again = result.previous === 'tilbud' ? ' igen' : '';
+      const total = offer.final_total != null ? ` Samlet pris: ${inquiryFormat.kr(offer.final_total)}.` : '';
+      const sent = await req.app.locals.mailer.inquiryOffer(offer);
+      if (sent) {
+        inquiries.addLog(d, offer.id, `Tilbud sendt${again} til ${offer.email}.${total}`);
+        req.flash('success', `Tilbuddet er sendt${again} til ${offer.email}. Status er »Tilbud sendt«.`);
+      } else {
+        inquiries.addLog(d, offer.id, `Tilbud gemt${again} – mailen blev ikke sendt.${total}`);
+        req.flash('error', `Tilbuddet er gemt, og status er »Tilbud sendt« – men mailen blev ikke sendt${res.locals.testMode ? ' (testtilstand)' : ''}. Kontakt kunden direkte.`);
       }
-      req.flash('success', msg);
-      res.redirect(`/admin/forespoergsler/${req.params.id}`);
+      res.redirect(`/admin/forespoergsler/${offer.id}`);
     } catch (err) {
       next(err);
     }
+  });
+
+  // Statusskift: »Kunden har sagt ja – bekræft booking« (status=bekraeftet), afslut (afsluttet), annullér (annulleret) og genåbn.
+  // Felter: status, note (til historikken) – og ved bekræftelse også priserne og beskeden som i tilbuddet, hvis de er med.
+  // Bekræftelsen tjekker lageret og sender bekræftelsesmailen, medmindre send_mail=0.
+  r.post('/forespoergsler/:id/status', verifyCsrf, async (req, res, next) => {
+    try {
+      const d = db(req);
+      const status = typeof req.body.status === 'string' ? req.body.status : '';
+      const again = (code, opts) => {
+        const inq = inquiries.getInquiry(d, req.params.id);
+        if (!inq) return next();
+        return inquiryPage(req, res, inq, { status: code, ...opts });
+      };
+      // Et tilbud har sin egen formular, så mailen altid kommer med.
+      if (status === 'tilbud') return again(400, { error: 'Et tilbud sendes med knappen »Send tilbud«.' });
+      const { errors, values, data } = offerFields(req.body);
+      if (Object.keys(errors).length) return again(422, { error: 'Status blev ikke ændret. Ret felterne, og prøv igen.', errors, values });
+
+      // En ukendt status afvises af changeStatus selv.
+      const result = inquiries.changeStatus(d, req.params.id, status, { note: str(last(req.body.note), 500), ...data });
+      if (!result.ok) {
+        return again(result.conflicts || result.needsDates ? 409 : 400, { error: result.error, conflicts: result.conflicts || null, values });
+      }
+      const booking = result.inquiry;
+      let type = 'success';
+      let msg = `Status er ændret til ${inquiries.STATUSES[status]}.`;
+      // Bekræftelsesmailen sendes, når bookingen bliver bekræftet (ikke når en afsluttet booking åbnes igen).
+      const confirmedNow = status === 'bekraeftet' && !RESERVING_STATUSES.includes(result.previous);
+      if (confirmedNow && last(req.body.send_mail) !== '0') {
+        const sent = await req.app.locals.mailer.inquiryConfirmed(booking);
+        if (sent) {
+          inquiries.addLog(d, booking.id, `Bekræftelse sendt til ${booking.email}.`);
+          msg = `Bookingen er bekræftet, og bekræftelsen er sendt til ${booking.email}.`;
+        } else {
+          inquiries.addLog(d, booking.id, 'Bekræftelsen blev ikke sendt på mail.');
+          type = 'error';
+          msg = `Bookingen er bekræftet – men mailen blev ikke sendt${res.locals.testMode ? ' (testtilstand)' : ''}. Kontakt kunden direkte.`;
+        }
+      } else if (confirmedNow) {
+        msg = 'Bookingen er bekræftet. Der er ikke sendt en mail til kunden.';
+      }
+      req.flash(type, msg);
+      res.redirect(`/admin/forespoergsler/${booking.id}`);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // »Sæt/ret lejeperiode« (status modtaget, tilbud og bekræftet). Felter: start_date og end_date (ÅÅÅÅ-MM-DD).
+  // Det eneste krav er, at sidste dag ikke ligger før første dag – teamet må fravige hjemmesidens frister.
+  r.post('/forespoergsler/:id/periode', verifyCsrf, (req, res, next) => {
+    const d = db(req);
+    const values = { start_date: str(last(req.body.start_date), 10), end_date: str(last(req.body.end_date), 10) };
+    const result = inquiries.setPeriod(d, req.params.id, { start: values.start_date, end: values.end_date });
+    if (!result.ok) {
+      const inq = inquiries.getInquiry(d, req.params.id);
+      if (!inq) return next();
+      return inquiryPage(req, res, inq, {
+        status: result.conflicts ? 409 : 422, error: result.error, errors: result.errors || {}, conflicts: result.conflicts || null, values,
+      });
+    }
+    const { inquiry: inq, recalculated, untouched } = result;
+    // Beskeden ligger i cookien til næste side – så den holdes kort, også når der er mange linjer.
+    const names = (list, label) => {
+      const shown = list.slice(0, 4).map(label).join(', ');
+      return list.length > 4 ? `${shown} og ${list.length - 4} til` : shown;
+    };
+    let msg = `Lejeperioden er ${result.previous.days ? 'rettet' : 'sat'} til ${inquiryFormat.period(inq.start_date, inq.end_date)} (${inquiryFormat.plural(inq.days, 'dag', 'dage')}).`;
+    if (recalculated.length) msg += ` Prisen er genberegnet for: ${names(recalculated, (l) => l.name)}.`;
+    if (untouched.length) msg += ` Ikke ændret: ${names(untouched, (l) => `${l.name} (${l.reason})`)}.`;
+    if (inq.final_total != null && inq.subtotal !== result.previous.subtotal) msg += ' Lejen har ændret sig – tjek den samlede pris i tilbuddet.';
+    req.flash('success', msg.slice(0, 700));
+    res.redirect(`/admin/forespoergsler/${inq.id}`);
   });
 
   r.post('/forespoergsler/:id/note', verifyCsrf, (req, res) => {
@@ -202,6 +336,8 @@ module.exports = function adminRoutes() {
   });
 
   // ---------- Reservationer og ledighed ----------
+  // Bekræftede og afsluttede bookinger reserverer pynten i deres periode. En aftale uden lejeperiode (fx en ren sæsonaftale)
+  // reserverer intet, men vises for sig, så teamet kan se den.
   r.get('/reservationer', (req, res) => {
     const from = parseDate(req.query.fra) ? req.query.fra : today();
     let to = parseDate(req.query.til) ? req.query.til : addDays(from, 30);
@@ -211,11 +347,8 @@ module.exports = function adminRoutes() {
     const products = catalog.listProducts(db(req), { includeInactive: true }).map((p) => ({
       ...p, reserved: reserved.get(p.id) || 0, free: Math.max(0, p.quantity - (reserved.get(p.id) || 0)),
     }));
-    const bookings = db(req).all(
-      `SELECT * FROM inquiries WHERE status IN (${RESERVING_STATUSES.map((s) => `'${s}'`).join(',')})
-       AND end_date >= :from AND start_date <= :to ORDER BY start_date`, { from, to },
-    ).map((b) => inquiries.getInquiry(db(req), b.id));
-    res.render('admin/reservations', { pageTitle: 'Reservationer', from, to, products, bookings });
+    const { dated, undated } = inquiries.listBookings(db(req), { from, to });
+    res.render('admin/reservations', { pageTitle: 'Reservationer', from, to, products, bookings: dated, undated });
   });
 
   // ---------- Produkter ----------

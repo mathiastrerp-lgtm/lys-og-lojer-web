@@ -8,6 +8,10 @@ const request = require('supertest');
 
 // Hjælperne sætter også testenes faste dato (LYS_TODAY), før appen hentes.
 const { setup, csrfOf, productId, sendInquiry } = require('./helpers');
+// Mail er sat op i disse tests (afsender og modtager), så mails faktisk afleveres til testens transportlag.
+// Testtilstand og manglende afsender/modtager afprøves i test/mail.test.js.
+process.env.MAIL_FROM = 'Lys og Løjer <kontakt@eksempel.dk>';
+process.env.NOTIFY_EMAIL = 'kontakt@eksempel.dk';
 const { openDb } = require('../src/db');
 const { priceFor, frontpageOccasion } = require('../src/catalog');
 const inquiries = require('../src/inquiries');
@@ -26,7 +30,7 @@ describe('lejeforespørgsel fra start til slut', () => {
     const added = await agent.post('/forespoergsel/tilfoej').type('form').send({ _csrf, kind: 'package', id: pkgId }).expect(302);
     assert.equal(added.headers.location, '/opsaetninger/julehuset#tilfoejet');
     const pkgPage = await agent.get('/opsaetninger/julehuset');
-    assert.match(pkgPage.text, /Jul i forhaven er lagt i din lejeforespørgsel/);
+    assert.match(pkgPage.text, /Jul i forhaven er føjet til din forespørgsel/); // ordvalget i version 3: »Min forespørgsel«
     assert.match(pkgPage.text, /Vælg lejeperiode/);
 
     const cart = await agent.get('/forespoergsel').expect(200);
@@ -46,7 +50,9 @@ describe('lejeforespørgsel fra start til slut', () => {
     // 20 dage: rensdyr 395 + 6×15 = 485, juletræ 595 (30 dage inkl.), Julehuset 1095
     assert.match(overview.text, /485 kr\./);
     assert.match(overview.text, /2\.175 kr\./);
-    assert.match(overview.text, /Beregnes/);
+    assert.match(overview.text, /Det kræver et tilbud/); // »Kræver tilbud« i stedet for »Beregnes«
+    assert.match(overview.text, /<li[^>]*>Levering<\/li>/);
+    assert.match(overview.text, /<li[^>]*>Opsætning<\/li>/);
     assert.match(overview.text, /Depositum/);
     assert.match(overview.text, /Nissevej 3, 8000 Aarhus C/);
 
@@ -64,7 +70,7 @@ describe('lejeforespørgsel fra start til slut', () => {
 
     // Kurven er tømt
     const empty = await agent.get('/forespoergsel');
-    assert.match(empty.text, /Din lejeforespørgsel er tom/);
+    assert.match(empty.text, /Din forespørgsel er tom/);
 
     // Gemt korrekt
     const inq = inquiries.getInquiry(db, 1);
@@ -79,12 +85,12 @@ describe('lejeforespørgsel fra start til slut', () => {
     // Mail til kunden og til butikken – på dansk
     assert.equal(sent.length, 2);
     const toCustomer = sent.find((m) => m.to === 'mette@eksempel.dk');
-    assert.match(toCustomer.subject, /Vi har modtaget din lejeforespørgsel \(LL-2026-0001\)/);
+    assert.match(toCustomer.subject, /Vi har modtaget din forespørgsel \(LL-2026-0001\)/);
     assert.match(toCustomer.text, /Oplyst rensdyr/);
     assert.match(toCustomer.text, /Levering til: Nissevej 3, 8000 Aarhus C/);
     assert.match(toCustomer.html, /Jul i forhaven/);
     const toShop = sent.find((m) => m.to !== 'mette@eksempel.dk');
-    assert.match(toShop.subject, /Ny lejeforespørgsel LL-2026-0001 fra Mette Jul/);
+    assert.match(toShop.subject, /Ny forespørgsel LL-2026-0001 fra Mette Jul/);
     assert.equal(toShop.replyTo, 'mette@eksempel.dk');
     assert.match(toShop.text, /Ring gerne før levering/);
   });
@@ -114,7 +120,7 @@ describe('lejeforespørgsel fra start til slut', () => {
     const id = productId(ctx2.db, 'oplyst-rensdyr');
     await ctx2.agent.post('/forespoergsel').type('form').send({ _csrf, action: `remove:product:${id}` }).expect(302);
     const cart = await ctx2.agent.get('/forespoergsel');
-    assert.match(cart.text, /Din lejeforespørgsel er tom/);
+    assert.match(cart.text, /Din forespørgsel er tom/);
   });
 
   test('formularer uden gyldig CSRF-token afvises', async () => {
@@ -131,9 +137,13 @@ describe('færdige opsætninger', () => {
     const { agent } = setup();
     const res = await agent.get('/').expect(200);
     assert.match(res.text, /Lej dekorationer til fest og erhverv i Roskilde/); // ny standardoverskrift i version 3
-    assert.match(res.text, /Se færdige opsætninger/);
-    assert.match(res.text, /Find pynt enkeltvis/);
-    assert.match(res.text, /Pynt til firmaets indgang/);
+    // Version 3 (afsnit 5.2): de to indgange er nu fest og erhverv, og forsiden viser én opsætning fra hver af tre grupper.
+    assert.match(res.text, /<a class="btn btn-primary" href="\/fest">Find pynt til min fest<\/a>/);
+    assert.match(res.text, /<a class="btn btn-ghost" href="\/erhverv">Se løsninger til erhverv<\/a>/);
+    assert.match(res.text, /Start med en færdig opsætning/);
+    assert.match(res.text, /Bryllupspakke med bue og velkomstområde/);
+    assert.match(res.text, /Lille festpakke til otte borde/);
+    assert.match(res.text, /Caféens indgang – jul/); // testenes »i dag« er 20. november
   });
 
   test('gamle pyntpakke-adresser sender videre', async () => {
@@ -175,24 +185,25 @@ describe('færdige opsætninger', () => {
     assert.match(busy.text, /Optaget i perioden/); // tilvalget med ekstra lyskæde
   });
 
-  test('hele opsætningen med tilvalg, dato og afhentning går direkte til oversigten', async () => {
+  // Genvejen direkte til oversigten er fjernet i version 3: kunden sendes altid til trin 1 (postnummer mangler altid).
+  test('hele opsætningen med tilvalg, dato og afhentning sender altid til trin 1', async () => {
     const { agent, db } = setup();
     const _csrf = await csrfOf(agent, '/opsaetninger/sommerfest-lille-have');
     const pkg = db.get("SELECT id FROM packages WHERE slug = 'sommerfest-lille-have'");
     const addon = productId(db, 'lysbuer');
     const res = await agent.post('/forespoergsel/opsaetning').type('form')
       .send({ _csrf, id: pkg.id, addons: [String(addon), '999'], start: '2026-12-01', end: '2026-12-07', fulfilment: 'afhentning' }).expect(302);
-    assert.equal(res.headers.location, '/forespoergsel/oversigt');
-    const ov = await agent.get('/forespoergsel/oversigt').expect(200);
+    assert.equal(res.headers.location, '/forespoergsel');
+    const ov = await agent.get('/forespoergsel').expect(200);
     assert.match(ov.text, /Sommerfest i en lille have/);
     assert.match(ov.text, /Lysbuer \(sæt af 3\)/);
     assert.match(ov.text, /975 kr\./); // 325 + 650
 
-    // Levering: mangler adresse, så kunden sendes til trinnet med periode og adresse
+    // Levering uden adresse: også til trin 1
     const b = request.agent(setup().app);
     const t2 = await csrfOf(b, '/opsaetninger/julehuset');
     const r2 = await b.post('/forespoergsel/opsaetning').type('form').send({ _csrf: t2, id: db.get("SELECT id FROM packages WHERE slug = 'julehuset'").id, fulfilment: 'levering' }).expect(302);
-    assert.equal(r2.headers.location, '/forespoergsel#periode');
+    assert.equal(r2.headers.location, '/forespoergsel');
   });
 
   test('»Lej kun denne« lægger delen i forespørgslen og bliver på opsætningen', async () => {
@@ -256,14 +267,15 @@ describe('ledighed og dobbeltbooking', () => {
     assert.equal(blocked.conflicts[0].available, 0);
     assert.equal(inquiries.getInquiry(db, 2).status, 'modtaget');
 
-    // Ny kunde ser, at julemanden er optaget, og kan ikke sende
+    // Ny kunde får en venlig besked om, at julemanden ser optaget ud – men kan sende alligevel (det spærrer aldrig)
     const c = request.agent(ctx.app);
     await sendInquiry({ agent: c, db }, { slug: 'julemand-180-cm', qty: 1, start: '2026-12-18', end: '2026-12-22' });
     const cart = await c.get('/forespoergsel');
-    assert.match(cart.text, /Julemand 180 cm er optaget i perioden/);
+    assert.match(cart.text, /Ser optaget ud i perioden – send alligevel, så foreslår vi et alternativ/);
     _csrf = await csrfOf(c);
-    const refused = await c.post('/forespoergsel/send').type('form').send({ _csrf, name: 'C', email: 'c@eksempel.dk', phone: '33333333', accept: '1' }).expect(422);
-    assert.match(refused.text, /optaget i den valgte periode/);
+    await c.post('/forespoergsel/send').type('form').send({ _csrf, name: 'C', email: 'c@eksempel.dk', phone: '33333333', accept: '1' }).expect(302);
+    assert.equal(inquiries.getInquiry(db, 3).status, 'modtaget');
+    assert.equal(inquiries.changeStatus(db, 3, 'bekraeftet').ok, false); // teamet kan stadig ikke dobbeltbooke
 
     // Uden for perioden er der plads
     const d = request.agent(ctx.app);
@@ -285,14 +297,18 @@ describe('ledighed og dobbeltbooking', () => {
     const a = request.agent(ctx.app);
     let _csrf = await csrfOf(a);
     await a.post('/forespoergsel/tilfoej').type('form').send({ _csrf, kind: 'package', id: pkgId }).expect(302);
-    await a.post('/forespoergsel').type('form').send({ _csrf, action: 'continue', start: '2026-12-01', end: '2026-12-24', fulfilment: 'afhentning' }).expect(302);
+    await a.post('/forespoergsel').type('form').send({ _csrf, action: 'continue', start: '2026-12-01', end: '2026-12-24', fulfilment: 'afhentning', postcode: '4000' }).expect(302); // postnummer kræves altid
     await a.post('/forespoergsel/send').type('form').send({ _csrf, name: 'A', email: 'a@eksempel.dk', phone: '11111111', accept: '1' }).expect(302);
     assert.equal(inquiries.changeStatus(db, 1, 'bekraeftet').ok, true);
 
     const b = request.agent(ctx.app);
     await sendInquiry({ agent: b, db }, { slug: 'oplyst-rensdyr', start: '2026-12-10', end: '2026-12-12' });
     _csrf = await csrfOf(b);
-    await b.post('/forespoergsel/send').type('form').send({ _csrf, name: 'B', email: 'b@eksempel.dk', phone: '22222222', accept: '1' }).expect(422);
+    // Kunden kan sende alligevel – men rensdyret i pakken er reserveret, så teamet kan ikke bekræfte oven i
+    await b.post('/forespoergsel/send').type('form').send({ _csrf, name: 'B', email: 'b@eksempel.dk', phone: '22222222', accept: '1' }).expect(302);
+    const blocked = inquiries.changeStatus(db, 2, 'bekraeftet');
+    assert.equal(blocked.ok, false);
+    assert.equal(blocked.conflicts[0].name, 'Oplyst rensdyr');
   });
 });
 
@@ -324,7 +340,8 @@ describe('priser og sæson', () => {
       const { agent } = setup();
       const res = await agent.get('/').expect(200);
       assert.match(res.text, /Lige nu: Jul/);
-      assert.match(res.text, /Populært til jul/);
+      assert.match(res.text, /Gør huset til det mest julede på vejen/); // sæsonens plads viser anledningens egen overskrift (afsnit 5.2)
+      assert.doesNotMatch(res.text, /Populært/);
       assert.match(res.text, /Se julepynt/);
     } finally {
       process.env.LYS_TODAY = '2026-11-20';
@@ -385,7 +402,7 @@ describe('administration', () => {
     assert.equal(inq.final_total, 1300);
     assert.equal(sent.length, 1);
     assert.equal(sent[0].to, 'bo@eksempel.dk');
-    assert.match(sent[0].subject, /Din leje er bekræftet/);
+    assert.match(sent[0].subject, /Din booking er bekræftet/);
     assert.match(sent[0].text, /Vi kommer lørdag kl\. 10\./);
     assert.match(sent[0].text, /Samlet pris: 1\.300 kr\./);
 

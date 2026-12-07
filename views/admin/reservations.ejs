@@ -1,26 +1,57 @@
 <%- include('_head') %>
+<%
+  const contents = function (b) { return b.items.map(function (it) { return (it.kind === 'agreement' ? '' : it.quantity + ' × ') + it.name; }).join(', '); };
+  const handover = function (b) {
+    if (b.fulfilment === 'levering') return 'Levering: ' + [b.address, [b.postcode, b.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+    return b.fulfilment === 'aftale' ? 'Levering og opsætning indgår i forslaget' : 'Afhentning';
+  };
+%>
 <h1>Reservationer og ledighed</h1>
-<p class="muted">Bekræftede forespørgsler reserverer pynten. Vælg en periode for at se, hvor mange der er ledige på den travleste dag.</p>
-<form class="admin-card" method="get" style="display:flex;gap:14px;flex-wrap:wrap;align-items:end">
-  <div class="field" style="margin:0"><label for="fra">Fra</label><input type="date" id="fra" name="fra" value="<%= from %>"></div>
-  <div class="field" style="margin:0"><label for="til">Til</label><input type="date" id="til" name="til" value="<%= to %>"></div>
+<p class="muted">Bekræftede bookinger reserverer pynten i deres lejeperiode. Vælg en periode for at se, hvor mange der er ledige på den travleste dag.</p>
+<form class="admin-card form-actions" method="get">
+  <div class="field"><label for="fra">Fra</label><input type="date" id="fra" name="fra" value="<%= from %>"></div>
+  <div class="field"><label for="til">Til</label><input type="date" id="til" name="til" value="<%= to %>"></div>
   <button class="btn btn-primary" type="submit">Vis</button>
 </form>
+
 <h2>Bekræftede bookinger i perioden</h2>
-<% if (!bookings.length) { %><div class="admin-card"><p style="margin:0">Ingen bekræftede bookinger i perioden.</p></div><% } else { %>
-<div class="table-wrap" style="margin-bottom:28px"><table class="table">
-  <thead><tr><th>Periode</th><th>Nummer</th><th>Kunde</th><th>Pynt</th><th>Hent/lever</th></tr></thead>
+<% if (!bookings.length) { %><div class="admin-card"><p>Ingen bekræftede bookinger i perioden.</p></div><% } else { %>
+<div class="table-scroll stack" role="region" aria-label="Bekræftede bookinger i perioden" tabindex="0"><table class="table">
+  <thead><tr><th scope="col">Periode</th><th scope="col">Nummer</th><th scope="col">Kunde</th><th scope="col">Indhold</th><th scope="col">Hent/lever</th></tr></thead>
   <tbody><% bookings.forEach(function (b) { %>
-    <tr><td style="white-space:nowrap"><%= shortDate(b.start_date) %> – <%= shortDate(b.end_date) %></td><td><a href="/admin/forespoergsler/<%= b.id %>"><%= b.ref %></a> <span class="status status-<%= b.status %>"><%= b.statusLabel %></span></td><td><%= b.name %></td>
-      <td class="small"><%= b.items.map(function (it) { return it.quantity + ' × ' + it.name; }).join(', ') %></td><td><%= b.fulfilment === 'levering' ? `Levering: ${b.address}, ${b.postcode} ${b.city}` : 'Afhentning' %></td></tr>
+    <tr>
+      <td><%= shortDate(b.start_date) %> – <%= shortDate(b.end_date) %></td>
+      <td><a href="/admin/forespoergsler/<%= b.id %>"><%= b.ref %></a> <span class="status status-<%= b.status %>"><%= b.statusLabel %></span></td>
+      <td><%= b.name %><% if (b.company) { %><br><span class="small"><%= b.company %></span><% } %></td>
+      <td class="small"><%= contents(b) %></td>
+      <td><%= handover(b) %></td>
+    </tr>
   <% }) %></tbody>
 </table></div>
 <% } %>
+
+<% if (undated.length) { %>
+<h2>Bekræftede aftaler uden lejeperiode</h2>
+<p class="muted">Fx en sæsonaftale. De reserverer ikke noget på lageret.</p>
+<div class="table-scroll" role="region" aria-label="Bekræftede aftaler uden lejeperiode" tabindex="0"><table class="table">
+  <thead><tr><th scope="col">Hvornår</th><th scope="col">Nummer</th><th scope="col">Kunde</th><th scope="col">Indhold</th><th scope="col">Hent/lever</th></tr></thead>
+  <tbody><% undated.forEach(function (b) { %>
+    <tr>
+      <td><%= b.when_text || 'Ingen dato' %></td>
+      <td><a href="/admin/forespoergsler/<%= b.id %>"><%= b.ref %></a> <span class="status status-<%= b.status %>"><%= b.statusLabel %></span></td>
+      <td><%= b.name %><% if (b.company) { %><br><span class="small"><%= b.company %></span><% } %></td>
+      <td class="small"><%= contents(b) %></td>
+      <td><%= handover(b) %></td>
+    </tr>
+  <% }) %></tbody>
+</table></div>
+<% } %>
+
 <h2>Ledighed pr. produkt</h2>
-<div class="table-wrap"><table class="table">
-  <thead><tr><th>Produkt</th><th class="num">På lager</th><th class="num">Reserveret (højst)</th><th class="num">Ledige</th></tr></thead>
+<div class="table-scroll" role="region" aria-label="Ledighed pr. produkt" tabindex="0"><table class="table">
+  <thead><tr><th scope="col">Produkt</th><th scope="col" class="num">På lager</th><th scope="col" class="num">Reserveret (højst)</th><th scope="col" class="num">Ledige</th></tr></thead>
   <tbody><% products.forEach(function (p) { %>
-    <tr><td><a href="/admin/produkter/<%= p.id %>"><%= p.name %></a><% if (!p.active) { %> <span class="small muted">(skjult)</span><% } %></td><td class="num"><%= p.quantity %></td><td class="num"><%= p.reserved %></td><td class="num"><strong style="color:<%= p.free === 0 ? 'var(--danger)' : 'inherit' %>"><%= p.free %></strong></td></tr>
+    <tr><td><a href="/admin/produkter/<%= p.id %>"><%= p.name %></a><% if (!p.active) { %> <span class="small muted">(skjult)</span><% } %></td><td class="num"><%= p.quantity %></td><td class="num"><%= p.reserved %></td><td class="num"><% if (p.free === 0) { %><strong class="error">0</strong><% } else { %><strong><%= p.free %></strong><% } %></td></tr>
   <% }) %></tbody>
 </table></div>
 <%- include('_foot') %>

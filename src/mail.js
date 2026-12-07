@@ -1,13 +1,34 @@
 'use strict';
-// Mails. Med SMTP_HOST sat sendes der rigtige mails; ellers gemmes de som filer i data/outbox,
-// så hele forløbet kan afprøves uden mailserver.
+// Mails og testtilstand.
+//
+// Afsender  = MAIL_FROM – eller firmanavnet og mailadressen under Indstillinger.
+// Modtager  = NOTIFY_EMAIL – eller mailadressen under Indstillinger (teamets besked om nye forespørgsler og beskeder).
+// Mangler afsenderen, kan ingen mails sendes. Mangler modtageren, springes teamets mails over.
+//
+// Testtilstand er slået til, når der mangler en mailserver (SMTP_HOST), en afsender eller en modtager.
+// Uden mailserver gemmes mails som .eml-filer i DATA_DIR/outbox, så forløbet kan afprøves – men de tæller som ikke sendt.
 const fs = require('node:fs');
 const path = require('node:path');
 const ejs = require('ejs');
 const nodemailer = require('nodemailer');
+const { priceNoteBlock } = require('./catalog');
+const { summaryFromInquiry } = require('./inquiries');
+const { kr, plural } = require('./format');
 
 const VIEWS = path.join(__dirname, '..', 'views', 'mails');
 
+// Det, der kan mangle, før siden kan sende mails. Navnene bruges også i banneret i administrationen.
+const MISSING = Object.freeze({
+  mailserver: 'en mailserver (SMTP_HOST)',
+  afsender: 'en afsender (MAIL_FROM eller mailadressen under Indstillinger)',
+  modtager: 'en modtager (NOTIFY_EMAIL eller mailadressen under Indstillinger)',
+});
+
+const MAIL_RE = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
+// Alt, der ender i en mails hoved (emne, navn, adresse), holdes på én linje.
+const oneLine = (v) => String(v ?? '').replace(/[\r\n]+/g, ' ').trim();
+
+// Med SMTP_HOST sat sendes der rigtige mails. Ellers gemmes de som filer – transportlaget er så mærket med outbox = true.
 function createTransport({ outboxDir }) {
   if (process.env.SMTP_HOST) {
     return nodemailer.createTransport({
@@ -19,62 +40,204 @@ function createTransport({ outboxDir }) {
   }
   const transport = nodemailer.createTransport({ streamTransport: true, buffer: true, newline: 'unix' });
   return {
+    outbox: true,
     async sendMail(msg) {
       const info = await transport.sendMail(msg);
       fs.mkdirSync(outboxDir, { recursive: true });
       const file = path.join(outboxDir, `${new Date().toISOString().replace(/[:.]/g, '-')}-${Math.random().toString(36).slice(2, 6)}.eml`);
       fs.writeFileSync(file, info.message);
-      console.log(`[mail] Ingen SMTP sat op – mail til ${msg.to} gemt i ${path.relative(process.cwd(), file)}`);
+      console.log(`[mail] Testtilstand: ingen mailserver – mailen til ${msg.to} er ikke sendt, men gemt i ${path.relative(process.cwd(), file)}`);
       return info;
     },
   };
 }
 
-function createMailer({ transport, db, helpers }) {
-  async function render(name, data) {
-    const settings = siteSettings(db);
-    const locals = { ...helpers, settings, ...data };
-    const html = await ejs.renderFile(path.join(VIEWS, `${name}.ejs`), locals);
-    const text = await ejs.renderFile(path.join(VIEWS, `${name}.txt.ejs`), locals);
-    return { html, text, settings };
+function senderOf(settings) {
+  const env = oneLine(process.env.MAIL_FROM);
+  if (env) return env;
+  const address = oneLine(settings.email);
+  return MAIL_RE.test(address) ? { name: oneLine(settings.company_name), address } : '';
+}
+
+function recipientOf(settings) {
+  const env = oneLine(process.env.NOTIFY_EMAIL);
+  if (env) return env;
+  const address = oneLine(settings.email);
+  return MAIL_RE.test(address) ? address : '';
+}
+
+// »a«, »a og b« eller »a, b og c«
+function listText(parts) {
+  if (parts.length <= 1) return parts.join('');
+  return `${parts.slice(0, -1).join(', ')} og ${parts[parts.length - 1]}`;
+}
+
+// Teksten til banneret i administrationen: hvad der mangler, og hvad det betyder.
+function testModeNote(status) {
+  const missing = (status && status.missing) || [];
+  if (!missing.length) return 'Testtilstand er slået til. Forespørgsler og beskeder gemmes, men der sendes ingen mails.';
+  const what = `Der mangler ${listText(missing.map((m) => MISSING[m] || m))}.`;
+  if (missing.length === 1 && missing[0] === 'modtager') {
+    return `${what} Kunderne får deres mails, men I får ingen mail om nye forespørgsler og beskeder – se dem her i administrationen.`;
+  }
+  const outbox = missing.includes('mailserver') ? ' Uden mailserver gemmes mails som filer i mappen outbox.' : '';
+  return `${what} Forespørgsler og beskeder gemmes, men der sendes ingen mails.${outbox}`;
+}
+
+// ---------- Det, skabelonerne viser ----------
+
+const OPEN_PERIOD = 'Lejeperioden er ikke fastlagt endnu – den endelige pris står i tilbuddet';
+
+// Oversigten i en mail følger de samme regler som siderne (summaryFromInquiry i inquiries.js):
+// uden dato vises »Hvornår: <tekst>« og aldrig »0 dage«, fulfilment »aftale« vises som »Levering og opsætning indgår i forslaget«,
+// og en linje, der kræver tilbud, får aldrig et beløb.
+//   kind = 'receipt' (kvittering til kunden) | 'team' (besked til teamet) | 'offer' (tilbud) | 'confirmed' (bekræftelse)
+function mailView(inquiry, settings, kind) {
+  const summary = summaryFromInquiry(inquiry, { settings });
+  const t = summary.totals;
+  const fromTeam = kind === 'offer' || kind === 'confirmed';
+  // I et tilbud og en bekræftelse er prisen på en linje uden fast pris en del af det, teamet har skrevet.
+  const quoteText = !fromTeam ? 'Kræver tilbud' : inquiry.final_total != null ? 'Indgår i den samlede pris' : 'Se vores besked';
+  const lines = summary.lines.map((l) => ({
+    title: `${l.kind === 'agreement' ? '' : `${l.quantity} × `}${l.name}`,
+    price: l.needsQuote ? quoteText : l.priceText,
+    needsQuote: l.needsQuote,
+    details: [
+      l.kind === 'agreement' ? `Forslag til virksomhed · ${l.note}` : '',
+      !l.needsQuote && l.unitText ? l.unitText : '',
+      l.contents ? `Indeholder: ${l.contents}` : '',
+    ].filter(Boolean),
+  }));
+
+  // Oplysningerne under linjerne. plain = teksten står alene (den begynder selv med det, der ellers ville være ledeteksten).
+  const facts = summary.facts.map((f) => {
+    const value = kind === 'team' && f.label === 'Afhentning' ? 'Kunden henter selv' : f.value;
+    return { label: f.label, value, plain: value.startsWith(f.label) };
+  });
+
+  // Beløbene. Kvitteringen og teamets besked viser de kendte priser; tilbud og bekræftelse også dem, teamet har sat.
+  const prices = [];
+  if (t.hasPriced) {
+    const note = t.days ? `for ${plural(t.days, 'dag', 'dage')}` : t.undated && !fromTeam ? OPEN_PERIOD : '';
+    prices.push({ label: 'Leje i alt', note, value: kr(t.subtotal), strong: !fromTeam });
+  }
+  if (fromTeam) {
+    if (inquiry.delivery_price != null) prices.push({ label: 'Levering', note: '', value: kr(inquiry.delivery_price) });
+    if (inquiry.setup_price != null) prices.push({ label: 'Opsætning', note: '', value: kr(inquiry.setup_price) });
+    if (inquiry.takedown_price != null) prices.push({ label: 'Nedtagning', note: '', value: kr(inquiry.takedown_price) });
+    if (inquiry.final_total != null) prices.push({ label: 'Samlet pris', note: '', value: kr(inquiry.final_total), strong: true });
+  }
+  if (t.depositTotal) prices.push({ label: 'Depositum', note: 'Betales særskilt og fås tilbage', value: kr(t.depositTotal) });
+
+  return {
+    I: summary.onlyAgreement, // »I« bruges kun, når forespørgslen udelukkende er et forslag til en virksomhed
+    hasLines: t.hasLines,
+    firstName: oneLine(inquiry.name).split(' ')[0],
+    lines,
+    facts,
+    prices,
+    quote: fromTeam ? [] : t.quote,
+    // Prismærket står én gang – og kun i kvitteringen. Beløb, teamet selv skriver i et tilbud, mærkes ikke.
+    priceNote: kind === 'receipt' && t.hasPriced ? priceNoteBlock(settings) : '',
+  };
+}
+
+function createMailer({ transport, db, helpers, testMode }) {
+  // Et transportlag givet udefra (eller SMTP) er en rigtig mailserver; filerne i outbox er det ikke.
+  const hasServer = !transport.outbox;
+  const forced = typeof testMode === 'boolean' ? testMode : null;
+
+  // { testMode, missing }: testtilstand, og hvad der mangler ('mailserver', 'afsender', 'modtager').
+  // createApp({ testMode: true|false }) tvinger værdien af testMode; listen siger stadig, hvad der faktisk mangler.
+  function status(settings = siteSettings(db)) {
+    const missing = [];
+    if (!hasServer) missing.push('mailserver');
+    if (!senderOf(settings)) missing.push('afsender');
+    if (!recipientOf(settings)) missing.push('modtager');
+    return { testMode: forced === null ? missing.length > 0 : forced, missing };
   }
 
+  // Sender én mail. Svaret er kun sandt, når mailen faktisk blev afleveret til en rigtig mailserver.
+  // Alt – også skabelonerne – ligger inde i try: en fejl i en mail må aldrig give kunden en fejlside.
   async function send(name, { to, subject, replyTo, data }) {
-    const { html, text, settings } = await render(name, data);
-    const from = process.env.MAIL_FROM || `${settings.company_name} <${settings.email}>`;
+    let recipient = '';
     try {
-      await transport.sendMail({ from, to, subject, html, text, replyTo });
-      return true;
+      const settings = siteSettings(db);
+      const from = senderOf(settings);
+      recipient = oneLine(typeof to === 'function' ? to(settings) : to);
+      if (!from) {
+        console.log(`[mail] Sprunget over (ingen afsender): ${oneLine(subject)}`);
+        return false;
+      }
+      if (!recipient) {
+        console.log(`[mail] Sprunget over (ingen modtager): ${oneLine(subject)}`);
+        return false;
+      }
+      // Tvungen testtilstand: siden lover, at der ikke sendes mail – så bliver der heller ikke sendt nogen.
+      if (forced === true && hasServer) return false;
+      const locals = { ...helpers, settings, ...(typeof data === 'function' ? data(settings) : data) };
+      const html = await ejs.renderFile(path.join(VIEWS, `${name}.ejs`), locals);
+      const text = await ejs.renderFile(path.join(VIEWS, `${name}.txt.ejs`), locals);
+      const reply = oneLine(typeof replyTo === 'function' ? replyTo(settings) : replyTo);
+      await transport.sendMail({ from, to: recipient, subject: oneLine(subject), html, text, replyTo: reply || undefined });
+      return hasServer;
     } catch (err) {
-      console.error(`[mail] Kunne ikke sende "${subject}" til ${to}:`, err.message);
+      console.error(`[mail] Kunne ikke sende »${oneLine(subject)}«${recipient ? ` til ${recipient}` : ''}:`, err.message);
       return false;
     }
   }
 
+  // Kundens svar på en mail skal havne hos teamet.
+  const teamAddress = (settings) => recipientOf(settings);
+  const your = (inquiry) => (inquiry.items.some((i) => i.kind !== 'agreement') || !inquiry.items.length ? 'din' : 'jeres');
+  const capital = (word) => word.charAt(0).toUpperCase() + word.slice(1);
+
   return {
-    async inquiryReceived(inquiry, extra) {
-      const settings = siteSettings(db);
-      const toCustomer = send('inquiry-customer', {
-        to: inquiry.email, replyTo: settings.email,
-        subject: `Vi har modtaget din lejeforespørgsel (${inquiry.ref})`, data: { inquiry, ...extra },
-      });
-      const toShop = send('inquiry-shop', {
-        to: process.env.NOTIFY_EMAIL || settings.email, replyTo: inquiry.email,
-        subject: `Ny lejeforespørgsel ${inquiry.ref} fra ${inquiry.name}`, data: { inquiry, ...extra },
-      });
-      return Promise.all([toCustomer, toShop]);
+    status,
+    testModeNote,
+
+    // Kvittering til kunden og besked til teamet om en ny forespørgsel. Svar: { customer, shop }.
+    // extra: { needsPower, conflicts } – conflicts er det, der ser optaget ud i perioden (kun til teamet).
+    async inquiryReceived(inquiry, { needsPower = false, conflicts = [] } = {}) {
+      const [customer, shop] = await Promise.all([
+        send('inquiry-customer', {
+          to: inquiry.email, replyTo: teamAddress,
+          subject: `Vi har modtaget ${your(inquiry)} forespørgsel (${inquiry.ref})`,
+          data: (settings) => ({ inquiry, needsPower: !!needsPower, view: mailView(inquiry, settings, 'receipt') }),
+        }),
+        send('inquiry-shop', {
+          to: teamAddress, replyTo: inquiry.email,
+          subject: `Ny forespørgsel ${inquiry.ref} fra ${inquiry.name}`,
+          data: (settings) => ({ inquiry, needsPower: !!needsPower, conflicts: conflicts || [], view: mailView(inquiry, settings, 'team') }),
+        }),
+      ]);
+      return { customer, shop };
     },
+
+    // Tilbud til kunden med de priser og den besked, teamet har skrevet. Svar: sand, når mailen blev sendt.
+    async inquiryOffer(inquiry) {
+      return send('inquiry-offer', {
+        to: inquiry.email, replyTo: teamAddress,
+        subject: `Tilbud på ${your(inquiry)} forespørgsel (${inquiry.ref})`,
+        data: (settings) => ({ inquiry, view: mailView(inquiry, settings, 'offer') }),
+      });
+    },
+
+    // Bekræftelse til kunden: den endelige aftale. Svar: sand, når mailen blev sendt.
     async inquiryConfirmed(inquiry) {
       return send('inquiry-confirmed', {
-        to: inquiry.email, replyTo: siteSettings(db).email,
-        subject: `Din leje er bekræftet (${inquiry.ref})`, data: { inquiry },
+        to: inquiry.email, replyTo: teamAddress,
+        subject: `${capital(your(inquiry))} booking er bekræftet (${inquiry.ref})`,
+        data: (settings) => ({ inquiry, view: mailView(inquiry, settings, 'confirmed') }),
       });
     },
+
+    // Besked fra kontaktformularen til teamet. Svar: sand, når mailen blev sendt.
     async contactMessage(msg) {
-      const settings = siteSettings(db);
       return send('contact-shop', {
-        to: process.env.NOTIFY_EMAIL || settings.email, replyTo: msg.email,
-        subject: `Ny besked fra hjemmesiden: ${msg.topic || 'Kontakt'}`, data: { msg },
+        to: teamAddress, replyTo: msg.email,
+        subject: `Ny besked fra hjemmesiden: ${msg.topic || 'Kontakt'}`,
+        data: { msg },
       });
     },
   };
@@ -120,4 +283,4 @@ function siteSettings(db) {
   return out;
 }
 
-module.exports = { createTransport, createMailer, siteSettings, SETTING_DEFAULTS };
+module.exports = { createTransport, createMailer, siteSettings, SETTING_DEFAULTS, mailView, testModeNote };

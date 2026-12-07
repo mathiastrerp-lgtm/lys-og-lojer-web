@@ -28,4 +28,6 @@
   </div>
 </header>
 <main class="admin-main"><div class="wrap">
+<%# Testtilstand: banneret siger, hvad der mangler (mailserver, afsender eller modtager) – detaljerne kun, når man er logget ind. %>
+<% if (locals.testMode) { %><div class="note note-warning testmode" role="note"><strong>Testtilstand:</strong> <%= isAdmin && locals.testModeNote ? testModeNote : 'Der er ikke sat mail op endnu.' %></div><% } %>
 <% if (flash) { %><div class="flash flash-<%= flash.type %>" role="status"><%= flash.text %></div><% } %>

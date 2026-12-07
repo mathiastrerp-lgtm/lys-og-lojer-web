@@ -1,12 +1,30 @@
+<%# Kvittering til kunden: som kvitteringssiden + oversigt. »I« bruges kun, når forespørgslen udelukkende er et forslag til en virksomhed. %>
+<% const I = view.I; %>
 <%- include('_layout-top') %>
-<h1 style="font-family:Georgia,serif;font-size:24px;margin:0 0 12px">Vi har modtaget din forespørgsel</h1>
-<p>Hej <%= inquiry.name.split(' ')[0] %></p>
-<p>Tak for din lejeforespørgsel. Vi tjekker, at det hele er ledigt, og vender tilbage med en endelig bekræftelse med pris og aftale – normalt inden for én hverdag.</p>
-<p style="background:#fff1cf;padding:12px 14px;border-radius:10px"><strong>Bemærk:</strong> Forespørgslen er ikke en endelig booking, før vi har bekræftet den.</p>
-<h2 style="font-size:18px;margin:20px 0 4px">Din oversigt</h2>
+<h1 style="font-family:Georgia,serif;font-size:24px;line-height:1.25;margin:0 0 12px;color:#1f2a25">Vi har modtaget <%= I ? 'jeres' : 'din' %> forespørgsel</h1>
+<p style="margin:0 0 12px">Hej <%= view.firstName %></p>
+<p style="margin:0 0 12px">Forespørgselsnummer: <strong><%= inquiry.ref %></strong></p>
+<p style="margin:0 0 12px">Vi vurderer nu opgaven: vi tjekker dato, lager og bemanding og vender tilbage med et tilbud<% if (settings.response_time) { %> – <%= settings.response_time %><% } %>. Der er ikke aftalt noget endnu.</p>
+<h2 style="font-size:17px;margin:22px 0 4px;color:#1f2a25">Det har <%= I ? 'I' : 'du' %> sendt</h2>
 <%- include('_summary') %>
-<% if (needsPower) { %><p style="font-size:14px;color:#4a4f66">Noget af pynten kræver strøm. Sørg for, at der er en stikkontakt i nærheden.</p><% } %>
-<% if (inquiry.message) { %><p style="font-size:14px"><strong>Din besked:</strong><br><%= inquiry.message %></p><% } %>
-<p>Har du spørgsmål, så svar bare på denne mail eller ring på <%= settings.phone %>.</p>
-<p>De bedste hilsner<br><%= settings.company_name %></p>
+<h2 style="font-size:17px;margin:22px 0 4px;color:#1f2a25">Kendte priser</h2>
+<% if (view.prices.length) { %>
+<%- include('_prices') %>
+<% if (view.priceNote) { %><p style="margin:0 0 12px;font-size:13px;color:#46524b"><%= view.priceNote %></p><% } %>
+<% } else { %>
+<p style="margin:0 0 12px">Ingen endnu. <%= I ? 'I' : 'Du' %> får prisen i tilbuddet.</p>
+<% } %>
+<h2 style="font-size:17px;margin:22px 0 4px;color:#1f2a25">Det kræver et tilbud</h2>
+<% if (view.quote.length) { %>
+<ul style="margin:6px 0 12px;padding-left:20px">
+<% view.quote.forEach(function (q) { %><li style="margin:2px 0"><%= q.label %><% if (q.detail) { %> <span style="font-size:13px;color:#5c675f">(<%= q.detail %>)</span><% } %></li><% }) %>
+</ul>
+<% } else { %>
+<p style="margin:0 0 12px">Alt i forespørgslen har en kendt pris.</p>
+<% } %>
+<p style="background:#fff1cf;padding:12px 14px;border-radius:10px;margin:16px 0">Vi sender et tilbud. Intet er aftalt, før <%= I ? 'I' : 'du' %> har sagt ja.</p>
+<% if (needsPower) { %><p style="margin:0 0 12px;font-size:14px;color:#46524b">Noget af pynten kræver strøm. Sørg for, at der er en stikkontakt i nærheden.</p><% } %>
+<% if (inquiry.message) { %><p style="margin:0 0 12px"><strong><%= I ? 'Jeres' : 'Din' %> besked til os:</strong><br><span style="white-space:pre-line"><%= inquiry.message %></span></p><% } %>
+<p style="margin:0 0 12px">Har <%= I ? 'I' : 'du' %> spørgsmål, så svar på denne mail<% if (settings.phone) { %>, eller ring på <%= settings.phone %><% } %>.</p>
+<p style="margin:0">Venlig hilsen<br><%= settings.company_name %></p>
 <%- include('_layout-bottom') %>

@@ -1,15 +1,43 @@
-Hej <%- inquiry.name.split(' ')[0] %>
+Hej <%- view.firstName %>
 
-Tak for din lejeforespørgsel. Vi tjekker, at det hele er ledigt, og vender tilbage med en endelig bekræftelse med pris og aftale – normalt inden for én hverdag.
+Vi har modtaget <%- view.I ? 'jeres' : 'din' %> forespørgsel. Forespørgselsnummer: <%- inquiry.ref %>
 
-Bemærk: Forespørgslen er ikke en endelig booking, før vi har bekræftet den.
+Vi vurderer nu opgaven: vi tjekker dato, lager og bemanding og vender tilbage med et tilbud<% if (settings.response_time) { %> – <%- settings.response_time %><% } %>. Der er ikke aftalt noget endnu.
 
-DIN OVERSIGT
-<%- include('_summary.txt.ejs') %>
-<% if (needsPower) { %>Noget af pynten kræver strøm. Sørg for, at der er en stikkontakt i nærheden.
-<% } %><% if (inquiry.message) { %>Din besked: <%- inquiry.message %>
-<% } %>
-Har du spørgsmål, så svar bare på denne mail eller ring på <%- settings.phone %>.
+DET HAR <%- view.I ? 'I' : 'DU' %> SENDT
+<%- include('_summary.txt.ejs') -%>
 
-De bedste hilsner
+KENDTE PRISER
+<% if (view.prices.length) { -%>
+<%- include('_prices.txt.ejs') -%>
+<% if (view.priceNote) { -%>
+<%- view.priceNote %>
+<% } -%>
+<% } else { -%>
+Ingen endnu. <%- view.I ? 'I' : 'Du' %> får prisen i tilbuddet.
+<% } -%>
+
+DET KRÆVER ET TILBUD
+<% if (view.quote.length) { -%>
+<% view.quote.forEach(function (q) { -%>
+- <%- q.label %><% if (q.detail) { %> (<%- q.detail %>)<% } %>
+<% }) -%>
+<% } else { -%>
+Alt i forespørgslen har en kendt pris.
+<% } -%>
+
+Vi sender et tilbud. Intet er aftalt, før <%- view.I ? 'I' : 'du' %> har sagt ja.
+<% if (needsPower) { -%>
+
+Noget af pynten kræver strøm. Sørg for, at der er en stikkontakt i nærheden.
+<% } -%>
+<% if (inquiry.message) { -%>
+
+<%- view.I ? 'Jeres' : 'Din' %> besked til os:
+<%- inquiry.message %>
+<% } -%>
+
+Har <%- view.I ? 'I' : 'du' %> spørgsmål, så svar på denne mail<% if (settings.phone) { %>, eller ring på <%- settings.phone %><% } %>.
+
+Venlig hilsen
 <%- settings.company_name %>

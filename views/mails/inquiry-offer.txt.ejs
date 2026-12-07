@@ -1,0 +1,20 @@
+Hej <%- view.firstName %>
+
+Tak for <%- view.I ? 'jeres' : 'din' %> forespørgsel <%- inquiry.ref %>. Her er vores tilbud.
+<% if (inquiry.customer_note) { -%>
+
+<%- inquiry.customer_note %>
+<% } -%>
+
+DET GÆLDER TILBUDDET
+<%- include('_summary.txt.ejs') -%>
+<% if (view.prices.length) { -%>
+
+PRIS
+<%- include('_prices.txt.ejs') -%>
+<% } -%>
+
+Intet er aftalt, før <%- view.I ? 'I' : 'du' %> har svaret ja. Svar på denne mail, hvis <%- view.I ? 'I' : 'du' %> vil sige ja eller har spørgsmål.<% if (settings.phone) { %> <%- view.I ? 'I' : 'Du' %> kan også ringe på <%- settings.phone %>.<% } %>
+
+Venlig hilsen
+<%- settings.company_name %>

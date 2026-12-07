@@ -2,28 +2,36 @@
 <footer class="site-footer">
   <div class="wrap">
     <div class="footer-grid">
-      <div>
-        <a class="logo" href="/"><%- include('logo') %><span>Lys <em>og</em> Løjer</span></a>
-        <p style="margin-top:12px"><%= settings.tagline %></p>
-      </div>
-      <div>
-        <h2>Lej pynt</h2>
-        <ul>
-          <li><a href="/opsaetninger">Færdige opsætninger</a></li>
-          <% navOccasions.forEach(function (o) { %><li><a href="/pynt?anledning=<%= o.slug %>"><%= o.name %></a></li><% }) %>
+      <div class="footer-brand">
+        <a class="logo" href="/" aria-label="<%= settings.company_name %> – til forsiden"><%- include('logo') %><span class="logo-text">Lys <em>og</em> Løjer</span></a>
+        <p><%= settings.tagline %></p>
+        <%# Kun bekræftede kontaktoplysninger: telefon og mail vises, når de er udfyldt i admin – ellers et link til kontaktsiden. %>
+        <ul class="footer-contact">
+          <% if (settings.phone) { %><li><span class="footer-label">Telefon</span> <a href="tel:<%= settings.phone.replace(/\s/g, '') %>"><%= settings.phone %></a></li><% } %>
+          <% if (settings.email) { %><li><span class="footer-label">Mail</span> <a href="mailto:<%= settings.email %>"><%= settings.email %></a></li><% } %>
+          <% if (!settings.phone && !settings.email) { %><li><a class="btn btn-light btn-small" href="/kontakt">Skriv til os</a></li><% } %>
         </ul>
       </div>
-      <div>
-        <h2>Kontakt</h2>
+      <nav aria-labelledby="fod-find">
+        <h2 id="fod-find">Find pynt</h2>
         <ul>
-          <li><a href="tel:<%= settings.phone.replace(/\s/g, '') %>"><%= settings.phone %></a></li>
-          <li><a href="mailto:<%= settings.email %>"><%= settings.email %></a></li>
-          <li><%= settings.address %></li>
-          <li><a href="/saadan-fungerer-det">Sådan fungerer det</a></li>
+          <% GROUPS.forEach(function (g) { %><li><a href="<%= g.slug === 'erhverv' ? '/erhverv' : `/opsaetninger?gruppe=${g.slug}` %>"><%= g.name %></a></li>
+          <% }) %><li><a href="/inspiration">Inspiration</a></li>
         </ul>
-      </div>
+      </nav>
+      <nav aria-labelledby="fod-praktisk">
+        <h2 id="fod-praktisk">Praktisk</h2>
+        <ul>
+          <li><a href="/om-os">Om os</a></li>
+          <li><a href="/kontakt">Kontakt</a></li>
+          <li><a href="/praktisk-info#levering">Levering</a></li>
+          <li><a href="/praktisk-info#afhentning">Afhentning</a></li>
+          <li><a href="/praktisk-info#returnering">Returnering</a></li>
+          <li><a href="/praktisk-info#aendring-af-dato">Ændring af dato</a></li>
+        </ul>
+      </nav>
     </div>
-    <div class="footer-bottom">© <%= new Date().getFullYear() %> <%= settings.company_name %><% if (settings.cvr) { %> · CVR <%= settings.cvr %><% } %></div>
+    <p class="footer-bottom">© <%= new Date().getFullYear() %> <%= settings.company_name %><% if (settings.address) { %> · <%= settings.address %><% } %><% if (settings.cvr) { %> · CVR <%= settings.cvr %><% } %></p>
   </div>
 </footer>
 </body>
