@@ -1,41 +1,123 @@
 <%- include('partials/header') %>
+<% const hasPeriod = quote.days > 0; const pricePrefix = hasPeriod ? '' : 'Fra '; %>
 <div class="wrap">
-  <nav class="crumbs" aria-label="Brødkrummer"><a href="/pyntpakker">Pyntpakker</a> › <%= pkg.name %></nav>
+  <nav class="crumbs" aria-label="Brødkrummer"><a href="/opsaetninger">Færdige opsætninger</a><% if (pkg.occasion) { %> › <a href="/opsaetninger?anledning=<%= pkg.occasion.slug %>"><%= pkg.occasion.name %></a><% } %> › <%= pkg.name %></nav>
   <%- include('partials/added') %>
-  <div class="product-layout">
-    <%- include('partials/gallery', { images: pkg.image ? [pkg.image].concat(pkg.items.filter(function (i) { return i.image; }).map(function (i) { return i.image; })) : [], name: pkg.name }) %>
-    <div class="buy-box">
-      <div class="tags" style="margin-bottom:10px"><span class="tag">Pyntpakke</span><% if (pkg.occasion) { %><span class="tag"><%= pkg.occasion.name %></span><% } %></div>
+  <div class="setup-layout">
+
+    <div class="sl-gallery">
+      <%- include('partials/gallery', { images: pkg.image ? [pkg.image].concat(pkg.items.filter(function (i) { return i.image; }).map(function (i) { return i.image; })) : [], name: pkg.name }) %>
+    </div>
+
+    <!-- 1 + 2: navn, pris og dato -->
+    <div class="sl-head buy-box">
+      <div class="tags" style="margin-bottom:10px"><span class="tag tag-pkg-inline">Opsætning</span><% if (pkg.occasion) { %><span class="tag"><%= pkg.occasion.name %></span><% } %></div>
       <h1><%= pkg.name %></h1>
+      <% if (pkg.situation) { %><p class="situation"><%= pkg.situation %></p><% } %>
       <p class="lead"><%= pkg.summary %></p>
-      <p class="price-big"><%= pkg.priceLabel %></p>
-      <p class="price-note"><%= pkg.extraDayLabel %><% if (pkg.deposit) { %> · Depositum <%= kr(pkg.deposit) %><% } %></p>
-      <% if (pkg.separatePrice > pkg.price) { %><p><span class="saving">Spar <%= kr(pkg.separatePrice - pkg.price) %> i forhold til at leje tingene hver for sig</span></p><% } %>
-      <% if (pkg.needsPower) { %><p class="small"><span class="tag tag-power">Kræver strøm</span> Noget af pynten skal have en stikkontakt.</p><% } %>
-      <form class="add-form" method="post" action="/forespoergsel/tilfoej">
-        <input type="hidden" name="_csrf" value="<%= csrf %>">
-        <input type="hidden" name="kind" value="package">
-        <input type="hidden" name="id" value="<%= pkg.id %>">
-        <input type="hidden" name="qty" value="1">
-        <button class="btn btn-primary" type="submit">Vælg pakken</button>
+      <p class="price-big"><%= hasPeriod ? `${kr(quote.price)} for ${plural(quote.days, 'dag', 'dage')}` : pkg.priceLabel %></p>
+      <p class="price-note"><%= hasPeriod ? `${longDate(quote.start)} – ${longDate(quote.end)}` : pkg.extraDayLabel %><% if (pkg.deposit) { %> · Depositum <%= kr(pkg.deposit) %><% } %></p>
+      <% if (quote.separate > quote.price) { %><p><span class="saving">Spar <%= kr(quote.separate - quote.price) %> i forhold til at leje delene hver for sig</span></p><% } %>
+
+      <form class="date-check" method="get" action="<%= pkg.url %>#dato" id="dato" data-date-check>
+        <h2 class="h-small">Vælg dato</h2>
+        <div class="row-2">
+          <div class="field <%= quote.errors.start ? 'has-error' : '' %>"><label for="fra">Første dag</label><input type="date" id="fra" name="fra" value="<%= quote.start %>" min="<%= earliest %>"><%- include('partials/err', { errors: quote.errors, name: 'start' }) %></div>
+          <div class="field <%= quote.errors.end ? 'has-error' : '' %>"><label for="til">Sidste dag</label><input type="date" id="til" name="til" value="<%= quote.end %>" min="<%= quote.start || earliest %>"><%- include('partials/err', { errors: quote.errors, name: 'end' }) %></div>
+        </div>
+        <button class="btn btn-ghost btn-block" type="submit">Se pris og ledighed</button>
+        <% if (hasPeriod && !quote.conflicts.length) { %>
+          <p class="availability-box ok" role="status"><strong>Ledig i hele perioden.</strong> Vi bekræfter din forespørgsel inden for én hverdag.</p>
+        <% } else if (hasPeriod) { %>
+          <div class="availability-box bad" role="status"><strong>Ikke helt ledig i perioden:</strong>
+            <ul><% quote.conflicts.forEach(function (c) { %><li><%= c.available === 0 ? `${c.name} er optaget.` : `Kun ${c.available} ledig${c.available === 1 ? '' : 'e'} af ${c.name}.` %></li><% }) %></ul>
+            Prøv andre datoer, eller <a href="/kontakt?emne=Spørgsmål om leje">spørg os</a> – vi har måske et alternativ.</div>
+        <% } %>
       </form>
     </div>
-  </div>
-  <div class="details-grid" style="margin-bottom:50px">
-    <section class="panel">
-      <h2>Det er i pakken</h2>
-      <ul class="package-items">
+
+    <!-- 3: det følger med -->
+    <section class="sl-parts panel" aria-labelledby="parts-title">
+      <h2 id="parts-title">Det ser du på billedet</h2>
+      <p class="small muted">Alt herunder er med i opsætningen. Kan du kun lide en enkelt del, kan du leje den alene<%= hasPeriod ? ` – prisen er for ${plural(quote.days, 'dag', 'dage')}` : '' %>.</p>
+      <ul class="parts">
         <% pkg.items.forEach(function (i) { %>
-          <li>
-            <% if (i.image) { %><img src="<%= i.image.url %>" alt="" loading="lazy"><% } %>
-            <div><strong><%= i.quantity > 1 ? `${i.quantity} × ` : '' %><a href="<%= i.url %>"><%= i.name %></a></strong><br><span class="small muted"><%= i.dimensions %></span></div>
+          <li class="part">
+            <a href="<%= i.url %>" class="part-img"><% if (i.image) { %><img src="<%= i.image.url %>" alt="" loading="lazy"><% } %></a>
+            <div class="part-body">
+              <h3><span class="qty"><%= i.quantity %> ×</span> <a href="<%= i.url %>"><%= i.name %></a></h3>
+              <p class="meta"><%= i.dimensions %><% if (i.needs_power) { %> · kræver strøm<% } %></p>
+              <div class="part-buy">
+                <span class="part-price"><%= pricePrefix %><%= kr(i.periodPrice) %> alene</span>
+                <form method="post" action="/forespoergsel/tilfoej">
+                  <input type="hidden" name="_csrf" value="<%= csrf %>">
+                  <input type="hidden" name="kind" value="product"><input type="hidden" name="id" value="<%= i.id %>"><input type="hidden" name="qty" value="<%= i.quantity %>">
+                  <input type="hidden" name="back" value="<%= back %>">
+                  <% if (hasPeriod) { %><input type="hidden" name="start" value="<%= quote.start %>"><input type="hidden" name="end" value="<%= quote.end %>"><% } %>
+                  <button class="btn btn-ghost btn-small" type="submit">Lej kun denne<span class="visually-hidden"> – <%= i.name %></span></button>
+                </form>
+              </div>
+            </div>
           </li>
         <% }) %>
       </ul>
+      <% if (pkg.not_included) { %><p class="notice small" style="margin:14px 0 0"><strong>Ikke med:</strong> <%= pkg.not_included %></p><% } %>
     </section>
-    <section class="panel">
-      <h2>Om pakken</h2>
-      <% pkg.description.split(/\n\n+/).forEach(function (para) { %><p><%= para %></p><% }) %>
+
+    <!-- 4: passer det hos dig? -->
+    <section class="sl-fits panel" aria-labelledby="fits-title">
+      <h2 id="fits-title">Passer opsætningen hos dig?</h2>
+      <dl class="fit-list">
+        <% if (pkg.space_needed) { %><div><dt>Plads</dt><dd><%= pkg.space_needed %></dd></div><% } %>
+        <div><dt>Strøm</dt><dd><%= pkg.power_needed || (pkg.needsPower ? 'Kræver strøm – se de enkelte dele' : 'Kræver ikke strøm') %></dd></div>
+        <% if (pkg.setup_time) { %><div><dt>Opsætning</dt><dd><%= pkg.setup_time %></dd></div><% } %>
+        <div><dt>Vejr</dt><dd><%= pkg.weatherproof ? 'Tåler regn og frost' : 'Noget af pynten skal stå i ly – se de enkelte dele' %></dd></div>
+        <% pkg.items.filter(function (i) { return i.clearance; }).forEach(function (i) { %><div><dt>Fri passage</dt><dd><%= i.name %>: <%= i.clearance %></dd></div><% }) %>
+        <div><dt>Mål</dt><dd><ul class="plain"><% pkg.items.forEach(function (i) { %><li><strong><%= i.name %>:</strong> <%= i.dimensions || 'Spørg os' %></li><% }) %></ul></dd></div>
+      </dl>
+      <% pkg.description.split(/\n\n+/).forEach(function (para) { %><p class="muted"><%= para %></p><% }) %>
+    </section>
+
+    <!-- 5: tilvalg, levering, samlet pris og knap -->
+    <section class="sl-order buy-box" aria-labelledby="order-title">
+      <h2 id="order-title">Lej opsætningen</h2>
+      <form method="post" action="/forespoergsel/opsaetning" data-setup-form data-base="<%= quote.price %>">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <input type="hidden" name="id" value="<%= pkg.id %>">
+        <% if (hasPeriod) { %><input type="hidden" name="start" value="<%= quote.start %>"><input type="hidden" name="end" value="<%= quote.end %>"><% } %>
+
+        <% if (pkg.addons.length) { %>
+          <fieldset class="addons">
+            <legend>Tilvalg</legend>
+            <% pkg.addons.forEach(function (a) { %>
+              <label class="addon <%= a.unavailable ? 'is-off' : '' %>">
+                <input type="checkbox" name="addons" value="<%= a.id %>" data-price="<%= a.periodPrice %>" <%= a.unavailable ? 'disabled' : '' %>>
+                <% if (a.image) { %><img src="<%= a.image.url %>" alt=""><% } %>
+                <span class="addon-text"><strong><%= a.addonLabel %></strong><span class="small muted"><%= a.unavailable ? 'Optaget i perioden' : a.summary %></span></span>
+                <span class="addon-price">+<%= kr(a.periodPrice) %></span>
+              </label>
+            <% }) %>
+          </fieldset>
+        <% } %>
+
+        <fieldset class="choice-group one-col">
+          <legend>Hvordan får du den?</legend>
+          <label class="choice"><input type="radio" name="fulfilment" value="afhentning" <%= fulfilment === 'afhentning' ? 'checked' : '' %>><div><strong>Jeg henter selv</strong><span><%= settings.pickup_address %> · 0 kr.</span></div></label>
+          <label class="choice"><input type="radio" name="fulfilment" value="levering" <%= fulfilment === 'levering' ? 'checked' : '' %>><div><strong>Lever til mig</strong><span>Pris efter adresse – du får den i bekræftelsen</span></div></label>
+        </fieldset>
+        <% if (pkg.setupPossible) { %>
+          <label class="check" style="margin-bottom:16px"><input type="checkbox" name="wants_setup" value="1" <%= pkg.setupRequired ? 'checked' : '' %>><span>Sæt den op for mig<br><span class="small muted"><%= pkg.setupRequired ? 'Noget af pynten sætter vi altid op. ' : '' %>Pris efter omfang – du får den i bekræftelsen.</span></span></label>
+        <% } %>
+
+        <table class="totals">
+          <tr><th>Opsætningen<span class="note"><%= hasPeriod ? plural(quote.days, 'dag', 'dage') : `op til ${plural(pkg.included_days, 'dag', 'dage')}` %></span></th><td><%= kr(quote.price) %></td></tr>
+          <tr data-addon-row hidden><th>Tilvalg</th><td data-addon-total>0 kr.</td></tr>
+          <tr class="total"><th>Leje i alt<span class="note">+ evt. levering og opsætning</span></th><td data-total><%= kr(quote.price) %></td></tr>
+          <% if (pkg.deposit) { %><tr><th>Depositum<span class="note">Betales særskilt og fås tilbage</span></th><td><%= kr(pkg.deposit) %></td></tr><% } %>
+        </table>
+        <button class="btn btn-primary btn-block" type="submit" <%= hasPeriod && quote.conflicts.length ? 'disabled' : '' %>>Læg i lejeforespørgsel</button>
+        <p class="small muted" style="margin:10px 0 0"><%= hasPeriod ? 'Du sender forespørgslen i næste trin. Det er gratis og uforpligtende.' : 'Vælg dato ovenfor for at se den præcise pris – eller vælg den i næste trin.' %></p>
+      </form>
     </section>
   </div>
 </div>

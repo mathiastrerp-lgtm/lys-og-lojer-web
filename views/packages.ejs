@@ -1,19 +1,20 @@
 <%- include('partials/header') %>
 <div class="wrap">
   <header class="page-head">
-    <h1>Pyntpakker</h1>
-    <p>Færdigsammensatte pakker, der passer sammen. Du lejer det hele samlet – og det er billigere end at leje tingene hver for sig.</p>
+    <h1><%= occasion ? `Færdige opsætninger til ${occasion.name.toLowerCase()}` : 'Færdige opsætninger' %></h1>
+    <p>Se resultatet først. Hver opsætning er sat sammen til en bestemt situation, og du kan leje det hele samlet til én pris – eller vælge de enkelte dele.</p>
   </header>
-  <nav class="filters" aria-label="Filtrér pyntpakker">
+  <nav class="filters" aria-label="Filtrér opsætninger">
     <div class="chip-row" role="list">
-      <a role="listitem" class="chip" href="/pyntpakker" aria-current="<%= !occasion %>">Alle</a>
-      <% occasions.forEach(function (o) { %><a role="listitem" class="chip" href="/pyntpakker?anledning=<%= o.slug %>" aria-current="<%= occasion && occasion.id === o.id %>"><%= o.name %></a><% }) %>
+      <a role="listitem" class="chip" href="/opsaetninger" aria-current="<%= !occasion %>">Alle</a>
+      <% occasions.forEach(function (o) { %><a role="listitem" class="chip" href="/opsaetninger?anledning=<%= o.slug %>" aria-current="<%= occasion && occasion.id === o.id %>"><%= o.name %></a><% }) %>
     </div>
   </nav>
   <% if (packages.length) { %>
-    <div class="card-grid" style="margin-bottom:50px"><% packages.forEach(function (pk) { %><%- include('partials/package-card', { pk }) %><% }) %></div>
+    <div class="setup-grid" style="margin-bottom:40px"><% packages.forEach(function (pk) { %><%- include('partials/package-card', { pk }) %><% }) %></div>
   <% } else { %>
-    <div class="empty" style="margin-bottom:50px"><h2>Ingen pakker til <%= occasion.name.toLowerCase() %> endnu</h2><p>Sæt din egen pakke sammen af enkelte produkter.</p><a class="btn btn-primary" href="/pynt?anledning=<%= occasion.slug %>">Se pynten</a></div>
+    <div class="empty" style="margin-bottom:40px"><h2>Ingen opsætninger til <%= occasion.name.toLowerCase() %> endnu</h2><p>Sæt din egen sammen af enkelte produkter.</p><a class="btn btn-primary" href="/pynt?anledning=<%= occasion.slug %>">Find pynt enkeltvis</a></div>
   <% } %>
+  <div class="notice" style="margin-bottom:50px">Har du brug for noget større – fx til en butik, et firma eller en forening? <a href="/kontakt?emne=Større udsmykning">Skriv til os</a>, så sætter vi en opsætning sammen til dig.</div>
 </div>
 <%- include('partials/footer') %>

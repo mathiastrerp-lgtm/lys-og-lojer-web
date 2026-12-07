@@ -184,7 +184,7 @@ module.exports = function adminRoutes() {
   const emptyProduct = () => ({
     id: 0, name: '', slug: '', summary: '', description: '', placement: 'udendoers', price: 0, included_days: 14, extra_day_price: 0,
     deposit: 0, dimensions: '', includes: '', needs_power: 0, power_note: '', setup: 'ingen', setup_note: '', quantity: 1,
-    featured: 0, active: 1, sort: 0, images: [], occasions: [],
+    featured: 0, active: 1, sort: 0, weatherproof: 0, clearance: '', images: [], occasions: [],
   });
 
   r.get('/produkter/ny', (req, res) => {
@@ -208,6 +208,7 @@ module.exports = function adminRoutes() {
       setup: catalog.SETUP_OPTIONS[body.setup] ? body.setup : 'ingen', setup_note: str(body.setup_note, 500),
       quantity: int(body.quantity, { min: 0, max: 10000, fallback: 1 }),
       featured: bool(body.featured), active: bool(body.active), sort: int(body.sort, { min: -1000, max: 10000 }),
+      weatherproof: bool(body.weatherproof), clearance: str(body.clearance, 300),
     };
   }
 
@@ -277,14 +278,14 @@ module.exports = function adminRoutes() {
 
   // ---------- Pyntpakker ----------
   r.get('/pakker', (req, res) => {
-    res.render('admin/packages', { pageTitle: 'Pyntpakker', packages: catalog.listPackages(db(req), { includeInactive: true }) });
+    res.render('admin/packages', { pageTitle: 'Opsætninger', packages: catalog.listPackages(db(req), { includeInactive: true }) });
   });
 
-  const emptyPackage = () => ({ id: 0, name: '', slug: '', summary: '', description: '', price: 0, included_days: 14, extra_day_price: 0, deposit: 0, image_url: '', occasion_id: null, featured: 0, active: 1, sort: 0, items: [] });
+  const emptyPackage = () => ({ id: 0, name: '', slug: '', summary: '', description: '', price: 0, included_days: 14, extra_day_price: 0, deposit: 0, image_url: '', occasion_id: null, featured: 0, active: 1, sort: 0, situation: '', space_needed: '', power_needed: '', setup_time: '', not_included: '', items: [], addons: [] });
 
   function packageForm(req, res, pkg, errors = {}) {
     res.render('admin/package-form', {
-      pageTitle: pkg.id ? pkg.name : 'Ny pyntpakke', pkg, errors,
+      pageTitle: pkg.id ? pkg.name : 'Ny opsætning', pkg, errors,
       products: catalog.listProducts(db(req), { includeInactive: true }),
       occasions: catalog.listOccasions(db(req), { activeOnly: false }),
     });
@@ -308,17 +309,26 @@ module.exports = function adminRoutes() {
       extra_day_price: int(req.body.extra_day_price), deposit: int(req.body.deposit),
       occasion_id: optInt(req.body.occasion_id) || null,
       featured: bool(req.body.featured), active: bool(req.body.active), sort: int(req.body.sort, { min: -1000, max: 10000 }),
+      situation: str(req.body.situation, 200), space_needed: str(req.body.space_needed, 400), power_needed: str(req.body.power_needed, 300),
+      setup_time: str(req.body.setup_time, 300), not_included: str(req.body.not_included, 400),
     };
+    const addons = d.all('SELECT id FROM products')
+      .filter((p) => req.body[`addon_${p.id}`] === '1')
+      .map((p, k) => ({ product_id: p.id, label: str(req.body[`addon_label_${p.id}`], 120), sort: k }));
     const items = d.all('SELECT id FROM products')
       .map((p) => ({ product_id: p.id, quantity: int(req.body[`qty_${p.id}`], { min: 0, max: 100 }) }))
       .filter((i) => i.quantity > 0);
     const errors = {};
-    if (!data.name) errors.name = 'Pakken skal have et navn.';
-    if (!items.length) errors.items = 'Vælg mindst ét produkt til pakken.';
+    if (!data.name) errors.name = 'Opsætningen skal have et navn.';
+    if (!items.length) errors.items = 'Vælg mindst ét produkt til opsætningen.';
     if (Object.keys(errors).length) {
       for (const f of req.files || []) fs.rm(f.path, { force: true }, () => {});
       const all = catalog.listProducts(d, { includeInactive: true });
-      const pkg = { ...emptyPackage(), ...existing, ...data, id, items: items.map((i) => ({ ...all.find((p) => p.id === i.product_id), quantity: i.quantity })) };
+      const pkg = {
+        ...emptyPackage(), ...existing, ...data, id,
+        items: items.map((i) => ({ ...all.find((p) => p.id === i.product_id), quantity: i.quantity })),
+        addons: addons.map((a) => ({ id: a.product_id, addon_label: a.label })),
+      };
       res.status(422);
       return packageForm(req, res, pkg, errors);
     }
@@ -335,9 +345,11 @@ module.exports = function adminRoutes() {
       }
       d.run('DELETE FROM package_items WHERE package_id = :pid', { pid });
       for (const i of items) d.run('INSERT INTO package_items (package_id, product_id, quantity) VALUES (:pid, :product_id, :quantity)', { pid, ...i });
+      d.run('DELETE FROM package_addons WHERE package_id = :pid', { pid });
+      for (const a of addons) d.run('INSERT INTO package_addons (package_id, product_id, label, sort) VALUES (:pid, :product_id, :label, :sort)', { pid, ...a });
       return pid;
     });
-    req.flash('success', id ? 'Pakken er gemt.' : 'Pakken er oprettet.');
+    req.flash('success', id ? 'Opsætningen er gemt.' : 'Opsætningen er oprettet.');
     res.redirect(`/admin/pakker/${pkgId}`);
   });
 
@@ -346,7 +358,7 @@ module.exports = function adminRoutes() {
     if (pkg) {
       db(req).run('DELETE FROM packages WHERE id = :id', { id: pkg.id });
       removeUpload(req, pkg.image_url);
-      req.flash('success', 'Pakken er slettet. Tidligere forespørgsler med pakken er ikke berørt.');
+      req.flash('success', 'Opsætningen er slettet. Tidligere forespørgsler med den er ikke berørt.');
     }
     res.redirect('/admin/pakker');
   });
@@ -441,7 +453,7 @@ module.exports = function adminRoutes() {
 
   // ---------- Indstillinger ----------
   const SETTING_FIELDS = [
-    ['company_name', 'Firmanavn'], ['tagline', 'Kort beskrivelse (vises i bunden)'], ['email', 'Mail (modtager forespørgsler)'],
+    ['company_name', 'Firmanavn'], ['frontpage_heading', 'Overskrift øverst på forsiden'], ['tagline', 'Kort beskrivelse (vises i bunden)'], ['email', 'Mail (modtager forespørgsler)'],
     ['phone', 'Telefon'], ['address', 'Adresse'], ['pickup_address', 'Afhentningsadresse'], ['opening_hours', 'Tider for afhentning og aflevering'],
     ['cvr', 'CVR-nummer'], ['payment_note', 'Om betaling'], ['deposit_note', 'Om depositum'], ['delivery_note', 'Om levering (vises ved prisen)'],
     ['setup_note', 'Om opsætning (vises ved prisen)'], ['min_lead_days', 'Tidligste start: antal dage fra i dag'], ['max_days', 'Længste lejeperiode i dage'],

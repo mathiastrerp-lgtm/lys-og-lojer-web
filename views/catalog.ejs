@@ -34,7 +34,7 @@
 
   <% if (packages.length) { %>
     <section class="section" style="padding-bottom:0">
-      <div class="section-head"><h2>Pyntpakker til <%= occasion.name.toLowerCase() %></h2></div>
+      <div class="section-head"><h2>Færdige opsætninger til <%= occasion.name.toLowerCase() %></h2></div>
       <div class="card-grid">
         <% packages.forEach(function (pk) { %><%- include('partials/package-card', { pk }) %><% }) %>
       </div>

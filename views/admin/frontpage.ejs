@@ -18,7 +18,7 @@
     <div class="checks"><% products.forEach(function (p) { %><label class="check"><input type="checkbox" name="featured_products" value="<%= p.id %>" <%= p.featured ? 'checked' : '' %>><span><%= p.name %> <span class="small muted">(<%= p.occasions.map(function (o) { return o.name; }).join(', ') || 'ingen anledning' %>)</span></span></label><% }) %></div>
   </section>
   <section class="admin-card">
-    <h2>Fremhævede pyntpakker</h2>
+    <h2>Fremhævede opsætninger</h2>
     <div class="checks"><% packages.forEach(function (p) { %><label class="check"><input type="checkbox" name="featured_packages" value="<%= p.id %>" <%= p.featured ? 'checked' : '' %>><span><%= p.name %></span></label><% }) %></div>
   </section>
   <button class="btn btn-primary" type="submit">Gem forsiden</button>

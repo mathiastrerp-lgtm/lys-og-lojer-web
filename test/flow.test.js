@@ -54,15 +54,15 @@ describe('lejeforespørgsel fra start til slut', () => {
     await agent.post('/forespoergsel/tilfoej').type('form').send({ _csrf, kind: 'product', id: productId(db, 'juletrae-med-lys'), qty: 1 }).expect(302);
     const pkgId = db.get("SELECT id FROM packages WHERE slug = 'julehuset'").id;
     const added = await agent.post('/forespoergsel/tilfoej').type('form').send({ _csrf, kind: 'package', id: pkgId }).expect(302);
-    assert.equal(added.headers.location, '/pyntpakker/julehuset#tilfoejet');
-    const pkgPage = await agent.get('/pyntpakker/julehuset');
-    assert.match(pkgPage.text, /Julehuset er lagt i din lejeforespørgsel/);
+    assert.equal(added.headers.location, '/opsaetninger/julehuset#tilfoejet');
+    const pkgPage = await agent.get('/opsaetninger/julehuset');
+    assert.match(pkgPage.text, /Jul i forhaven er lagt i din lejeforespørgsel/);
     assert.match(pkgPage.text, /Vælg lejeperiode/);
 
     const cart = await agent.get('/forespoergsel').expect(200);
     assert.match(cart.text, /Oplyst rensdyr/);
     assert.match(cart.text, /Juletræ med lys/);
-    assert.match(cart.text, /Julehuset/);
+    assert.match(cart.text, /Jul i forhaven/);
     assert.match(cart.text, /class="badge">4</);
 
     // Ændr antal, vælg periode og levering
@@ -112,7 +112,7 @@ describe('lejeforespørgsel fra start til slut', () => {
     assert.match(toCustomer.subject, /Vi har modtaget din lejeforespørgsel \(LL-2026-0001\)/);
     assert.match(toCustomer.text, /Oplyst rensdyr/);
     assert.match(toCustomer.text, /Levering til: Nissevej 3, 8000 Aarhus C/);
-    assert.match(toCustomer.html, /Julehuset/);
+    assert.match(toCustomer.html, /Jul i forhaven/);
     const toShop = sent.find((m) => m.to !== 'mette@eksempel.dk');
     assert.match(toShop.subject, /Ny lejeforespørgsel LL-2026-0001 fra Mette Jul/);
     assert.equal(toShop.replyTo, 'mette@eksempel.dk');
@@ -153,6 +153,109 @@ describe('lejeforespørgsel fra start til slut', () => {
     const res = await agent.post('/forespoergsel/tilfoej').type('form').send({ kind: 'product', id: productId(db, 'oplyst-rensdyr') });
     assert.equal(res.status, 403);
     assert.match(res.text, /Siden er udløbet/);
+  });
+});
+
+describe('færdige opsætninger', () => {
+  test('forsiden har to indgange og viser opsætninger', async () => {
+    const { agent } = setup();
+    const res = await agent.get('/').expect(200);
+    assert.match(res.text, /Lej pynt til haven, indgangen og festen/);
+    assert.match(res.text, /Se færdige opsætninger/);
+    assert.match(res.text, /Find pynt enkeltvis/);
+    assert.match(res.text, /Pynt til firmaets indgang/);
+  });
+
+  test('gamle pyntpakke-adresser sender videre', async () => {
+    const { agent } = setup();
+    const r1 = await agent.get('/pyntpakker/julehuset').expect(301);
+    assert.equal(r1.headers.location, '/opsaetninger/julehuset');
+    const r2 = await agent.get('/pyntpakker?anledning=jul').expect(301);
+    assert.equal(r2.headers.location, '/opsaetninger?anledning=jul');
+  });
+
+  test('opsætningssiden viser indhold, passer-det-oplysninger, pris for perioden og ledighed', async () => {
+    const ctx = setup();
+    const { agent, db } = ctx;
+    const page = await agent.get('/opsaetninger/sommerfest-lille-have').expect(200);
+    assert.match(page.text, /Det ser du på billedet/);
+    assert.match(page.text, /Lej kun denne/);
+    assert.match(page.text, /Passer opsætningen hos dig\?/);
+    assert.match(page.text, /Bord, bænke, duge og service på billedet er kundens egne/);
+    assert.match(page.text, /Tilføj 20 m ekstra lyskæde/);
+    assert.match(page.text, /Vælg dato/);
+
+    // 10 dage: pakken 325 + 3 × 20 = 385
+    const dated = await agent.get('/opsaetninger/sommerfest-lille-have?fra=2026-12-01&til=2026-12-10').expect(200);
+    assert.match(dated.text, /385 kr\. for 10 dage/);
+    assert.match(dated.text, /Ledig i hele perioden/);
+
+    const bad = await agent.get('/opsaetninger/sommerfest-lille-have?fra=2026-11-01&til=2026-11-05').expect(200);
+    assert.match(bad.text, /Lejen kan tidligst starte/);
+
+    // Optaget når lyskæderne er booket
+    db.run("UPDATE products SET quantity = 1 WHERE slug = 'lyskaede-20-m'");
+    const other = request.agent(ctx.app);
+    await sendInquiry({ agent: other, db }, { slug: 'lyskaede-20-m', start: '2026-12-05', end: '2026-12-06', fulfilment: 'afhentning' });
+    const t = await csrfOf(other);
+    await other.post('/forespoergsel/send').type('form').send({ _csrf: t, name: 'X', email: 'x@eksempel.dk', phone: '12345678', accept: '1' }).expect(302);
+    inquiries.changeStatus(db, 1, 'bekraeftet');
+    const busy = await agent.get('/opsaetninger/sommerfest-lille-have?fra=2026-12-01&til=2026-12-10').expect(200);
+    assert.match(busy.text, /Lyskæde 20 m med store pærer er optaget/);
+    assert.match(busy.text, /Optaget i perioden/); // tilvalget med ekstra lyskæde
+  });
+
+  test('hele opsætningen med tilvalg, dato og afhentning går direkte til oversigten', async () => {
+    const { agent, db } = setup();
+    const _csrf = await csrfOf(agent, '/opsaetninger/sommerfest-lille-have');
+    const pkg = db.get("SELECT id FROM packages WHERE slug = 'sommerfest-lille-have'");
+    const addon = productId(db, 'lysbuer');
+    const res = await agent.post('/forespoergsel/opsaetning').type('form')
+      .send({ _csrf, id: pkg.id, addons: [String(addon), '999'], start: '2026-12-01', end: '2026-12-07', fulfilment: 'afhentning' }).expect(302);
+    assert.equal(res.headers.location, '/forespoergsel/oversigt');
+    const ov = await agent.get('/forespoergsel/oversigt').expect(200);
+    assert.match(ov.text, /Sommerfest i en lille have/);
+    assert.match(ov.text, /Lysbuer \(sæt af 3\)/);
+    assert.match(ov.text, /975 kr\./); // 325 + 650
+
+    // Levering: mangler adresse, så kunden sendes til trinnet med periode og adresse
+    const b = request.agent(setup().app);
+    const t2 = await csrfOf(b, '/opsaetninger/julehuset');
+    const r2 = await b.post('/forespoergsel/opsaetning').type('form').send({ _csrf: t2, id: db.get("SELECT id FROM packages WHERE slug = 'julehuset'").id, fulfilment: 'levering' }).expect(302);
+    assert.equal(r2.headers.location, '/forespoergsel#periode');
+  });
+
+  test('»Lej kun denne« lægger delen i forespørgslen og bliver på opsætningen', async () => {
+    const { agent, db } = setup();
+    const _csrf = await csrfOf(agent, '/opsaetninger/julehuset');
+    const back = '/opsaetninger/julehuset?fra=2026-12-01&til=2026-12-24';
+    const res = await agent.post('/forespoergsel/tilfoej').type('form')
+      .send({ _csrf, kind: 'product', id: productId(db, 'julemand-180-cm'), qty: 1, back, start: '2026-12-01', end: '2026-12-24' }).expect(302);
+    assert.equal(res.headers.location, `${back}#tilfoejet`);
+    const cart = await agent.get('/forespoergsel');
+    assert.match(cart.text, /Julemand 180 cm/);
+    assert.match(cart.text, /value="2026-12-24"/);
+    // Ugyldig tilbage-adresse ignoreres
+    const evil = await agent.post('/forespoergsel/tilfoej').type('form').send({ _csrf, kind: 'product', id: productId(db, 'julemand-180-cm'), back: 'https://ond.example' }).expect(302);
+    assert.equal(evil.headers.location, '/pynt/julemand-180-cm#tilfoejet');
+  });
+
+  test('admin kan gemme plads, strøm, opsætningstid og tilvalg', async () => {
+    const { agent, db } = setup();
+    let _csrf = await csrfOf(agent, '/admin/login');
+    await agent.post('/admin/login').type('form').send({ _csrf, password: 'hemmelig' }).expect(302);
+    _csrf = await csrfOf(agent, '/admin/pakker/1');
+    const lk = productId(db, 'lyskaede-20-m');
+    const bl = productId(db, 'bordlys-led');
+    await agent.post('/admin/pakker/1').field('_csrf', _csrf).field('name', 'Sommerfest i en lille have').field('price', '350')
+      .field('included_days', '7').field('active', '1').field(`qty_${lk}`, '1').field('situation', 'Til små haver')
+      .field('space_needed', '8 × 4 m').field('setup_time', '30 min').field(`addon_${bl}`, '1').field(`addon_label_${bl}`, 'Flere lanterner')
+      .expect(302);
+    const pk = db.get('SELECT * FROM packages WHERE id = 1');
+    assert.equal(pk.price, 350);
+    assert.equal(pk.situation, 'Til små haver');
+    assert.equal(pk.setup_time, '30 min');
+    assert.deepEqual(db.all('SELECT product_id, label FROM package_addons WHERE package_id = 1').map((a) => [a.product_id, a.label]), [[bl, 'Flere lanterner']]);
   });
 });
 
@@ -247,11 +350,15 @@ describe('priser og sæson', () => {
 
   test('forsiden viser julepynt i december', async () => {
     process.env.LYS_TODAY = '2026-12-07';
-    const { agent } = setup();
-    const res = await agent.get('/').expect(200);
-    assert.match(res.text, /Se julepynt/);
-    assert.match(res.text, /Gør huset til det mest julede på vejen/);
-    process.env.LYS_TODAY = '2026-11-20';
+    try {
+      const { agent } = setup();
+      const res = await agent.get('/').expect(200);
+      assert.match(res.text, /Lige nu: Jul/);
+      assert.match(res.text, /Populært til jul/);
+      assert.match(res.text, /Se julepynt/);
+    } finally {
+      process.env.LYS_TODAY = '2026-11-20';
+    }
   });
 });
 
@@ -320,6 +427,35 @@ describe('administration', () => {
     assert.match(confirmed.text, /Bo Bryllup/);
     const cancelled = await agent.get('/admin/forespoergsler?status=annulleret').expect(200);
     assert.doesNotMatch(cancelled.text, /Bo Bryllup/);
+  });
+
+  test('en database fra første version opgraderes uden at miste egne rettelser', () => {
+    const { DatabaseSync } = require('node:sqlite');
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lol-v1-')), 'v1.db');
+    // Første versions skema (uden de nye kolonner) med lidt indhold
+    const db1 = new DatabaseSync(file);
+    db1.exec(`CREATE TABLE products (id INTEGER PRIMARY KEY, slug TEXT UNIQUE, name TEXT NOT NULL, summary TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '', placement TEXT NOT NULL DEFAULT 'udendoers',
+      price INTEGER NOT NULL DEFAULT 0, included_days INTEGER NOT NULL DEFAULT 7, extra_day_price INTEGER NOT NULL DEFAULT 0, deposit INTEGER NOT NULL DEFAULT 0, dimensions TEXT NOT NULL DEFAULT '', includes TEXT NOT NULL DEFAULT '',
+      needs_power INTEGER NOT NULL DEFAULT 0, power_note TEXT NOT NULL DEFAULT '', setup TEXT NOT NULL DEFAULT 'ingen', setup_note TEXT NOT NULL DEFAULT '', quantity INTEGER NOT NULL DEFAULT 1, featured INTEGER NOT NULL DEFAULT 0,
+      active INTEGER NOT NULL DEFAULT 1, sort INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+      CREATE TABLE packages (id INTEGER PRIMARY KEY, slug TEXT UNIQUE, name TEXT NOT NULL, summary TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '', price INTEGER NOT NULL DEFAULT 0,
+      included_days INTEGER NOT NULL DEFAULT 7, extra_day_price INTEGER NOT NULL DEFAULT 0, deposit INTEGER NOT NULL DEFAULT 0, image_url TEXT NOT NULL DEFAULT '', occasion_id INTEGER,
+      featured INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1, sort INTEGER NOT NULL DEFAULT 0);
+      CREATE TABLE occasions (id INTEGER PRIMARY KEY, slug TEXT NOT NULL UNIQUE, name TEXT NOT NULL, intro TEXT NOT NULL DEFAULT '', hero_heading TEXT NOT NULL DEFAULT '', hero_text TEXT NOT NULL DEFAULT '',
+      hero_image TEXT NOT NULL DEFAULT '', card_image TEXT NOT NULL DEFAULT '', button_label TEXT NOT NULL DEFAULT '', season_start TEXT NOT NULL DEFAULT '', season_end TEXT NOT NULL DEFAULT '', sort INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1);
+      INSERT INTO occasions (slug, name) VALUES ('jul', 'Jul'), ('fest', 'Fest og bryllup');
+      INSERT INTO products (slug, name, placement, price) VALUES ('lyskaede-20-m', 'Lyskæde', 'begge', 225), ('lysbuer', 'Lysbuer', 'udendoers', 650);
+      INSERT INTO packages (slug, name) VALUES ('julehuset', 'Julehuset'), ('havefesten', 'Vores egen havefest');`);
+    db1.close();
+    const db = openDb(file);
+    require('../src/seed').seedIfEmpty(db);
+    const names = Object.fromEntries(db.all('SELECT slug, name FROM packages').map((p) => [p.slug, p.name]));
+    assert.equal(names.julehuset, 'Jul i forhaven'); // demonavn opdateret
+    assert.equal(names.havefesten, 'Vores egen havefest'); // eget navn bevaret
+    assert.equal(names['sommerfest-lille-have'], 'Sommerfest i en lille have'); // ny opsætning tilføjet
+    assert.equal(db.get("SELECT weatherproof FROM products WHERE slug = 'lysbuer'").weatherproof, 1);
+    assert.ok(db.get('SELECT COUNT(*) AS n FROM package_addons').n > 0);
+    assert.equal(require('../src/seed').seedIfEmpty(db), false); // kører kun én gang
   });
 
   test('admin-sider kan vises', async () => {

@@ -46,6 +46,8 @@
       <section class="admin-card">
         <h2>Praktisk</h2>
         <div class="field"><label for="placement">Placering</label><select id="placement" name="placement"><% Object.entries(PLACEMENTS).forEach(function ([k, v]) { %><option value="<%= k %>" <%= product.placement === k ? 'selected' : '' %>><%= v %></option><% }) %></select></div>
+        <label class="check" style="margin-bottom:10px"><input type="checkbox" name="weatherproof" value="1" <%= product.weatherproof ? 'checked' : '' %>><span>Tåler regn og frost</span></label>
+        <div class="field"><label for="clearance">Fri passage</label><input type="text" id="clearance" name="clearance" value="<%= product.clearance %>" placeholder="Fx 140 cm i bredden og 200 cm i højden"><p class="hint">Kun relevant for buer, porte o.l.</p></div>
         <label class="check" style="margin-bottom:10px"><input type="checkbox" name="needs_power" value="1" <%= product.needs_power ? 'checked' : '' %>><span>Kræver strøm</span></label>
         <div class="field"><label for="power_note">Om strøm</label><input type="text" id="power_note" name="power_note" value="<%= product.power_note %>" placeholder="Kræver en udendørs stikkontakt inden for 10 m"></div>
         <div class="field"><label for="setup">Opsætning</label><select id="setup" name="setup"><% Object.entries(SETUP_OPTIONS).forEach(function ([k, v]) { %><option value="<%= k %>" <%= product.setup === k ? 'selected' : '' %>><%= v %></option><% }) %></select></div>

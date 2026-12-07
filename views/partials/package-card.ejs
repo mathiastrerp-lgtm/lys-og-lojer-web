@@ -1,10 +1,11 @@
-<article class="card">
-  <span class="tag tag-pkg">Pyntpakke</span>
+<article class="card setup-card">
+  <span class="tag tag-pkg">Opsætning</span>
   <div class="card-img"><% if (pk.image) { %><img src="<%= pk.image.url %>" alt="<%= pk.image.alt || pk.name %>" loading="lazy" width="600" height="450"><% } %></div>
   <div class="card-body">
     <h3><a href="<%= pk.url %>"><%= pk.name %></a></h3>
-    <p><%= pk.summary %></p>
-    <p class="small muted"><%= pk.items.map(function (i) { return (i.quantity > 1 ? i.quantity + ' × ' : '') + i.name; }).join(' · ') %></p>
-    <p class="price"><%= kr(pk.price) %> <small>for op til <%= plural(pk.included_days, 'dag', 'dage') %></small></p>
+    <% if (pk.situation) { %><p class="situation"><%= pk.situation %></p><% } %>
+    <p class="small muted"><%= plural(pk.items.reduce(function (n, i) { return n + i.quantity; }, 0), 'del', 'dele') %>: <%= pk.items.map(function (i) { return (i.quantity > 1 ? i.quantity + ' × ' : '') + i.name; }).join(' · ') %></p>
+    <p class="price"><span class="amount"><%= kr(pk.price) %></span> <small>for op til <%= plural(pk.included_days, 'dag', 'dage') %></small></p>
+    <span class="card-cta" aria-hidden="true">Se opsætningen →</span>
   </div>
 </article>
