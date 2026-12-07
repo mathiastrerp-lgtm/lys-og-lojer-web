@@ -539,3 +539,24 @@ Præcis opsætning og mikrotekster inden for ordvalget i 8.6; illustrationernes 
 - **Forhåndsvisning:** `npm install && npm run dev` starter siden på en frisk database med seed v3 i synlig testtilstand (admin på `/admin` med adgangskoden »admin« i udviklingstilstand). README opdateres til version 3.
 - **Gennemgang i en rigtig browser** på 390 px og computer: de tre forløb samt søgning uden resultater, ugyldig dato og fejl ved afsendelse – med skærmbilleder.
 - **Det, der stadig er pladsholdere, før siden går live** (står også i README): egne fotos i stedet for tegningerne; bekræftede kontaktoplysninger og evt. åbningstider og svartid; gennemgang af alle priser, lejeperioder og depositum efterfulgt af »Priserne er godkendt«; mailopsætning (SMTP, afsender, modtager).
+
+## 15. Afklaringer fra bygningen
+
+Beslutninger truffet undervejs. Hvor de afviger fra afsnittene ovenfor, gælder de her.
+
+**Etape 1 – datamodel og demo-indhold**
+
+- **Opgradering opretter kun det, der er nyt i versionen.** Demo-indhold, ejeren har slettet i admin, kommer ikke tilbage. Mangler en ny pakke en del (slettet, skjult eller erstattet af ejerens egen vare med samme adresse), oprettes pakken uden den linje og **skjult**.
+- **Eksisterende produkter får kun de anledninger, der er nye i version 3.** Koblinger, ejeren har fjernet, kommer ikke tilbage.
+- **`seed_version` læses strengt.** Mangler værdien, eller er den ulæselig, udledes versionen af indholdet. En database er kun »tom« uden anledninger, produkter, pakker og `seed_version`.
+- **Ejerens egne rækker røres ikke.** En vare eller pakke, ejeren selv har oprettet med samme adresse som en ny demo-række, får ingen demo-tekster, søgeord eller anledninger.
+- **Flere pladsholdere fjernes ved opgradering:** adressen »Lyskæden 1, 8000 Aarhus C« (fra version 1) slettes ved nøjagtigt match, så standarden »Roskilde« gælder.
+- **Flere påstande er fjernet fra standardteksterne:** »populær« (påskeharen), »sikkert hit« (julemanden), »sparer i forhold til …« (julehuset) og »Vi leverer …« (julens forsidetekst).
+- **»Fødselsdag og fest« ved opgradering:** også forsideoverskrift, forsidetekst og de to billeder skiftes, når de stadig er lig den gamle standard.
+- **Vejrmærket hedder »Tåler regn«** (ikke »og frost«). En ydelse uden pris, periode og mål (`isService`, fx »Styling af festlokalet«) har hverken vejr- eller opsætningsmærke.
+- **»Spar X kr.«** regnes på grundpriser, når pakken eller en del har »Lejeperiode efter aftale«.
+- **Budgetgrænser:** nedre grænse er ikke med, øvre er med (1.000 kr. hører til »Op til 1.000 kr.«).
+- **Filter på anledning** matcher alle pakkens anledninger, ikke kun den primære.
+- **Primær anledning ved sletning** flyttes af en database-trigger (`occasions_keep_primary`).
+- **Trin i guides** gemmes som tekst: trin adskilt af en tom linje; første linje er trinets overskrift.
+- **Admin:** hvert billede (også anledningernes) kan mærkes som inspiration; mærket følger billedet. `min_lead_days` (2) og `max_days` (90) har deres standard i `SETTING_DEFAULTS`.
