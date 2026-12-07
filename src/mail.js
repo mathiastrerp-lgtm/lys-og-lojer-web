@@ -82,18 +82,33 @@ function createMailer({ transport, db, helpers }) {
 
 const SETTING_DEFAULTS = {
   company_name: 'Lys og Løjer',
-  frontpage_heading: 'Lej pynt til haven, indgangen og festen',
-  tagline: 'Udlejning af pynt til jul, halloween, påske og fest',
-  email: 'hej@lysogloejer.dk',
-  phone: '12 34 56 78',
+  frontpage_heading: 'Lej dekorationer til fest og erhverv i Roskilde',
+  tagline: 'Vi udlejer dekorationer, styler private fester og laver sæsonudsmykning til virksomheder.',
+  // Forsidens ene store billede
+  hero_image: '/img/seed/forside-hero.svg',
+  hero_image_alt: 'Langbord i en have om aftenen med lyskæder, borddekorationer og en blomsterbue',
+  // Kun bekræftede oplysninger – felterne vises kun, når de er udfyldt i admin.
+  email: '',
+  phone: '',
+  opening_hours: '',
+  response_time: '',
   address: 'Roskilde',
   pickup_address: 'Roskilde',
-  opening_hours: 'Afhentning og aflevering efter aftale – typisk hverdage kl. 16–19 og lørdag kl. 10–13',
+  service_area: 'Roskilde og nærmeste omegn',
   cvr: '',
-  delivery_note: 'Levering beregnes efter afstand. Du får prisen i vores bekræftelse, før noget er aftalt.',
-  setup_note: 'Opsætning beregnes efter omfang. Du får prisen i vores bekræftelse.',
+  // 0 = alle beløb mærkes »Eksempelpris inkl. moms«; 1 = »inkl. moms«
+  prices_approved: '0',
+  // Sæsonaftalens regneeksempel: pris pr. måned, antal områder og årlige skift
+  agreement_price: '1795',
+  agreement_areas: '2',
+  agreement_shifts: '4',
+  about_text: 'Lys og Løjer er et lokalt firma i Roskilde. Vi udlejer dekorationer, styler private fester og laver sæsonudsmykning til virksomheder.\n\nDu sender en forespørgsel. Vi tjekker dato, lager og bemanding og vender tilbage med et tilbud. Først når du har sagt ja, er der en aftale.',
+  date_change_note: 'Skriv til os så tidligt som muligt, hvis datoen ændrer sig. Er pynten ledig på den nye dato, flytter vi gerne bookingen. De præcise vilkår står i dit tilbud.',
+  return_note: 'Du afleverer pynten samme sted, som du hentede den, på den sidste dag i lejeperioden. Har vi leveret, henter vi den igen efter aftale. Tør jord og sne af, og pak pynten i de kasser, den kom i.',
+  delivery_note: 'Levering kræver et tilbud. Prisen afhænger af adressen.',
+  setup_note: 'Opsætning og nedtagning kræver et tilbud. Prisen afhænger af omfanget.',
   deposit_note: 'Depositum betales ved afhentning eller levering og betales tilbage, når pynten er afleveret i god stand.',
-  payment_note: 'Du betaler først, når vi har bekræftet lejen. Lejen betales senest ved afhentning eller levering med MobilePay eller bankoverførsel.',
+  payment_note: 'Du betaler først, når du har sagt ja til vores tilbud. Lejen betales senest ved afhentning eller levering med MobilePay eller bankoverførsel.',
 };
 
 function siteSettings(db) {
