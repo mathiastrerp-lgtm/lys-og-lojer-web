@@ -5,7 +5,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "ADMIN_PASSWORD=${ADMIN_PASSWORD:-admin} node --watch server.js",
+    "dev": "node --watch scripts/dev.js",
     "test": "node --test test/*.test.js",
     "illustrationer": "node scripts/illustrations.js"
   },
