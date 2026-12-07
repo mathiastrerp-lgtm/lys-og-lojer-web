@@ -1,0 +1,24 @@
+Byg en komplet, mobilvenlig hjemmeside på dansk til Lys og Løjer, et lokalt firma i Roskilde, der udlejer dekorationer, styler private fester og tilbyder sæsonudsmykning til virksomheder. Byg de faktiske sider og sammenhængende funktioner. Brug princippet fra LEGOs gavefinder, så man kan starte med en anledning, et budget eller en bestemt vare. Målet er, at kunden finder en løsning og sender en kvalificeret forespørgsel. Teamet kontrollerer dato, lager og bemanding, før det afgiver tilbud og bekræfter en booking.
+
+Udtryk og billeder
+Skab Lys og Løjers egen identitet med creme og sand som baggrund, dyb grøn til primære knapper, mørk tekst og sæsonfarver i fotografierne. Brug store, realistiske billeder af færdige opsætninger i danske haver, festlokaler og butikker. Vis både helheden og detaljerne. Brug egne fotos, når de findes. Mærk illustrative opsætninger som inspiration. Alt skal være på dansk, også menu, formularer, datovælger, fejl og kvitteringer.
+
+Forside og navigation
+Brug overskriften “Lej dekorationer til fest og erhverv i Roskilde”. Vis ét stærkt billede og de to knapper “Find pynt til min fest” og “Se løsninger til erhverv”. Lav en enkel menu med Pakker, Lej enkeltvis, Erhverv, Inspiration og Praktisk info. Giv adgang til søgning og “Min forespørgsel”. Vis tre opsætninger til bryllup, fest og erhverv. Giv sæsonen sin egen plads, så jul, påske og halloween kan skifte uden at overtage helårssortimentet.
+
+Hjælp kunden med at vælge
+Saml kataloget i Bryllup, Fest og fejring, Højtider, Erhverv samt Have og sommer. Lad samme produkt optræde i flere relevante sammenhænge. Søg på både vare og behov, fx “lysbue”, “fotobaggrund” og “pynt til konfirmation”. Tilbyd filtre for anledning, budget og inde eller ude. Lav en kort pakkefinder med anledning, sted og budget. Vis relevante resultater og en vej videre, hvis intet passer.
+
+Pakker, enkeltleje og priser
+Giv hver opsætning sin egen side. Vis først miljøfoto, pakkenavn, prisgrundlag og knappen “Føj til forespørgsel”. Vis derefter præcist indhold, antal, mål, pladsbehov, eventuelt strømbehov, lejeperiode og muligheder for levering, opsætning og nedtagning. Under billedet skal “Det ser du på billedet” åbne de enkelte dele. Lad kunden sammenligne pakker og vælge relevante tilvalg, fx to ekstra borddekorationer. Beregn kun merpris for ekstra antal eller ydelser ud over det inkluderede.
+
+Brug planens redigerbare eksempler. Sæt en lille festpakke til 995 kr., en fotobaggrund til 895 kr. og en bryllupspakke til 2.495 kr. med velkomstområde, bue og op til ti mindre borddekorationer ved selvafhentning. Mærk beløbene som eksempelpriser inkl. moms, indtil de er godkendt. Skriv “Pris efter aftale” eller “Lejeperiode efter aftale”, når oplysningerne mangler. Gør det muligt at skifte billeder, indhold, sæson, priser og serviceområde ét sted.
+
+Erhverv og inspiration
+Vis, hvordan en caféindgang, et butiksvindue eller en reception kan skifte udtryk hen over året. Sammenlign engangsudsmykning med en sæsonaftale på antal områder, årlige skift, inkluderet service og prisgrundlag. Brug knappen “Få forslag til min virksomhed”. Som regneeksempel dækker en sæsonaftale til 1.795 kr. pr. måned inkl. moms op til to områder og fire årlige skift med lokal levering og opsætning i aftalt omfang. Mærk den som eksempelpris. Lav også korte guides med billeder, fx “Sådan pynter du otte konfirmationsborde”, og link til den viste pakke og dens dele.
+
+Forespørgsel og kvittering
+Lad kunden tilføje, fjerne og ændre antal uden login. Bevar valgene, når kunden går tilbage. Vis valgte varer, kendte priser og ydelser, der kræver tilbud. Brug knappen “Send forespørgsel”. Spørg til dato eller sæson, postnummer, kontakt og ønsket service. Vis antal gæster eller borde for private og antal områder eller sæsonskift for erhverv. Genbrug de oplysninger, kunden allerede har valgt. Gem forespørgslen i en tilsluttet indbakke eller database, før der vises en kvittering. Forklar, at teamet nu vurderer opgaven. Er forbindelsen endnu ikke opsat, skal testtilstanden være tydelig. Ved fejl skal kunden kunne prøve igen med sine valg bevaret.
+
+Aflevering og test
+Gør knapper, filtre, datofelter og billeder brugbare på mobil og med tastatur. Brug tydelige feltetiketter, billedbeskrivelser og letlæselig kontrast. Giv hver pakke og guide sin egen adresse, en dansk sidetitel og et link videre. Saml Om os, kontakt, levering, afhentning, returnering og ændring af dato i sidefoden. Brug kun bekræftede kontaktoplysninger og ægte kundeudtalelser. Test fra start til slut, at en familie kan forespørge på en konfirmationspakke med ekstra bordpynt, at en café kan bede om fire sæsonskift, og at en kunde kan finde en enkelt fotobaggrund. Kontroller også en søgning uden resultater, en ugyldig dato og en fejl ved afsendelse. Lever en fungerende forhåndsvisning.
