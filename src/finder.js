@@ -37,7 +37,7 @@ const MAX_TABLES = 40;
 // »Hvor?« – teksterne ved de to steder. Nøglerne er de samme som filtret »sted« på pakkelisten (catalog.STEDER).
 // `label` er hele teksten; `short` og `detail` er de to halvdele, så siden kan fremhæve det første ord.
 const FINDER_PLACES = Object.freeze([
-  { key: 'inde', short: 'Indendørs', detail: 'hjemme eller i et festlokale' },
+  { key: 'inde', short: 'Indendørs', detail: 'hjemme, i butikken eller på kontoret' },
   { key: 'ude', short: 'Udendørs', detail: 'have, terrasse eller telt' },
 ].map((p) => Object.freeze({ ...p, label: `${p.short} – ${p.detail}` })));
 
@@ -86,7 +86,7 @@ function parseTables(raw) {
     // Det, kunden skrev, står i feltet igen – uden styretegn og aldrig som en hel roman.
     text: typed.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 12),
     error: tooMany
-      ? `Her kan du vælge mellem 1 og ${MAX_TABLES} borde. Har du flere, så fortæl os om festen – vi sender et forslag.`
+      ? `Her kan du vælge mellem 1 og ${MAX_TABLES} borde. Har du flere, så fortæl os om stedet – vi sender et forslag.`
       : `Skriv antal borde som et helt tal mellem 1 og ${MAX_TABLES}, fx 8.`,
   };
 }

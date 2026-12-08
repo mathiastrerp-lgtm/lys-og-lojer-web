@@ -92,7 +92,7 @@
         <% } else if (fit.status === 'med-tilvalg') { %>
         <p>Vi har valgt <%= fit.count %> × »<%= fit.addon.addonLabel %>« for dig, så du har pynt til <%= tablesText(fit.covered) %>. Du kan ændre det under <a href="#tilvalg">Tilvalg</a>.</p>
         <% } else if (fit.status === 'for-mange') { %>
-        <p>Pakken kan højst dække <%= tablesText(fit.covered) %><%= pkg.tableAddon ? ' – også med tilvalg' : '' %>. <a href="<%= forslagUrl %>">Fortæl os om festen, så sender vi et forslag</a> til alle <%= borde %> borde.</p>
+        <p>Pakken kan højst dække <%= tablesText(fit.covered) %><%= pkg.tableAddon ? ' – også med tilvalg' : '' %>. <a href="<%= forslagUrl %>">Fortæl os om stedet, så sender vi et forslag</a> til alle <%= borde %> borde.</p>
         <% } else { %>
         <p>Pynten i pakken er ikke bundet til et antal borde.</p>
         <% } %>

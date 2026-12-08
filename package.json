@@ -1,7 +1,7 @@
 {
   "name": "lys-og-lojer-web",
   "version": "1.0.0",
-  "description": "Hjemmeside for Pyntvognen – udlejning af dekorationer til fest og erhverv med forespørgsler og administration",
+  "description": "Hjemmeside for Pyntvognen – udlejning af sæsonpynt til private, butikker og virksomheder med tilbudsformular, forespørgsler og administration",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

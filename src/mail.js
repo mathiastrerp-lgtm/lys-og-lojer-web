@@ -181,7 +181,7 @@ function createMailer({ transport, db, helpers, testMode }) {
 
   // Sender én mail. Svaret er kun sandt, når mailen faktisk blev afleveret til en rigtig mailserver.
   // Alt – også skabelonerne – ligger inde i try: en fejl i en mail må aldrig give kunden en fejlside.
-  async function send(name, { to, subject, replyTo, data }) {
+  async function send(name, { to, subject, replyTo, data, attachments }) {
     let recipient = '';
     try {
       const settings = siteSettings(db);
@@ -201,7 +201,7 @@ function createMailer({ transport, db, helpers, testMode }) {
       const html = await ejs.renderFile(path.join(VIEWS, `${name}.ejs`), locals);
       const text = await ejs.renderFile(path.join(VIEWS, `${name}.txt.ejs`), locals);
       const reply = oneLine(typeof replyTo === 'function' ? replyTo(settings) : replyTo);
-      await transport.sendMail({ from, to: recipient, subject: oneLine(subject), html, text, replyTo: reply || undefined });
+      await transport.sendMail({ from, to: recipient, subject: oneLine(subject), html, text, replyTo: reply || undefined, ...(attachments && attachments.length ? { attachments } : {}) });
       return hasServer;
     } catch (err) {
       console.error(`[mail] Kunne ikke sende »${oneLine(subject)}«${recipient ? ` til ${recipient}` : ''}:`, err.message);
@@ -254,6 +254,17 @@ function createMailer({ transport, db, helpers, testMode }) {
       });
     },
 
+    // Ønske om tilbud fra tilbudsformularen til teamet – med kundens billede af stedet vedhæftet. Svar: sand, når mailen blev sendt.
+    // image: { filename, path } eller null.
+    async quoteRequest(msg, image = null) {
+      return send('quote-shop', {
+        to: teamAddress, replyTo: msg.email,
+        subject: `Ønske om tilbud: ${msg.topic} – ${msg.typeName}, ${msg.city}`,
+        data: { msg },
+        attachments: image ? [{ filename: image.filename, path: image.path }] : [],
+      });
+    },
+
     // Besked fra kontaktformularen til teamet. Svar: sand, når mailen blev sendt.
     async contactMessage(msg) {
       return send('contact-shop', {
@@ -267,11 +278,15 @@ function createMailer({ transport, db, helpers, testMode }) {
 
 const SETTING_DEFAULTS = {
   company_name: 'Pyntvognen',
-  frontpage_heading: 'Lej dekorationer til fest og erhverv i Roskilde',
-  tagline: 'Vi udlejer dekorationer, styler private fester og laver sæsonudsmykning til virksomheder.',
+  frontpage_heading: 'Vi pynter op til påske',
+  // Teksten under overskriften øverst på forsiden: hvad vi gør for kunden.
+  hero_text: 'Fortæl os, hvor du gerne vil have pyntet op, og hvornår det skal stå klar. Vi hjælper dig med at vælge pynt, der passer til stedet. Efter aftale leverer vi, sætter pynten op og henter den igen, når højtiden er forbi.',
+  tagline: 'Udlejning af sæsonpynt til private, butikker og virksomheder i Roskilde og omegn.',
   // Forsidens ene store billede
-  hero_image: '/img/seed/forside-hero.svg',
-  hero_image_alt: 'Langbord i en have om aftenen med lyskæder, borddekorationer og en blomsterbue',
+  hero_image: '/img/seed/paaske-indgang.svg',
+  hero_image_alt: 'Indgang pyntet op til påske med to store påskeharer, kæmpe påskeæg og plantekummer med påskeliljer og tulipaner',
+  // Salgsmailen, som vises på forsiden, ved tilbudsformularen og i bunden af siden.
+  sales_email: 'salg@pyntvognen.dk',
   // Kun bekræftede oplysninger – felterne vises kun, når de er udfyldt i admin.
   email: '',
   phone: '',
@@ -292,7 +307,7 @@ const SETTING_DEFAULTS = {
   about_intro: 'Der er noget særligt ved den aften, hvor man tænder julelysene i haven for første gang. Eller når børnene stopper op foran huset til halloween og lige skal samle mod, før de tør gå op til døren. Det er den slags øjeblikke, vi altid har elsket at skabe med pynt.',
   about_team: 'Vi er Mathias, Kenneth og Benjamin Debes. Vi kender hinanden fra brandvæsenet i Roskilde, men vi deler også en glæde ved at gøre noget ekstra ud af højtiderne. Vi kan godt lide at finde på idéerne, få hænderne i arbejdet og se folks reaktion, når det hele står klar.',
   about_heading2: 'Derfor startede vi Pyntvognen',
-  about_text: 'Vi synes, det skal være muligt at gå lidt ekstra op i jul, påske, halloween eller en fest, også når man ikke har et helt skur til pynt. Derfor kan du leje dekorationerne hos os, bruge dem, mens du fejrer anledningen, og aflevere dem igen bagefter.\n\nOm du vil overraske ungerne, samle familien eller give folk på vejen noget at smile af, håber vi, du finder noget hos os, der gør dagen lidt mere særlig.',
+  about_text: 'Vi synes, det skal være muligt at gå lidt ekstra op i påske, halloween og jul, også når man ikke har et helt skur til pynt. Derfor kan du leje pynten hos os, have glæde af den, mens højtiden står på, og aflevere den igen bagefter. Efter aftale kommer vi og sætter den op – og henter den igen.\n\nOm du vil overraske ungerne, give kunderne noget at kigge på i butiksvinduet eller byde gæsterne velkommen i receptionen, håber vi, du finder noget hos os, der gør højtiden lidt mere særlig.',
   about_image: '/img/seed/om-os-have.svg',
   about_image_alt: 'Have i skumringen med lyskæder i træet, en lysbue over havegangen, lanterner og et lille juletræ',
   about_team_image: '/img/seed/krans.svg',

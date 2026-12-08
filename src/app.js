@@ -41,6 +41,8 @@ function createApp(options = {}) {
   // Så længe venter kunden højst på mailserveren, før kvitteringen vises (millisekunder). Mails sendes færdig bagefter.
   app.locals.mailWaitMs = options.mailWaitMs ?? 8000;
   app.locals.uploadDir = uploadDir;
+  // Kundernes billeder fra tilbudsformularen. Mappen er ikke offentlig – billederne vises kun i administrationen.
+  app.locals.quoteImageDir = options.quoteImageDir || path.join(dataDir, 'tilbud-billeder');
   app.locals.adminPassword = options.adminPassword ?? process.env.ADMIN_PASSWORD ?? '';
   Object.assign(app.locals, helpers);
   // Faste lister og tekster, som skallen (sidehoved, sidefod og de fælles kort) bruger i alle skabeloner.
@@ -89,6 +91,8 @@ function createApp(options = {}) {
     res.locals.cartCount = cartCount(req);
     res.locals.navOccasions = catalog.listOccasions(db);
     res.locals.path = req.path;
+    // Menupunktet »Påskepynt« er /pynt med påsken valgt.
+    res.locals.navSeason = typeof req.query.anledning === 'string' ? req.query.anledning : '';
     res.locals.flash = req.session.flash || null;
     res.locals.isAdmin = !!req.session.admin;
     res.locals.pageTitle = '';

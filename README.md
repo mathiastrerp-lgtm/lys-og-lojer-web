@@ -1,8 +1,8 @@
 # Pyntvognen – hjemmeside
 
-Hjemmeside for Pyntvognen i Roskilde: udlejning af dekorationer til fest og erhverv, styling af private fester og sæsonudsmykning til virksomheder.
+Hjemmeside for Pyntvognen i Roskilde: udlejning af sæsonpynt – påske, halloween og jul – til private, butikker og øvrige virksomheder i Roskilde og omegn.
 
-Forsiden har to indgange: **»Find pynt til min fest«** og **»Se løsninger til erhverv«**. Kunden kan starte med en færdig pakke, leje pynten enkeltvis eller søge med sine egne ord. Valgene samles i **»Min forespørgsel«**, og kunden trykker **»Send forespørgsel«**. Der er intet login. Teamet tjekker dato, lager og bemanding og sender et tilbud. Først når kunden har sagt ja, er der en aftale. Siden afgør aldrig selv, om noget kan bookes.
+Forsiden åbner med påsken: **»Vi pynter op til påske«** og hovedknappen **»Få et tilbud på påskepynt«**, som fører til en kort tilbudsformular (`/tilbud`). Her vælger kunden Privat, Butik eller Erhverv, skriver by og ønsket periode og kan vedhæfte et billede af stedet. Salgsmailen (standard: salg@pyntvognen.dk) vises på forsiden, ved formularen og i bunden. Kunden kan også starte med en færdig pakke, leje pynten enkeltvis eller søge med sine egne ord. Valgene samles i **»Min forespørgsel«**, og kunden trykker **»Send forespørgsel«**. Der er intet login. Teamet tjekker dato, lager og bemanding og sender et tilbud. Først når kunden har sagt ja, er der en aftale. Siden afgør aldrig selv, om noget kan bookes.
 
 Den fulde beskrivelse af, hvad siden skal kunne, står i [`docs/superpowers/specs/2026-12-07-fest-erhverv-forespoergsel-design.md`](docs/superpowers/specs/2026-12-07-fest-erhverv-forespoergsel-design.md). Afsnit 15 rummer de beslutninger, der er truffet undervejs.
 
@@ -18,15 +18,15 @@ npm test             # kører alle tests
 
 På Windows kan du i stedet dobbeltklikke på `start.bat`. Den henter det nødvendige første gang, starter siden og åbner den i browseren. Luk vinduet for at stoppe siden.
 
-Første gang oprettes en database i `data/` med demo-indhold (version 3):
+Første gang oprettes en database i `data/` med demo-indhold (version 4):
 
-- 8 anledninger i fem grupper
-- 27 produkter
-- 13 pakker
-- 3 guides
+- 5 anledninger i tre grupper (Påske, Halloween, Jul, Have og sommer, Butik og erhverv)
+- 22 produkter
+- 9 pakker
+- 2 guides
 - 12 billeder til erhvervssidens galleri
 
-En database fra version 1 eller 2 opgraderes automatisk. Navne, tekster og priser, I selv har rettet, bliver ikke overskrevet, og demo-indhold, I har slettet, kommer ikke tilbage.
+Version 4 tog bryllup, konfirmation og fest ud. En ældre database opgraderes automatisk: anledningerne Bryllup, Konfirmation og Fødselsdag og fest slettes, produkter og pakker, der kun hørte til dem, skjules (de kan stå i gamle forespørgsler – slet dem i admin, hvis I vil), guiderne om konfirmationsborde og fotobaggrund slettes, og forsiden låses til påsken. En database fra version 1, 2 eller 3 opgraderes automatisk. Navne, tekster og priser, I selv har rettet, bliver ikke overskrevet, og demo-indhold, I har slettet, kommer ikke tilbage.
 
 Uden mailopsætning kører siden i **testtilstand**: forespørgsler og beskeder gemmes, mails skrives som filer i `data/outbox`, og både kunden og teamet får det tydeligt at vide på siden.
 
@@ -34,15 +34,15 @@ Uden mailopsætning kører siden i **testtilstand**: forespørgsler og beskeder 
 
 | Side | Adresse |
 |---|---|
-| Forside med to indgange, tre opsætninger, budget, sæson og guides | `/` |
+| Forside: påske, de tre målgrupper, det gør vi for dig, sæsonens pynt, andre sæsoner, inspiration | `/` |
+| Tilbudsformular »Få et tilbud på påskepynt« (Privat/Butik/Erhverv, by, periode, billede) | `/tilbud`, fx `/tilbud?type=butik&saeson=paaske` |
 | Pakker med filtre (budget, gruppe, inde/ude) | `/opsaetninger`, fx `/opsaetninger?budget=u1000&sted=ude` |
 | Sammenlign 2–3 pakker | `/opsaetninger/sammenlign?p=…&p=…` |
-| Pakke | `/opsaetninger/lille-festpakke`, med borde: `?borde=10` |
-| Lej enkeltvis med filtre | `/pynt`, fx `/pynt?gruppe=fest&placering=indendoers` |
-| Produkt | `/pynt/fotobaggrund` |
-| Pakkefinder »Find pynt til min fest« | `/fest` |
+| Pakke | `/opsaetninger/paaskehaven` |
+| Lej enkeltvis med filtre | `/pynt`, fx `/pynt?anledning=paaske&placering=udendoers` |
+| Produkt | `/pynt/paaskehare-120-cm` |
 | Erhverv: samme sted i fire sæsoner, engangsudsmykning eller sæsonaftale, »Få forslag til min virksomhed« | `/erhverv` |
-| Inspiration og guides | `/inspiration`, fx `/inspiration/otte-konfirmationsborde` |
+| Inspiration og guides | `/inspiration`, fx `/inspiration/paaskepynt-hjemme-butik-kontor` |
 | Søgning (og søgeforslag som JSON) | `/soeg?q=…`, `/soeg/forslag?q=…` |
 | Min forespørgsel → Oversigt → Kvittering | `/forespoergsel`, `/forespoergsel/oversigt`, `/forespoergsel/tak` |
 | Praktisk info (betaling, depositum, levering, afhentning, opsætning, returnering, ændring af dato) | `/praktisk-info` |
@@ -53,11 +53,12 @@ Disse gamle adresser sender videre:
 
 - `/pakker` og `/pyntpakker/…` → `/opsaetninger/…`
 - `/saadan-fungerer-det` → `/praktisk-info`
+- `/fest` (den tidligere pakkefinder) → `/tilbud`
 
 ## Sådan virker de vigtigste dele
 
-- **Søgning** forstår kundens egne ord, fx »lysbue«, »fotobaggrund«, »pynt til konfirmation« og »pynt til otte borde«. Den kender synonymer, bøjninger og talord. Ved »otte borde« løftes de pakker, der dækker antallet, og linket forvælger bord-tilvalget.
-- **Pakkefinderen** spørger om anledning, sted, budget (som loft) og antal borde. Alle spørgsmål kan springes over. Mangler en pakke borde, regner finderen bord-tilvalget med (»Med 1 × To ekstra borddekorationer har du pynt til 10 borde«). Passer intet, siger den det og giver altid en vej videre.
+- **Tilbudsformularen** (`/tilbud`) er kort med vilje: Privat, Butik eller Erhverv, højtid, by, ønsket periode, et valgfrit billede af stedet (JPG, PNG eller WebP, højst 8 MB) og kontaktoplysninger. Svaret gemmes under Admin → Beskeder, og teamet får en mail med billedet vedhæftet. Billederne gemmes i `DATA_DIR/tilbud-billeder`, som ikke er offentlig – de kan kun ses i administrationen.
+- **Søgning** forstår kundens egne ord, fx »lysbue«, »påskehare« og »krans«. Den kender synonymer, bøjninger og talord.
 - **Pakkesiden:**
   - »Det ser du på billedet« viser de enkelte dele, så kunden kan leje en enkelt del alene.
   - Tilvalg har antal, og kunden betaler kun for det ekstra.
@@ -66,7 +67,7 @@ Disse gamle adresser sender videre:
   - Kendte priser står for sig, og det, der kræver et tilbud, står for sig.
   - Kunden vælger dato eller »Jeg kender ikke datoen endnu«.
   - Kunden skriver postnummer og vælger afhentning eller levering, opsætning og nedtagning.
-  - Private skriver antal gæster og borde. Et forslag til en virksomhed rummer i stedet steder, områder og sæsoner.
+  - Et forslag til en virksomhed rummer steder, områder og sæsoner.
   - Forespørgslen gemmes, før kvitteringen vises. Går afsendelsen galt, bevares valgene, og kunden kan prøve igen.
 - **Priser:** alle beløb er mærket **»Eksempelpris inkl. moms«**, indtil I sætter flueben ved »Priserne er godkendt« under Indstillinger. En pris eller lejeperiode på 0 vises som »Pris efter aftale« eller »Lejeperiode efter aftale«.
 - **Billeder:** tegninger og billeder, I markerer som inspiration, får mærket **»Inspiration«**.
@@ -84,8 +85,8 @@ Disse gamle adresser sender videre:
 - **Inspiration:** guides med billede, trin og tilknyttet pakke eller produkt.
 - **Om os:** de tre afsnits tekster, stemningsbilledet øverst og billedet af jer tre. Indtil I uploader et foto af jer, vises et nærbillede af pynt.
 - **Erhverv:** de 12 billeder i galleriet »Samme sted – fire sæsoner« og sæsonaftalens regneeksempel.
-- **Beskeder:** henvendelser fra kontaktformularen.
-- **Indstillinger:** forsidens overskrift, kontaktoplysninger, åbningstider, svartid, serviceområde, tekster om betaling, depositum, levering, returnering og ændring af dato, og »Priserne er godkendt«.
+- **Beskeder:** henvendelser fra kontaktformularen og ønsker om tilbud fra tilbudsformularen – med kundetype, by, periode og billede af stedet.
+- **Indstillinger:** forsidens overskrift og teksten under den, salgsmailen, kontaktoplysninger, åbningstider, svartid, serviceområde, tekster om betaling, depositum, levering, returnering og ændring af dato, og »Priserne er godkendt«.
 
 ### Sådan undgås dobbeltbooking
 

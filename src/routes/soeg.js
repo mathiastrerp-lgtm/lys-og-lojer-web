@@ -20,18 +20,16 @@ const SECTIONS = [
 ];
 
 // »Prøv fx« – ord, der altid giver resultater med vores sortiment.
-const TRY_WORDS = ['fotobaggrund', 'borddekoration', 'lysbue'];
+const TRY_WORDS = ['påskehare', 'krans', 'lyskæde'];
 
 // Linjen under gruppens navn, når gruppen ikke har flere anledninger at nævne (samme tekster som på forsiden).
 const GROUP_LINES = {
-  bryllup: 'Til vielsen, velkomsten og bordene',
-  fest: 'Til fødselsdagen og andre fester',
-  hoejtider: 'Pynt, der følger kalenderen',
-  erhverv: 'Sæsonudsmykning til virksomheder',
-  have: 'Til havefesten og sommeraftenen',
+  hoejtider: 'Påske, halloween og jul',
+  erhverv: 'Til butiksvinduet, indgangen og receptionen',
+  have: 'Til haven og terrassen om sommeren',
 };
 
-// De fem grupper som fliser: Erhverv har sin egen side, de andre er listen over pakker med gruppen valgt.
+// Grupperne som fliser: Erhverv har sin egen side, de andre er listen over pakker med gruppen valgt.
 function groupTiles(database) {
   return catalog.listGroups(database).map((g) => {
     const names = g.occasions.map((o) => o.name);

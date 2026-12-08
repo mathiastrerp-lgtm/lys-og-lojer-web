@@ -20,7 +20,7 @@
 //     er den skjult, eller er den ejerens egen vare, oprettes opsætningen skjult, så ejeren kan tage stilling.
 const { SETTING_DEFAULTS } = require('./mail');
 
-const SEED_VERSION = 3;
+const SEED_VERSION = 4;
 const IMG = (name) => `/img/seed/${name}.svg`;
 
 // ---------- 1. Indholdet ----------
@@ -631,8 +631,11 @@ const OLD_TEXTS = [
 
 // Gamle standardindstillinger. En gemt værdi ændres kun, hvis den stadig er lig den gamle standard.
 const OLD_SETTINGS = {
-  frontpage_heading: 'Lej pynt til haven, indgangen og festen',
-  tagline: 'Udlejning af pynt til jul, halloween, påske og fest',
+  // Version 4 handler om sæsonpynt til private, butikker og virksomheder – fest, bryllup og konfirmation er taget ud.
+  frontpage_heading: ['Lej pynt til haven, indgangen og festen', 'Lej dekorationer til fest og erhverv i Roskilde'],
+  tagline: ['Udlejning af pynt til jul, halloween, påske og fest', 'Vi udlejer dekorationer, styler private fester og laver sæsonudsmykning til virksomheder.'],
+  hero_image: '/img/seed/forside-hero.svg',
+  hero_image_alt: 'Langbord i en have om aftenen med lyskæder, borddekorationer og en blomsterbue',
   delivery_note: 'Levering beregnes efter afstand. Du får prisen i vores bekræftelse, før noget er aftalt.',
   setup_note: 'Opsætning beregnes efter omfang. Du får prisen i vores bekræftelse.',
   payment_note: 'Du betaler først, når vi har bekræftet lejen. Lejen betales senest ved afhentning eller levering med MobilePay eller bankoverførsel.',
@@ -642,6 +645,8 @@ const OLD_SETTINGS = {
   company_name: 'Lys og Løjer',
   about_heading2: 'Derfor startede vi Lys og Løjer',
 };
+// Om os-teksten fra før version 4 nævnte fest. Den skiftes ud, hvis den står uændret.
+OLD_SETTINGS.about_text = [OLD_SETTINGS.about_text, 'Vi synes, det skal være muligt at gå lidt ekstra op i jul, påske, halloween eller en fest, også når man ikke har et helt skur til pynt. Derfor kan du leje dekorationerne hos os, bruge dem, mens du fejrer anledningen, og aflevere dem igen bagefter.\n\nOm du vil overraske ungerne, samle familien eller give folk på vejen noget at smile af, håber vi, du finder noget hos os, der gør dagen lidt mere særlig.'];
 // Pladsholdere fra de gamle standardindstillinger. De var opdigtede og slettes, hvis de er blevet gemt.
 const PLACEHOLDER_PHONE = '12345678'; // »12 34 56 78« uden mellemrum
 const PLACEHOLDER_EMAIL = 'hej@lysogloejer.dk';
@@ -714,6 +719,62 @@ const GUIDES = [
       ['Giv gæsterne plads foran', 'Vælg et sted med et par meter fri gulvplads foran, så flere kan stå sammen på billedet – og ikke dér, hvor alle skal forbi.'],
       ['Undgå modlys', 'Stil ikke fotobaggrunden foran et vindue. Lyset skal komme forfra eller fra siden, så ansigterne ikke bliver mørke.'],
       ['Tænd lyskæderne', 'Lyskæderne kører på batterier. Tænd dem, lige før gæsterne kommer.'],
+    ),
+  },
+];
+
+// ---------- Version 4: sæsonpynt til private, butikker og virksomheder ----------
+// Siden handler nu kun om sæsonpynt. Bryllup, konfirmation og fest er taget ud:
+//  – anledningerne slettes (koblingerne til produkter og opsætninger følger med),
+//  – produkter og opsætninger, der kun hørte til dem, skjules ved en opgradering (de kan stå i gamle forespørgsler)
+//    og slettes på en ny installation,
+//  – guiderne om konfirmationsborde og fotobaggrund slettes, og en påskeguide kommer til.
+// Tekster på det, der bliver, skiftes kun ud, hvis de står præcis, som vi selv skrev dem.
+const RETIRED = {
+  occasions: ['bryllup', 'konfirmation', 'fest'],
+  products: ['borddekoration', 'velkomstskilt', 'fotobaggrund', 'bryllupsbue', 'styling-af-festen'],
+  packages: ['bryllupspakke', 'lille-festpakke', 'festpakke-fotobaggrund', 'havefesten'],
+  guides: ['otte-konfirmationsborde', 'placer-fotobaggrunden'],
+};
+
+// [tabel, kolonne, slug, gammel tekst, ny tekst]
+const V4_TEXTS = [
+  ['occasions', 'hero_heading', 'sommer', 'Lys til sommerens fester', 'Lys og blomster i haven hele sommeren'],
+  ['occasions', 'hero_text', 'sommer', 'Lej lyskæder og lysbuer, der gør haven klar til fest – også når solen går ned.', 'Lej lyskæder, lysbuer og plantekummer, der gør haven og terrassen hyggelig – også når solen går ned.'],
+  ['occasions', 'intro', 'erhverv', 'Plantekummer, kranse og lys til caféens, butikkens eller kontorets indgang.', 'Plantekummer, kranse og lys til butikkens vindue, indgangen og receptionen – skiftet efter højtiden.'],
+  ['occasions', 'name', 'erhverv', 'Erhverv', 'Butik og erhverv'],
+  ['occasions', 'hero_text', 'paaske', 'Lej påskeharer, kæmpe påskeæg og påsketræer til haven og hjemmet.', 'Lej påskeharer, kæmpe påskeæg og forårsblomster til haven, hoveddøren, butiksvinduet eller receptionen.'],
+  ['products', 'summary', 'lysbuer', 'Tre lysbuer, der laver en lysende indgang til festen eller brylluppet.', 'Tre lysbuer, der laver en lysende indgang over havegangen.'],
+  ['products', 'description', 'lysbuer', 'Buerne sættes over havegangen eller indgangen til teltet.', 'Buerne sættes over havegangen eller ved indgangen til terrassen.'],
+  ['products', 'summary', 'lyskaede-20-m', '20 meter lyskæde med 40 varmhvide pærer – perfekt over terrassen eller teltet.', '20 meter lyskæde med 40 varmhvide pærer – til terrassen, haven eller tagrenden.'],
+  ['products', 'summary', 'juletrae-med-lys', 'Et tæt kunstigt juletræ med lys og pynt – klar til stuen, butikken eller firmafesten.', 'Et tæt kunstigt juletræ med lys og pynt – klar til stuen, butikken eller receptionen.'],
+  ['products', 'description', 'spindelvaev-saet', 'Sættet gør det let at forvandle en stue eller et festlokale. Spindelvævet hænges op med de medfølgende kroge, der ikke efterlader mærker.', 'Sættet gør det let at forvandle en stue, et butiksvindue eller en reception. Spindelvævet hænges op med de medfølgende kroge, der ikke efterlader mærker.'],
+  ['products', 'summary', 'spindelvaev-saet', 'Stort spindelvæv med edderkopper til vinduer, hjørner og festlokaler.', 'Stort spindelvæv med edderkopper til vinduer, hjørner og butiksruder.'],
+  ['packages', 'name', 'sommerfest-lille-have', 'Sommerfest i en lille have', 'Sommerlys i en lille have'],
+  ['packages', 'situation', 'sommerfest-lille-have', 'Til haver fra ca. 50 m² og fester for 10–30 gæster', 'Til haver og terrasser fra ca. 50 m²'],
+  ['packages', 'description', 'sommerfest-lille-have', 'Opsætningen giver et varmt, jævnt lys over et langbord og stemningslys på selve bordet. Den passer til fødselsdage, konfirmationer og sommerfester i en almindelig villahave.\n\nVil du have en lysende indgang eller lys over et større område, kan du vælge tilvalgene herunder.', 'Opsætningen giver et varmt, jævnt lys over terrassen og stemningslys på bordet, så haven er hyggelig de lange sommeraftener.\n\nVil du have en lysende indgang eller lys over et større område, kan du vælge tilvalgene herunder.'],
+  ['packages', 'keywords', 'sommerfest-lille-have', 'sommerfest, havefest, lyskæde, lanterner, terrasse', 'sommer, have, lyskæde, lanterner, terrasse'],
+  ['packages', 'image_alt', 'sommerfest-lille-have', 'Have med lyskæder over et langbord til fest', 'Have med lyskæder over et langbord en sommeraften'],
+  ['packages', 'situation', 'paaskehaven', 'Til familier, børnehaver og butikker, der vil byde foråret velkommen', 'Til haver, forhaver og indgange, der skal byde påsken velkommen'],
+  ['packages', 'description', 'paaskehaven', 'En glad påskehave, der kan ses fra vejen.', 'En glad påskehave, der kan ses fra vejen. Efter aftale stiller vi pynten op og henter den igen efter påske.'],
+];
+// Billedbeskrivelser på produkternes billeder: [gammel, ny]
+const V4_IMAGE_ALTS = [
+  ['Lyskæder over et festbord i haven', 'Lyskæder over et langbord i haven en sommeraften'],
+];
+
+// Den nye guide til påske. Den nævner kun det, der er i sortimentet.
+const V4_GUIDES = [
+  {
+    slug: 'paaskepynt-hjemme-butik-kontor', title: 'Sådan pynter du op til påske – hjemme, i butikken og på kontoret', sort: 0, package: 'paaskehaven', product: null,
+    summary: 'Påskeharer, kæmpe påskeæg og forårsblomster: sådan kan pynten bruges i haven, ved butikkens indgang og i receptionen.',
+    image_url: IMG('paaske-indgang'),
+    image_alt: 'Indgang pyntet op til påske med to store påskeharer, kæmpe påskeæg og plantekummer med påskeliljer og tulipaner',
+    steps: steps(
+      ['Hjemme: haven, hoveddøren og terrassen', 'En påskehare og kæmpe påskeæg på plænen kan ses fra vejen. En forårskrans på hoveddøren og et påsketræ på terrassen eller spisebordet gør resten. Når påsken er forbi, afleverer du pynten igen – så skal den ikke opbevares.'],
+      ['Butikken: blikfang i vinduet og ved døren', 'Plantekummer med påskeliljer og tulipaner på hver sin side af døren byder kunderne velkommen. Et påsketræ med æg eller en påskehare i vinduet giver noget at kigge på fra gaden.'],
+      ['Kontoret: receptionen og indgangspartiet', 'Et påsketræ på skranken eller i receptionen og en forårskrans på døren gør det tydeligt, at det er påske – uden at fylde i hverdagen.'],
+      ['Fortæl os om stedet', 'Skriv, hvor du gerne vil have pyntet op, og hvornår det skal stå klar. Send gerne et billede af stedet med, så foreslår vi pynt, der passer. Efter aftale leverer vi, sætter op og henter pynten igen.'],
     ),
   },
 ];
@@ -938,8 +999,10 @@ function removeOldClaims(db) {
 // opdigtede pladsholdere (telefon, mail, åbningstider og adressen fra version 1), som slettes, så de nye
 // standardværdier gælder. Alt andet gemt røres ikke.
 function replaceOldSettings(db) {
-  for (const [key, old] of Object.entries(OLD_SETTINGS)) {
-    db.run('UPDATE settings SET value = :now WHERE key = :key AND value = :old', { now: SETTING_DEFAULTS[key], key, old });
+  for (const [key, olds] of Object.entries(OLD_SETTINGS)) {
+    for (const old of [].concat(olds)) {
+      db.run('UPDATE settings SET value = :now WHERE key = :key AND value = :old', { now: SETTING_DEFAULTS[key], key, old });
+    }
   }
 }
 
@@ -1013,6 +1076,58 @@ function tilV3(ctx) {
   ensureShowcase(ctx);
 }
 
+// Trin 4 (fra version 3): siden handler om sæsonpynt til private, butikker og virksomheder. Det, der handlede om
+// bryllup, konfirmation og fest, tages ud (se RETIRED), teksterne på det, der bliver, rettes, påsken står først,
+// og påskeguiden kommer til. En ny installation kører trin 3 og 4 efter hinanden, og så slettes det udtagne helt.
+function tilV4(ctx) {
+  const { db } = ctx;
+  const fresh = ctx.from === 0;
+  for (const [table, column, slug, old, now] of V4_TEXTS) {
+    db.run(`UPDATE ${table} SET ${column} = :now WHERE slug = :slug AND ${column} = :old`, { now, slug, old });
+  }
+  for (const [old, now] of V4_IMAGE_ALTS) db.run('UPDATE product_images SET alt = :now WHERE alt = :old', { now, old });
+  db.run("UPDATE packages SET image_alt = 'Have med lyskæder over et langbord en sommeraften' WHERE image_alt = 'Have med lyskæder over et langbord til fest'");
+
+  const list = (slugs) => slugs.map((x) => `'${x}'`).join(',');
+  // Produkter og opsætninger: skjules – eller slettes på en ny installation, hvor ingen forespørgsel kan pege på dem.
+  for (const table of ['packages', 'products']) {
+    if (fresh) db.run(`DELETE FROM ${table} WHERE slug IN (${list(RETIRED[table])})`);
+    else db.run(`UPDATE ${table} SET active = 0, featured = 0 WHERE slug IN (${list(RETIRED[table])})`);
+  }
+  // Var forsiden låst til en anledning, der forsvinder, vises påsken i stedet.
+  const gone = db.all(`SELECT id FROM occasions WHERE slug IN (${list(RETIRED.occasions)})`).map((o) => String(o.id));
+  db.run(`DELETE FROM occasions WHERE slug IN (${list(RETIRED.occasions)})`);
+  db.run(`DELETE FROM guides WHERE slug IN (${list(RETIRED.guides)})`);
+  // Gruppen »Bryllup« og »Fest og fejring« findes ikke mere. En anledning, ejeren har lagt der, mister sin gruppe.
+  db.run("UPDATE occasions SET group_slug = '' WHERE group_slug IN ('bryllup', 'fest')");
+
+  // Påsken først: højtiderne i årets rækkefølge, hvis de stadig står, som vi satte dem.
+  const sorts = Object.fromEntries(db.all("SELECT slug, sort FROM occasions WHERE slug IN ('jul', 'halloween', 'paaske')").map((o) => [o.slug, o.sort]));
+  if (sorts.jul === 1 && sorts.halloween === 2 && sorts.paaske === 3) {
+    db.run("UPDATE occasions SET sort = CASE slug WHEN 'paaske' THEN 1 WHEN 'halloween' THEN 2 WHEN 'jul' THEN 3 END WHERE slug IN ('jul', 'halloween', 'paaske')");
+  }
+  const paaske = db.get("SELECT id FROM occasions WHERE slug = 'paaske' AND active = 1");
+  const choice = String(db.getSetting('frontpage_occasion', 'auto'));
+  if (paaske && (choice === 'auto' || gone.includes(choice))) db.setSetting('frontpage_occasion', paaske.id);
+  else if (gone.includes(choice)) db.setSetting('frontpage_occasion', 'auto');
+
+  // Plantekummerne med forårsblomster hører også til påsken.
+  db.run(`INSERT OR IGNORE INTO product_occasions (product_id, occasion_id)
+    SELECT p.id, o.id FROM products p, occasions o WHERE p.slug = 'plantekummer-foraar' AND o.slug = 'paaske'`);
+
+  // Påskeguiden – kun hvis ejeren ikke selv har en guide med samme adresse.
+  const pkgId = (slug) => (db.get('SELECT id FROM packages WHERE slug = :slug AND active = 1', { slug }) || {}).id ?? null;
+  for (const g of V4_GUIDES) {
+    const { package: pkg, product, ...row } = g;
+    db.run(
+      `INSERT OR IGNORE INTO guides (slug, title, summary, image_url, image_alt, steps, package_id, product_id, sort)
+       VALUES (:slug, :title, :summary, :image_url, :image_alt, :steps, :package_id, NULL, :sort)`,
+      { ...row, package_id: pkg ? pkgId(pkg) : null },
+    );
+  }
+  replaceOldSettings(db);
+}
+
 // Tom = der har aldrig været demo-indhold her. En database, hvor ejeren har slettet noget – også alle anledninger –
 // er ikke tom og skal opgraderes, ikke fyldes op igen.
 function isEmpty(db) {
@@ -1035,7 +1150,9 @@ function seedVersion(db) {
 function seedIfEmpty(db) {
   if (!isEmpty(db)) return upgradeSeed(db);
   db.tx(() => {
-    tilV3(context(db, 0));
+    const ctx = context(db, 0);
+    tilV3(ctx);
+    tilV4(ctx);
     db.setSetting('seed_version', SEED_VERSION);
   });
   return true;
@@ -1055,6 +1172,7 @@ function upgradeSeed(db) {
     const ctx = context(db, v);
     if (v < 2) tilV2(ctx);
     if (v < 3) tilV3(ctx);
+    if (v < 4) tilV4(ctx);
     db.setSetting('seed_version', SEED_VERSION);
   });
   return true;

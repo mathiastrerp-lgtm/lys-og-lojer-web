@@ -9,6 +9,7 @@ const OMRAADER = [
   require('./vareside'),
   require('./forespoergsel'),
   require('./soeg'),
+  require('./tilbud'),
   require('./fest'),
   require('./erhverv'),
   require('./inspiration'),

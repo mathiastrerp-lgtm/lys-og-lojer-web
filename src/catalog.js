@@ -29,12 +29,10 @@ const SETUP_OPTIONS = lookup({
   kraeves: 'Opsætning udføres af os',
 });
 
-// Kataloget samles i fem grupper. Rækkefølgen gælder overalt.
+// Kataloget samles i tre grupper. Rækkefølgen gælder overalt.
 const GROUPS = Object.freeze([
-  { slug: 'bryllup', name: 'Bryllup' },
-  { slug: 'fest', name: 'Fest og fejring' },
   { slug: 'hoejtider', name: 'Højtider' },
-  { slug: 'erhverv', name: 'Erhverv' },
+  { slug: 'erhverv', name: 'Butik og erhverv' },
   { slug: 'have', name: 'Have og sommer' },
 ].map((g) => Object.freeze(g)));
 
@@ -595,9 +593,9 @@ function showcasePackage(db, area, season) {
 
 // ---------- Forsiden ----------
 
-const FRONTPAGE_GROUPS = ['bryllup', 'fest', 'erhverv'];
+const FRONTPAGE_GROUPS = ['hoejtider', 'erhverv', 'have'];
 
-// »Start med en færdig opsætning«: én pakke for hver af grupperne bryllup, fest og erhverv.
+// »Start med en færdig opsætning«: én pakke for hver af grupperne højtider, erhverv og have.
 // Pr. gruppe: pakker med primær anledning i gruppen, fremhævede først, derefter rækkefølge.
 // Undtagelse for erhverv: har galleriet en pakke for indgangen i den aktuelle sæson, vises den.
 // Samme pakke vises aldrig to gange, og en gruppe uden pakker springes over.

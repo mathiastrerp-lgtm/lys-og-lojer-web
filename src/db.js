@@ -283,6 +283,13 @@ function migrate(db) {
   addColumn('inquiries', 'shop_mail_sent', 'INTEGER NOT NULL DEFAULT 0');
   addColumn('inquiry_items', 'note', "TEXT NOT NULL DEFAULT ''");
   addColumn('inquiry_items', 'needs_quote', 'INTEGER NOT NULL DEFAULT 0');
+  // Tilbudsformularen (/tilbud) gemmer sine svar som en besked med disse felter oveni.
+  addColumn('messages', 'kind', "TEXT NOT NULL DEFAULT 'kontakt'"); // 'kontakt' eller 'tilbud'
+  addColumn('messages', 'customer_type', "TEXT NOT NULL DEFAULT ''"); // privat, butik eller erhverv
+  addColumn('messages', 'season', "TEXT NOT NULL DEFAULT ''"); // paaske, halloween, jul eller andet
+  addColumn('messages', 'city', "TEXT NOT NULL DEFAULT ''");
+  addColumn('messages', 'period', "TEXT NOT NULL DEFAULT ''");
+  addColumn('messages', 'image_file', "TEXT NOT NULL DEFAULT ''"); // filnavn i DATA_DIR/tilbud-billeder – ikke offentligt
   // Afsendelsens engangsnøgle: den samme forespørgsel kan kun gemmes én gang, også ved to tryk på »Send forespørgsel«.
   db.exec(`CREATE TABLE IF NOT EXISTS inquiry_tokens (
     token TEXT PRIMARY KEY,

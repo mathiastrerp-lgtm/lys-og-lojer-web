@@ -30,9 +30,9 @@
 
     <aside class="panel find-aside" aria-labelledby="find-hjaelp">
       <h2 id="find-hjaelp">Fandt du ikke det, du ledte efter?</h2>
-      <p>Fortæl, hvad du skal fejre, så viser vi de pakker, der passer – eller skriv til os, så hjælper vi dig videre.</p>
+      <p>Fortæl os, hvor du gerne vil have pyntet op, og hvornår det skal stå klar – så hjælper vi dig med at vælge pynt, der passer til stedet.</p>
       <div class="find-actions">
-        <a class="btn btn-primary" href="/fest">Find pynt til min fest</a>
+        <a class="btn btn-primary" href="/tilbud">Få et tilbud</a>
         <a class="btn btn-ghost" href="/kontakt">Spørg os</a>
       </div>
     </aside>
@@ -53,7 +53,7 @@
       <form class="find-form" role="search" aria-label="<%= query ? 'Søg igen' : 'Søg på siden' %>" method="get" action="/soeg" novalidate>
         <label for="soeg-igen"><%= query ? 'Søg igen' : 'Hvad leder du efter?' %></label>
         <div class="search-field">
-          <input type="search" id="soeg-igen" name="q" value="<%= query %>" placeholder="Søg, fx fotobaggrund" autocomplete="off" enterkeyhint="search">
+          <input type="search" id="soeg-igen" name="q" value="<%= query %>" placeholder="Søg, fx påskehare" autocomplete="off" enterkeyhint="search">
           <button type="submit"><%- include('partials/icon-search') %><span class="visually-hidden">Søg</span></button>
         </div>
       </form>
@@ -82,10 +82,10 @@
     <section class="panel find-more" aria-labelledby="find-hjaelp">
       <div class="find-more-text">
         <h2 id="find-hjaelp">Vil du have hjælp til at vælge?</h2>
-        <p>Fortæl, hvad du skal fejre, så viser vi de pakker, der passer – eller skriv til os, så hjælper vi dig videre.</p>
+        <p>Fortæl os, hvor du gerne vil have pyntet op, og hvornår det skal stå klar – så hjælper vi dig med at vælge pynt, der passer til stedet.</p>
       </div>
       <div class="find-actions">
-        <a class="btn btn-primary" href="/fest">Find pynt til min fest</a>
+        <a class="btn btn-primary" href="/tilbud">Få et tilbud</a>
         <a class="btn btn-ghost" href="/kontakt">Spørg os</a>
       </div>
     </section>

@@ -10,9 +10,9 @@
         <h2>Tekst</h2>
         <div class="field <%= errors.name ? 'has-error' : '' %>"><label for="name">Navn</label><input type="text" id="name" name="name" value="<%= pkg.name %>" required></div>
         <div class="field"><label for="summary">Kort beskrivelse</label><input type="text" id="summary" name="summary" value="<%= pkg.summary %>"></div>
-        <div class="field"><label for="situation">Hvem eller hvad passer den til?</label><input type="text" id="situation" name="situation" value="<%= pkg.situation %>" placeholder="Til haver fra ca. 50 m² og fester for 10–30 gæster"><p class="hint">Vises under navnet, så kunden kan genkende sin egen situation.</p></div>
+        <div class="field"><label for="situation">Hvem eller hvad passer den til?</label><input type="text" id="situation" name="situation" value="<%= pkg.situation %>" placeholder="Til haver og forhaver mod vejen"><p class="hint">Vises under navnet, så kunden kan genkende sin egen situation.</p></div>
         <div class="field"><label for="description">Lang beskrivelse</label><textarea id="description" name="description" rows="5"><%= pkg.description %></textarea></div>
-        <div class="field"><label for="keywords">Søgeord</label><input type="text" id="keywords" name="keywords" value="<%= pkg.keywords %>" placeholder="konfirmationspakke, bordpynt, pynt til otte borde"><p class="hint">Ord, kunden kan finde opsætningen med i søgningen. Adskil dem med komma.</p></div>
+        <div class="field"><label for="keywords">Søgeord</label><input type="text" id="keywords" name="keywords" value="<%= pkg.keywords %>" placeholder="påskepynt, påskehare, forhave"><p class="hint">Ord, kunden kan finde opsætningen med i søgningen. Adskil dem med komma.</p></div>
       </section>
       <section class="admin-card">
         <h2>Passer opsætningen hos dig?</h2>

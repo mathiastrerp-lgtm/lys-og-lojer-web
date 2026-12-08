@@ -198,7 +198,7 @@ function pageTexts(list, choices, company) {
   };
 }
 
-// Linjen med antallet (role="status"): »27 varer« eller »4 varer passer til: Op til 250 kr. · Bryllup · Udendørs«.
+// Linjen med antallet (role="status"): »27 varer« eller »4 varer passer til: Op til 250 kr. · Påske · Udendørs«.
 function statusLine(list, count, active) {
   return {
     count: count ? plural(count, list.one, list.many) : `Ingen ${list.many}`,
