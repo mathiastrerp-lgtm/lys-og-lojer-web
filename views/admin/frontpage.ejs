@@ -1,7 +1,7 @@
 <%- include('_head') %>
 <h1>Forside og anledninger</h1>
 <% if (Object.keys(errors).length) { %><div class="flash flash-error" role="alert"><%= Object.values(errors).join(' ') %></div><% } %>
-<form method="post" enctype="multipart/form-data" action="/admin/forside">
+<form method="post" enctype="multipart/form-data" action="/admin/forside" novalidate>
   <input type="hidden" name="_csrf" value="<%= csrf %>">
   <section class="admin-card">
     <h2>Forsidens store billede</h2>
@@ -43,12 +43,12 @@
 </form>
 
 <div class="section-head" style="margin-top:40px"><h2 style="margin:0">Anledninger</h2><a class="btn btn-ghost btn-small" href="/admin/anledninger/ny">+ Ny anledning</a></div>
-<div class="table-wrap"><table class="table">
-  <thead><tr><th></th><th>Navn</th><th>Gruppe</th><th>Sæson</th><th>Knap</th><th>Synlig</th></tr></thead>
+<div class="table-scroll table-stack" role="region" aria-label="Anledninger" tabindex="0"><table class="table">
+  <thead><tr><th><span class="visually-hidden">Billede</span></th><th>Navn</th><th>Gruppe</th><th>Sæson</th><th>Knap</th><th>Synlig</th></tr></thead>
   <tbody><% occasions.forEach(function (o) { const group = groups.find(function (g) { return g.slug === o.group_slug; }); %>
     <tr><td><% if (o.hero_image) { %><img class="thumb" src="<%= o.hero_image %>" alt=""><% } %></td><td><a href="/admin/anledninger/<%= o.id %>"><strong><%= o.name %></strong></a></td>
-      <td><%= group ? group.name : 'Ingen' %></td>
-      <td><%= o.season_start && o.season_end ? `${o.season_start.split('-').reverse().join('/')} – ${o.season_end.split('-').reverse().join('/')}` : '–' %></td><td><%= o.button_label %></td><td><%= o.active ? 'Ja' : 'Skjult' %></td></tr>
+      <td data-label="Gruppe"><%= group ? group.name : 'Ingen' %></td>
+      <td data-label="Sæson"><%= o.season_start && o.season_end ? `${o.season_start.split('-').reverse().join('/')} – ${o.season_end.split('-').reverse().join('/')}` : '–' %></td><td data-label="Knap"><%= o.button_label %></td><td data-label="Synlig"><%= o.active ? 'Ja' : 'Skjult' %></td></tr>
   <% }) %></tbody>
 </table></div>
 <%- include('_foot') %>

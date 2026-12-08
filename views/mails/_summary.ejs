@@ -3,7 +3,7 @@
 <% view.lines.forEach(function (l) { %>
   <tr>
     <td style="padding:10px 12px 10px 0;border-bottom:1px solid #e6dccb;vertical-align:top"><strong><%= l.title %></strong><% l.details.forEach(function (d) { %><br><span style="font-size:13px;color:#5c675f"><%= d %></span><% }) %></td>
-    <td align="right" style="padding:10px 0;border-bottom:1px solid #e6dccb;vertical-align:top"><% if (l.needsQuote) { %><span style="display:inline-block;padding:2px 8px;border:1px solid #46524b;border-radius:6px;font-size:13px;font-weight:bold"><%= l.price %></span><% } else { %><span style="white-space:nowrap"><%= l.price %></span><% } %></td>
+    <td align="right" style="padding:10px 0;border-bottom:1px solid #e6dccb;vertical-align:top"><% if (l.mark) { %><span style="display:inline-block;padding:2px 8px;border:1px solid #46524b;border-radius:6px;font-size:13px;font-weight:bold;white-space:nowrap"><%= l.price %></span><% } else if (l.needsQuote) { %><span style="font-size:14px;color:#46524b;white-space:nowrap"><%= l.price %></span><% } else { %><span style="white-space:nowrap"><%= l.price %></span><% } %></td>
   </tr>
 <% }) %>
 </table>

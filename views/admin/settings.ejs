@@ -1,7 +1,7 @@
 <%- include('_head') %>
 <h1>Indstillinger</h1>
 <p class="small muted">Tomme felter gemmes tomme. Ved tal og firmanavn gælder standardværdien, når feltet er tomt.</p>
-<form method="post" action="/admin/indstillinger" style="max-width:760px">
+<form method="post" action="/admin/indstillinger" style="max-width:760px" novalidate>
   <input type="hidden" name="_csrf" value="<%= csrf %>">
   <% sections.forEach(function (section) { %>
   <section class="admin-card">

@@ -23,6 +23,8 @@
                   Hele kortet er et link; .card-extra løfter fx en afkrydsning op over linket.
                   .card-compact (cardCompact i skabelonerne) er det lille kort uden tekstlinje og prismærke.
    Fliser         ul.tile-row (+ .tile-row-3 | .tile-row-5) > li > a.tile > .tile-title + .tile-text: store links med pil.
+   Sidehoved      partials/header: logo, .menu-toggle, nav.main-nav og .header-tools (søgning + »Min forespørgsel«).
+                  Rækkefølgen på skærmen er den samme som i html'en (ingen order), så tabulatoren følger det, man ser.
    Søgefelt       .search-field om et søgefelt og dets knap (uden for sidehovedet, fx på forsiden).
    Billedramme    .media (+ .media-4x3 | .media-3x2) til et billede uden for et kort; mærket lægges inde i rammen.
    Mærker         .mark + .mark-inspiration (partials/inspiration-mark) | .mark-quote (»Kræver tilbud«) | .mark-soft.
@@ -34,12 +36,17 @@
    Beskeder       .note + .note-info | .note-success | .note-warning | .note-danger. (.notice = .note-warning.)
                   .flash + .flash-success | .flash-error | .flash-added, evt. med .actions til knapper.
    Formularer     .field (label, felt, .hint, .error) · .has-error på .field · .error-summary øverst i formularen
+                  (med tabindex="-1" og data-error-summary får den fokus fra public/js/site.js, når siden er hentet)
                   fieldset.fieldset > legend · .check (række med afkrydsning eller radioknap) · .check-list
                   .choice-group > label.choice (store valg med radioknap) · .field-number (antal) · .field-inline
                   .row-2 og .row-3 stiller felter ved siden af hinanden · .form-actions til knapperne.
    Tabeller       table.facts-table (th = hvad, td = svar) · table.totals (beløb; tr.total = i alt)
                   .table-scroll (område, der ruller vandret: giv det role="region", aria-label og tabindex="0")
                   table.table (almindelig tabel med hoved).
+                  .table-scroll.table-stack: en liste, hvor hver række bliver et lille kort under 700 px – giv hver celle
+                  efter de to første (billede og navn) data-label="Kolonnens navn".
+                  table.table.table-qty: navn, pris og et antalsfelt; under 520 px står navn og pris over hinanden.
+                  label.check-cell om et flueben i en tabel (44 × 44 px at trykke på).
    Trin           ol.step-list (nummererede trin; + .step-list-row for tre ved siden af hinanden).
                   De tre trin fra forespørgsel til aftale: partials/three-steps.
    Brødkrummer    nav.crumbs > ol > li (sidste li er den aktuelle side).
@@ -269,7 +276,7 @@ p.price-note-block.price-note-example { display: table; }
 
 
 /* ==========================================================================
-   7. Kort og fliser. Kort: billede i 4:3, navn, én linje tekst og pris med prismærke
+   7. Kort og fliser. Kort: billede i 4:3, navn, en kort tekst og pris med prismærke
    ========================================================================== */
 
 .card { position: relative; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--paper); color: inherit; overflow: hidden; transition: border-color .15s, box-shadow .15s; }
@@ -282,7 +289,9 @@ p.price-note-block.price-note-example { display: table; }
 .card-title a, .card h3 a { color: inherit; text-decoration: none; }
 .card-title a::after, .card h3 a::after { content: ''; position: absolute; inset: 0; z-index: 1; }
 .card:hover .card-title a, .card:hover h3 a { color: var(--green); text-decoration: underline; text-decoration-thickness: 1px; }
-.card-text { display: -webkit-box; margin: 0; overflow: hidden; color: var(--ink-soft); font-size: .98rem; line-height: 1.45; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+/* Teksten er en kort beskrivelse og vises hel: på de smalleste kort (fire kolonner) fylder demo-teksterne op til fire linjer.
+   Grænsen er kun et værn mod en meget lang tekst fra admin – kortene i en række er lige høje, og prisen står nederst. */
+.card-text { display: -webkit-box; margin: 0; overflow: hidden; color: var(--ink-soft); font-size: .98rem; line-height: 1.45; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; }
 .card-meta { margin: 0; font-size: .92rem; font-weight: 700; color: var(--ink); }
 .card .price-row { margin-top: auto; padding-top: 10px; }
 .card-cta { margin-top: 4px; font-weight: 700; color: var(--green); }
@@ -324,8 +333,9 @@ p.price-note-block.price-note-example { display: table; }
   .tile-row-5 .tile::after { top: auto; right: auto; left: 20px; bottom: 18px; margin: 0; }
   .tile-row-5 .tile:hover::after { right: auto; left: 24px; }
 }
-/* Linket »Se alle …« til højre for en sektions overskrift. */
+/* Linket »Se alle …« til højre for en sektions overskrift – på linje med overskriftens tekst. */
 .more-link { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; }
+.section-head:has(> .more-link) { align-items: baseline; }
 
 
 /* ==========================================================================
@@ -362,6 +372,9 @@ input[type="text"], input[type="email"], input[type="tel"], input[type="date"], 
 }
 input[type="search"] { -webkit-appearance: none; appearance: none; }
 input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; }
+/* Chrome og Safari holder plads til krydset (»ryd feltet«), også mens feltet er tomt – på en smal skærm klipper det
+   pladsholderens sidste bogstav. Krydset er der stadig, så snart der står noget i feltet. */
+input[type="search"]:placeholder-shown::-webkit-search-cancel-button { display: none; }
 input[type="date"] { display: block; -webkit-appearance: none; appearance: none; }
 input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 input[type="file"] { max-width: 100%; min-height: 44px; font: 400 1rem/1.4 var(--body); }
@@ -379,6 +392,10 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--green); }
 .error-summary ul { margin: 0; padding-left: 20px; }
 .error-summary a { color: var(--danger); font-weight: 700; }
 .error-summary > :last-child { margin-bottom: 0; }
+/* Linkene til felterne står hver for sig og er mindst 44 px høje at trykke på (display: block holder punktet ud for første linje). */
+.error-summary li a { display: block; padding: 10px 0; }
+/* Fejlbeskeden er selv ankeret, formularen kommer tilbage til (#fejl): overskriften over den skal stadig kunne ses. */
+[data-error-summary] { scroll-margin-top: 64px; }
 
 fieldset.fieldset { min-width: 0; margin: 0 0 16px; padding: 0; border: 0; }
 fieldset.fieldset > legend, .choice-group legend, .addons legend { margin-bottom: 8px; padding: 0; font-weight: 700; }
@@ -446,6 +463,42 @@ fieldset.fieldset > legend, .choice-group legend, .addons legend { margin-bottom
 .table td.num, .table th.num { text-align: right; }
 .table .thumb { width: 64px; min-width: 64px; max-width: none; aspect-ratio: 4 / 3; border-radius: 6px; object-fit: cover; }
 
+/* Felter i en tabel er lavere end ellers (stadig 44 px). Talfelter er smalle, men altid brede nok til, at tallet kan læses. */
+.table input[type="text"], .table input[type="number"] { min-height: 44px; padding-top: 8px; padding-bottom: 8px; }
+.table input[type="number"] { width: 4.75rem; padding-left: 6px; padding-right: 6px; text-align: center; }
+/* En afkrydsning alene i en celle: hele fladen på 44 × 44 px kan trykkes. */
+.check-cell { display: grid; place-items: center; width: 44px; height: 44px; margin: -10px 0 -10px -11px; cursor: pointer; }
+
+/* .table-qty: en tabel med et antal-felt pr. række (administrationen: opsætningens indhold). På smalle skærme står navn
+   og pris under hinanden med feltet til højre, så hele rækken kan ses uden at rulle vandret. */
+@media (max-width: 520px) {
+  .table-qty, .table-qty thead, .table-qty tbody { display: block; }
+  .table-qty tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  .table-qty thead tr { background: var(--sand); }
+  .table-qty tbody tr:last-child { border-bottom: 0; }
+  .table-qty th, .table-qty td { display: block; padding: 0; border: 0; }
+  .table-qty tr > :nth-child(1) { grid-column: 1; grid-row: 1; }
+  .table-qty tr > .num:nth-child(2) { grid-column: 1; grid-row: 2; font-size: .9rem; text-align: left; color: var(--muted); }
+  .table-qty thead tr > :nth-child(2) { display: none; } /* prisen står under navnet og forklarer sig selv */
+  .table-qty tr > :nth-child(3) { grid-column: 2; grid-row: 1 / span 2; }
+}
+
+/* .table-stack på området om tabellen: en liste, der er en tabel på store skærme og bliver til ét kort pr. række på små.
+   Første celle er billedet og anden celle navnet; celler med data-label får ledeteksten foran. Tomme celler vises ikke.
+   Links i listen er mindst 44 px høje at trykke på, uden at rækken bliver højere. */
+.table-stack .table a:not(.btn) { position: relative; z-index: 1; display: inline-block; margin: -12px 0; padding: 12px 0; }
+@media (max-width: 700px) {
+  .table-stack { overflow: visible; border: 0; border-radius: 0; background: none; }
+  .table-stack .table, .table-stack tbody { display: block; }
+  .table-stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .table-stack tr { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 0 14px; align-items: center; margin: 0 0 12px; padding: 14px 16px 12px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--paper); }
+  .table-stack .table td, .table-stack .table td.num { display: block; padding: 0; border: 0; text-align: left; }
+  .table-stack .table td:nth-child(2) { margin-bottom: 8px; }
+  .table-stack .table td[data-label] { position: relative; grid-column: 1 / -1; padding: 4px 0 4px 110px; border-top: 1px solid var(--line); }
+  .table-stack td[data-label]::before { content: attr(data-label); position: absolute; left: 0; top: 4px; font-size: .96rem; font-weight: 700; color: var(--ink); }
+  .table-stack .table td[data-label]:empty { display: none; }
+}
+
 /* Navn og værdi i to kolonner. */
 .spec, .kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 18px; margin: 0; }
 .spec dt, .kv dt { font-weight: 700; }
@@ -470,12 +523,15 @@ fieldset.fieldset > legend, .choice-group legend, .addons legend { margin-bottom
 .steps-strip.steps-stacked { grid-template-columns: minmax(0, 1fr); gap: 20px; }
 .steps-strip.steps-stacked > li { padding-left: 56px; padding-top: 0; }
 
-/* Brødkrummer. */
-.crumbs { padding: 16px 0 0; font-size: .92rem; color: var(--muted); }
-.crumbs ol { display: flex; flex-wrap: wrap; gap: 0 4px; margin: 0; padding: 0; list-style: none; }
+/* Brødkrummer. Hvert link er mindst 44 × 44 px at trykke på. Skilletegnet følger punktet før det, så en ny linje
+   aldrig begynder med »›«. Det sidste punkt er siden selv (ikke et link) og må gerne være lavere, når det står på sin egen linje. */
+.crumbs { padding: 10px 0 0; font-size: .92rem; color: var(--muted); }
+.crumbs ol { display: flex; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; }
 .crumbs li { display: inline-flex; align-items: center; min-height: 32px; }
-.crumbs li + li::before { content: '›'; margin: 0 6px 0 2px; color: var(--muted); }
-.crumbs a { color: var(--ink-soft); }
+.crumbs li:not(:last-child)::after { content: '›'; margin: 0 2px; color: var(--muted); }
+.crumbs a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 2px; color: var(--ink-soft); }
+.crumbs li:first-child a { justify-content: flex-start; margin-left: -2px; }
+.crumbs li:last-child { padding-left: 2px; }
 .crumbs a:hover { color: var(--green-dark); }
 
 /* Detaljer, der kan foldes ud. */
@@ -520,7 +576,9 @@ details.details > :not(summary) > :last-child, .faq details > div > :last-child 
 
 /* ==========================================================================
    13. Sidehoved: lyst, med mørk tekst og en tynd sandfarvet streg
-   Mobil: logo, »Min forespørgsel« og menuknap i første række – søgefeltet i sin egen række under.
+   Elementerne står i samme rækkefølge i html'en og på skærmen i alle bredder: logo, »Menu« og menuen, søgning,
+   »Min forespørgsel«. Brug ikke »order« her – så springer fokus rundt, når man går igennem med tabulatoren.
+   Mobil: logo og menuknap i første række – søgefeltet og »Min forespørgsel« i rækken under.
    ========================================================================== */
 
 .site-header { position: relative; z-index: 50; border-bottom: 1px solid var(--line); background: var(--paper); }
@@ -531,23 +589,31 @@ details.details > :not(summary) > :last-child, .faq details > div > :last-child 
 .logo svg { flex: none; width: 32px; height: 32px; }
 .logo em { font-style: italic; font-weight: 500; color: var(--green); }
 
-.cart-link { order: 2; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border-radius: var(--radius); background: var(--green-soft); color: var(--ink); font-weight: 700; text-decoration: none; white-space: nowrap; transition: background-color .15s; }
-.cart-link:hover { background: var(--sand); color: var(--ink); }
-.cart-link[aria-current="page"] { box-shadow: inset 0 0 0 1.5px var(--green); }
-.cart-link svg { flex: none; width: 22px; height: 22px; color: var(--green); }
-
-.menu-toggle { order: 3; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--paper); color: var(--ink); font: 700 .98rem/1 var(--body); cursor: pointer; }
+.menu-toggle { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--paper); color: var(--ink); font: 700 .98rem/1 var(--body); cursor: pointer; }
 .menu-toggle svg { width: 18px; height: 18px; }
 .menu-toggle[aria-expanded="true"] { border-color: var(--ink); background: var(--sand); }
 html:not(.js) .menu-toggle { display: none; } /* uden JavaScript står menuen altid fremme */
 
-.site-search { position: relative; order: 4; flex: 0 0 100%; }
+.main-nav { flex: 0 0 100%; }
+.main-nav ul { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.main-nav a { display: flex; align-items: center; min-height: 48px; color: var(--ink); font-weight: 700; text-decoration: none; }
+.main-nav a:hover { color: var(--green); }
+
+/* Søgning og »Min forespørgsel« følges ad: i deres egen række på mobil, til højre i logoets række på større skærme. */
+.header-tools { display: flex; flex: 0 0 100%; align-items: center; gap: 10px; min-width: 0; }
+
+.site-search { position: relative; flex: 1 1 auto; min-width: 0; }
 .site-search input { padding-right: 52px; }
 /* Knappen fylder hele feltets højde (mindst 44 px at trykke på); den gennemsigtige kant holder farven inden for feltets ramme. */
 .site-search button { position: absolute; right: 0; top: 0; bottom: 0; display: grid; place-items: center; width: 48px; padding: 0; border: 2px solid transparent; border-radius: var(--radius); background-color: transparent; background-clip: padding-box; color: var(--ink); cursor: pointer; }
 .site-search button:hover { background-color: var(--sand); }
 .site-search button:focus-visible { outline-offset: -3px; }
 .site-search button svg { width: 20px; height: 20px; }
+
+.cart-link { display: inline-flex; flex: none; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border-radius: var(--radius); background: var(--green-soft); color: var(--ink); font-weight: 700; text-decoration: none; white-space: nowrap; transition: background-color .15s; }
+.cart-link:hover { background: var(--sand); color: var(--ink); }
+.cart-link[aria-current="page"] { box-shadow: inset 0 0 0 1.5px var(--green); }
+.cart-link svg { flex: none; width: 22px; height: 22px; color: var(--green); }
 
 /* Samme felt uden for sidehovedet (forsidens søgning): .search-field om feltet og knappen. */
 .search-field { position: relative; }
@@ -557,47 +623,78 @@ html:not(.js) .menu-toggle { display: none; } /* uden JavaScript står menuen al
 .search-field button:focus-visible { outline-offset: -3px; }
 .search-field button svg { width: 20px; height: 20px; }
 
-.main-nav { order: 5; flex: 0 0 100%; }
-.main-nav ul { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
-.main-nav a { display: flex; align-items: center; min-height: 48px; color: var(--ink); font-weight: 700; text-decoration: none; }
-.main-nav a:hover { color: var(--green); }
-
 @media (max-width: 1179.98px) {
   .main-nav li + li a { border-top: 1px solid var(--line); }
   .main-nav a[aria-current="page"] { padding-left: 12px; box-shadow: inset 3px 0 0 var(--green); color: var(--green); }
-  /* Med JavaScript er menuen foldet sammen, til der trykkes på »Menu«; så lægger den sig under sidehovedet. */
+  /* Med JavaScript er menuen foldet sammen, til der trykkes på »Menu«. På mobil folder den sig ud lige under knappens
+     række og skubber søgefeltet ned – så står den på skærmen samme sted som i tabulatorrækkefølgen. */
   .js .main-nav { display: none; }
-  .js .main-nav.open { position: absolute; left: 0; right: 0; top: 100%; display: block; padding: 4px var(--gutter) 10px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--paper); box-shadow: 0 14px 24px rgba(31, 42, 37, .10); }
+  .js .main-nav.open { display: block; margin-top: -2px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 }
 @media (max-width: 559.98px) {
-  /* På smalle skærme vises kun ikonet og antallet; teksten læses stadig op. */
+  /* På telefoner står navnet med lille skrift under ikonet, så søgefeltet beholder pladsen til hele sin pladsholder.
+     Antallet sidder i hjørnet, så knappen er lige bred med og uden noget i forespørgslen. */
+  .cart-link { position: relative; flex-direction: column; justify-content: center; gap: 2px; min-width: 48px; min-height: 48px; padding: 5px 8px 4px; font-size: .7rem; line-height: 1.1; }
+  .cart-link svg { width: 20px; height: 20px; }
+  .cart-link .badge { position: absolute; top: -6px; right: -6px; min-width: 22px; height: 22px; padding: 0 6px; box-shadow: 0 0 0 2px var(--paper); font-size: .78rem; }
+}
+@media (max-width: 379.98px) {
+  /* Smalle telefoner: lidt mindre logo og lidt mindre luft. */
+  .header-inner { gap: 8px; }
+  .header-tools { gap: 8px; }
+  .logo { gap: 7px; font-size: 1.18rem; }
+  .logo svg { width: 28px; height: 28px; }
+}
+@media (max-width: 374.98px) {
+  /* Under 375 px (360 px er en almindelig telefonbredde): mindre luft i søgefeltet og om navnet under ikonet,
+     så både navnet »Min forespørgsel« og hele pladsholderen i søgefeltet kan være der. */
+  .site-search input { padding-left: 12px; padding-right: 44px; }
+  .site-search button { width: 44px; }
+  .cart-link { padding-left: 4px; padding-right: 4px; }
+}
+@media (max-width: 359.98px) {
+  /* De smalleste (320 px): kun ikonet og antallet ved »Min forespørgsel« (navnet læses stadig op) – ellers kan
+     pladsholderen i søgefeltet ikke være der. */
   .cart-label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 }
-@media (min-width: 760px) {
-  /* Fra tablet og op ligger søgefeltet i samme række som logoet, og sidehovedet bliver stående øverst. */
+@media (min-width: 820px) {
+  /* Fra tablet og op står alt i én række – logo, »Menu«, søgning og »Min forespørgsel« – og sidehovedet bliver stående øverst.
+     Først fra 820 px er der plads til hele pladsholderen »Søg, fx fotobaggrund«, også når antallet står ved »Min forespørgsel«. */
   html { scroll-padding-top: 92px; }
   .js .site-header { position: sticky; top: 0; }
   .header-inner { gap: 10px 16px; min-height: 68px; padding-top: 10px; padding-bottom: 10px; }
   .logo { margin-right: 0; font-size: 1.45rem; }
   .logo svg { width: 36px; height: 36px; }
-  .site-search { order: 2; flex: 1 1 240px; max-width: 440px; margin-inline: auto; }
+  .header-tools { flex: 1 1 0; gap: 16px; }
+  /* Feltet må blive smalt (160 px), før noget falder ned på en ny række. */
+  .site-search { flex: 1 1 160px; max-width: 440px; margin-inline: auto; }
   .site-search input { min-height: 44px; padding-top: 9px; padding-bottom: 9px; }
-  .cart-link { order: 3; padding: 0 14px; }
-  .menu-toggle { order: 4; }
+  .cart-link { padding: 0 14px; }
+  /* Uden JavaScript står menuen fremme som en række links mellem logoet og søgningen. */
+  html:not(.js) .main-nav ul { flex-direction: row; flex-wrap: wrap; gap: 0 24px; }
+  html:not(.js) .main-nav li + li a { border-top: 0; }
+  html:not(.js) .main-nav a[aria-current="page"] { padding-left: 0; box-shadow: none; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 7px; }
+  html:not(.js) .site-search { margin-left: 0; }
+}
+@media (min-width: 820px) and (max-width: 1179.98px) {
+  /* Her lægger den åbne menu sig hen over siden lige under sidehovedet, så søgning og »Min forespørgsel« bliver i deres række. */
+  .js .main-nav.open { position: absolute; left: 0; right: 0; top: 100%; margin-top: 0; padding: 4px var(--gutter) 10px; background: var(--paper); box-shadow: 0 14px 24px rgba(31, 42, 37, .10); }
 }
 @media (min-width: 1180px) {
   /* Bred skærm: logo, menu, søgning og »Min forespørgsel« i én række. */
-  .header-inner { flex-wrap: nowrap; gap: 16px; min-height: 72px; padding-top: 0; padding-bottom: 0; }
+  /* Luften er afstemt, så hele pladsholderen »Søg, fx fotobaggrund« kan læses, også når antallet står ved »Min forespørgsel«. */
+  .header-inner { flex-wrap: nowrap; gap: 12px; min-height: 72px; padding-top: 0; padding-bottom: 0; }
   .menu-toggle { display: none; }
-  .main-nav { order: 0; flex: 0 0 auto; margin-right: auto; }
-  .main-nav ul { flex-direction: row; }
-  .main-nav a { min-height: 44px; padding: 0 9px; border-radius: var(--radius-sm); white-space: nowrap; }
+  .main-nav { flex: 0 0 auto; margin-right: auto; }
+  .main-nav ul, html:not(.js) .main-nav ul { flex-direction: row; flex-wrap: nowrap; gap: 0; }
+  .main-nav a { min-height: 44px; padding: 0 8px; border-radius: var(--radius-sm); white-space: nowrap; }
   .main-nav a:hover { background: var(--cream); }
   .main-nav a[aria-current="page"] { color: var(--green); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 7px; }
-  .site-search { order: 0; flex: 0 1 236px; min-width: 200px; margin-inline: 0; }
-  .site-search input { padding-left: 12px; padding-right: 46px; }
+  .header-tools { flex: 0 1 auto; gap: 12px; }
+  .site-search { flex: 0 1 240px; min-width: 200px; max-width: none; margin-inline: 0; }
+  .site-search input { padding-left: 12px; padding-right: 44px; }
   .site-search button { width: 44px; }
-  .cart-link { order: 0; }
+  .cart-link { padding: 0 12px; }
 }
 
 
@@ -621,6 +718,7 @@ html:not(.js) .menu-toggle { display: none; } /* uden JavaScript står menuen al
 .site-footer ul { display: grid; margin: 0; padding: 0; list-style: none; }
 .site-footer nav a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
 .site-footer nav a:hover { text-decoration: underline; }
+.site-footer .footer-contact { margin-top: 12px; } /* også når taglinen er tom */
 .footer-contact a:not(.btn) { display: inline-flex; align-items: center; min-height: 44px; }
 .footer-label { display: inline-block; min-width: 4.6em; font-size: .88rem; font-weight: 700; }
 .footer-bottom { margin: 32px 0 0; padding-top: 18px; border-top: 1px solid rgba(251, 246, 238, .22); font-size: .9rem; } /* creme streg, 22 % */
@@ -676,8 +774,10 @@ html:not(.js) .menu-toggle { display: none; } /* uden JavaScript står menuen al
   .season-intro { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(20px, 3vw, 36px); }
   .season-intro-text { grid-template-columns: minmax(0, 1fr); }
   .season-media { aspect-ratio: 16 / 9; }
+  /* Fire små kort på række allerede på tablet – ellers bliver båndet højere end resten af siden. */
+  .season-items { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
-@media (min-width: 900px) { .season-items { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; } }
+@media (min-width: 900px) { .season-items { gap: 20px; } }
 
 
 /* ==========================================================================
@@ -868,7 +968,8 @@ html:not(.js) .menu-toggle { display: none; } /* uden JavaScript står menuen al
 .contact-more a { display: inline-flex; align-items: center; min-height: 44px; }
 
 /* Fejlsiden. */
-.error-page { padding: clamp(40px, 8vw, 88px) 0 clamp(16px, 4vw, 40px); }
+/* Kun luft over og under: siderne har .wrap's egen luft (ellers står teksten helt ude i kanten på mobil). */
+.error-page { padding-top: clamp(40px, 8vw, 88px); }
 .error-page .error-links { margin: 28px 0 0; padding: 18px 0 0; border-top: 1px solid var(--line); }
 .error-links ul { display: flex; flex-wrap: wrap; gap: 0 24px; margin: 0; padding: 0; list-style: none; }
 .error-links a { display: inline-flex; align-items: center; min-height: 44px; }
@@ -909,6 +1010,9 @@ body.admin { background: var(--cream); }
 .log { margin: 0; padding: 0; font-size: .92rem; list-style: none; }
 .log li { padding: 6px 0; border-bottom: 1px solid var(--line); }
 .login-box { max-width: 420px; margin: 60px auto; }
+/* Det, der kan foldes ud i en formular (fx »Antal og ekstra borde« under et tilvalg): 44 px at trykke på. */
+.admin-main details:not(.details) > summary { padding: 11px 0; cursor: pointer; }
+.admin-main details:not(.details) > summary:focus-visible { border-radius: 4px; }
 
 
 /* ==========================================================================

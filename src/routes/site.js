@@ -37,6 +37,29 @@ function seasonHighlights(d, season, picks) {
   ].slice(0, 4);
 }
 
+// Sæsonens billede har ikke sit eget beskrivelsesfelt i admin. Er det samme fil som et beskrevet billede i kataloget
+// (en pakke, en guide eller et produktbillede), bruges den beskrivelse – ellers en kort, almindelig dansk tekst.
+function seasonImageAlt(d, season) {
+  const row = d.get(`SELECT alt FROM (
+      SELECT image_alt AS alt, 1 AS rang, id FROM packages WHERE image_url = :url AND TRIM(image_alt) != ''
+      UNION ALL SELECT image_alt, 2, id FROM guides WHERE image_url = :url AND TRIM(image_alt) != ''
+      UNION ALL SELECT alt, 3, id FROM product_images WHERE url = :url AND TRIM(alt) != ''
+    ) ORDER BY rang, id LIMIT 1`, { url: season.hero_image });
+  return row ? row.alt : `Eksempel på pynt til ${season.name.toLowerCase()}`;
+}
+
+// Billedbeskrivelser på en side, hvor samme billedfil kan stå flere steder (på forsiden fx sæsonens billede og pakkens kort
+// lige efter): første gang får billedet sin beskrivelse, en gentagelse er ren pynt og får alt="" (designbeskrivelsens afsnit 2).
+// Funktionen kaldes i den rækkefølge, billederne står på siden.
+function describeOnce() {
+  const shown = new Set();
+  return (url, alt) => {
+    if (shown.has(url)) return '';
+    shown.add(url);
+    return alt;
+  };
+}
+
 // Det, kontaktsiden skal bruge – både når den vises første gang, og når formularen kommer tilbage med fejl.
 function contactPage(res, { values = {}, errors = {}, sent = false } = {}) {
   // Emnet fra adressen står øverst på listen, når det ikke er et af de faste.
@@ -64,12 +87,19 @@ module.exports = function siteRoutes() {
       picks,
       budgets: catalog.frontpageBudgets(d),
       season,
+      seasonAlt: season && season.hero_image ? seasonImageAlt(d, season) : '',
       seasonItems: seasonHighlights(d, season, picks),
       groups: catalog.listGroups(d),
       guides: catalog.listGuides(d, { limit: 3 }),
+      altOnce: describeOnce(),
       metaDescription: 'Lej dekorationer til fest og erhverv hos Lys og Løjer i Roskilde. Find en færdig pakke, eller lej pynten enkeltvis, og send en uforpligtende forespørgsel.',
     });
   });
+
+  // ---------- Adresser, der sender videre ----------
+  // Pakkerne ligger på /opsaetninger. /pakker er det, man gætter på ud fra menuen, og sender videre dertil (afsnit 5.4) –
+  // et filter i adressen (?gruppe=…) følger med.
+  r.get('/pakker', (req, res) => res.redirect(301, `/opsaetninger${req.url.slice('/pakker'.length)}`));
 
   // ---------- Information ----------
   // Den gamle adresse sender videre.
@@ -108,7 +138,9 @@ module.exports = function siteRoutes() {
       const errors = {};
       if (!values.name) errors.name = 'Skriv dit navn.';
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) errors.email = 'Skriv en gyldig mailadresse, fx navn@mail.dk.';
-      if (values.message.length < 5) errors.message = 'Skriv kort, hvad vi kan hjælpe med.';
+      // En tom besked og en besked på et par tegn får hver sin tekst: »Skriv kort« giver ikke mening for den, der lige har skrevet »Hej«.
+      if (!values.message) errors.message = 'Skriv kort, hvad vi kan hjælpe med.';
+      else if (values.message.length < 5) errors.message = 'Skriv lidt mere om, hvad vi kan hjælpe med.';
       if (req.body.website) errors.form = 'Beskeden kunne ikke sendes.';
       if (Object.keys(errors).length) return contactPage(res.status(422), { values, errors });
       db(req).run('INSERT INTO messages (name, email, phone, topic, message) VALUES (:name, :email, :phone, :topic, :message)', values);

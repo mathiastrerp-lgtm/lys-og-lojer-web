@@ -2,10 +2,11 @@
     Valgfrit: cardHeading: 'h2' (når kortet står lige under sidens h1), cardHref (fx pakkens adresse med ?borde=10), cardNote (en ekstra linje),
     cardEyebrow (en lille linje over navnet, fx gruppen »Bryllup«),
     cardCompact: true (lille kort uden tekstlinje og uden prismærke – så skal rækken af kort have ét fælles prismærke:
-    include('partials/price-note', { block: true })). %>
+    include('partials/price-note', { block: true })).
+    Har siden en altOnce (forsiden), er billedet kun beskrevet første gang, filen vises – en gentagelse er ren pynt med alt="". %>
 <% const H = locals.cardHeading === 'h2' ? 'h2' : 'h3'; const compact = !!locals.cardCompact; const line = pk.situation || pk.summary; %>
 <article class="card card-package<%= compact ? ' card-compact' : '' %>">
-  <div class="card-img"><% if (pk.image) { %><img src="<%= pk.image.url %>" alt="<%= pk.imageAlt %>" loading="lazy" width="600" height="450"><%- include('inspiration-mark', { image: pk.image }) %><% } %></div>
+  <div class="card-img"><% if (pk.image) { %><img src="<%= pk.image.url %>" alt="<%= locals.altOnce ? altOnce(pk.image.url, pk.imageAlt) : pk.imageAlt %>" loading="lazy" width="600" height="450"><%- include('inspiration-mark', { image: pk.image }) %><% } %></div>
   <div class="card-body">
     <% if (locals.cardEyebrow) { %><p class="card-eyebrow"><%= cardEyebrow %></p><% } %>
     <<%= H %> class="card-title"><a href="<%= locals.cardHref || pk.url %>"><%= pk.name %></a></<%= H %>>

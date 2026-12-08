@@ -281,6 +281,11 @@ function migrate(db) {
   addColumn('inquiries', 'shop_mail_sent', 'INTEGER NOT NULL DEFAULT 0');
   addColumn('inquiry_items', 'note', "TEXT NOT NULL DEFAULT ''");
   addColumn('inquiry_items', 'needs_quote', 'INTEGER NOT NULL DEFAULT 0');
+  // Afsendelsens engangsnøgle: den samme forespørgsel kan kun gemmes én gang, også ved to tryk på »Send forespørgsel«.
+  db.exec(`CREATE TABLE IF NOT EXISTS inquiry_tokens (
+    token TEXT PRIMARY KEY,
+    inquiry_id INTEGER NOT NULL REFERENCES inquiries(id) ON DELETE CASCADE
+  )`);
 }
 
 module.exports = { openDb };

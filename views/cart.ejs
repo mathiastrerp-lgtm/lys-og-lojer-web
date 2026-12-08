@@ -11,8 +11,10 @@
   };
 %>
 <div class="wrap fq">
-  <%- include('partials/steps') %>
+  <%- include('partials/steps', { I: I }) %>
   <h1>Min forespørgsel</h1>
+  <%# Noget er taget ud af forespørgslen, fordi det ikke længere kan lejes – det skal kunden have at vide. %>
+  <% if (locals.notice) { %><p class="fq-notice fq-removed" role="status"><%= notice %></p><% } %>
 
   <% if (empty) { %>
     <section class="fq-empty" aria-labelledby="tom-titel">
@@ -49,13 +51,14 @@
           <h2 id="valg-titel"><%= I ? 'Jeres' : 'Dine' %> valg</h2>
           <ul class="fq-lines">
             <% resolved.lines.forEach(function (l) { %>
-              <li class="fq-line" data-fq-line data-price="<%= l.needsQuote ? 0 : l.item.price %>" data-incl="<%= l.item.included_days %>" data-extra="<%= l.item.extra_day_price %>" data-qty="<%= l.quantity %>">
+              <li class="fq-line" data-fq-line data-key="<%= l.kind %>_<%= l.id %>" data-price="<%= l.needsQuote ? 0 : l.item.price %>" data-incl="<%= l.item.included_days %>" data-extra="<%= l.item.extra_day_price %>" data-qty="<%= l.quantity %>">
                 <% if (l.image) { %><img class="fq-line-img" src="<%= l.image.url %>" alt="" width="96" height="72" loading="lazy"><% } else { %><span class="fq-line-img" aria-hidden="true"></span><% } %>
                 <div class="fq-line-body">
                   <h3 class="fq-line-name"><a href="<%= l.url %>"><%= l.name %></a></h3>
                   <p class="fq-line-meta"><%= l.kind === 'package' ? 'Pakke' : 'Enkelt vare' %> · <span data-fq-unit><%= l.unitText %></span><% if (l.needsPower) { %> · kræver strøm<% } %></p>
                   <% if (l.kind === 'package') { %><p class="fq-line-meta">Indeholder: <%= l.components.map(function (c) { return (c.quantity > 1 ? c.quantity + ' × ' : '') + c.name; }).join(', ') %></p><% } %>
-                  <% if (l.busy) { %><p class="fq-busy" data-fq-busy><%= l.busy %></p><% } %>
+                  <%# Står her altid, så scriptet kan vise og skjule beskeden, når antallet ændres. %>
+                  <p class="fq-busy" data-fq-busy<%- l.busy ? '' : ' hidden' %>><%= l.busy %></p>
                   <div class="fq-line-controls">
                     <label class="visually-hidden" for="qty_<%= l.kind %>_<%= l.id %>">Antal af <%= l.name %></label>
                     <select id="qty_<%= l.kind %>_<%= l.id %>" name="qty_<%= l.kind %>_<%= l.id %>" data-fq-qty>
@@ -83,6 +86,10 @@
               </li>
             <% } %>
           </ul>
+          <%# Prismærket står ved beløbene – også her, hvor de står langt fra »Overblik« på en smal skærm. %>
+          <% if (resolved.hasPriced) { %><%- include('partials/price-note', { block: true }) %><% } %>
+          <%# Scriptet gemmer et ændret antal i baggrunden og siger her, at det er sket (læses op af skærmlæsere). %>
+          <p class="visually-hidden" role="status" data-fq-saved data-ok="Antal og priser er opdateret." data-fail="Antallet kunne ikke gemmes lige nu. Det gemmes, når du trykker på Fortsæt."></p>
           <div class="fq-line-foot">
             <% if (resolved.hasLines) { %><button class="btn btn-ghost btn-small" type="submit" name="action" value="update" data-fq-nojs>Opdater antal og priser</button><% } %>
             <p class="fq-more">Tilføj mere: <a href="/opsaetninger">pakker</a> eller <a href="/pynt">enkelte varer</a></p>

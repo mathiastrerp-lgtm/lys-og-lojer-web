@@ -1,8 +1,8 @@
 <%- include('_head') %>
-<p><a href="/admin/pakker">← Alle opsætninger</a></p>
+<p><a class="btn-link" href="/admin/pakker">← Alle opsætninger</a></p>
 <h1><%= pkg.id ? pkg.name : 'Ny opsætning' %></h1>
 <% if (Object.keys(errors).length) { %><div class="flash flash-error" role="alert"><%= Object.values(errors).join(' ') %></div><% } %>
-<form method="post" enctype="multipart/form-data" action="<%= pkg.id ? `/admin/pakker/${pkg.id}` : '/admin/pakker/ny' %>">
+<form method="post" enctype="multipart/form-data" action="<%= pkg.id ? `/admin/pakker/${pkg.id}` : '/admin/pakker/ny' %>" novalidate>
   <input type="hidden" name="_csrf" value="<%= csrf %>">
   <div class="admin-grid">
     <div>
@@ -25,12 +25,12 @@
       <section class="admin-card <%= errors.items ? 'has-error' : '' %>">
         <h2>Indhold</h2>
         <p class="small muted">Skriv hvor mange af hvert produkt, opsætningen indeholder. Lad feltet stå tomt for produkter, der ikke er med.</p>
-        <div class="table-wrap" style="box-shadow:none"><table class="table">
+        <div class="table-wrap" style="box-shadow:none"><table class="table table-qty">
           <thead><tr><th>Produkt</th><th class="num">Enkeltpris</th><th class="num" style="width:110px">Antal</th></tr></thead>
           <%# Samme produkt står under både Indhold og Tilvalg. aria-label giver hvert felt sit eget navn for skærmlæsere. %>
           <tbody><% products.forEach(function (p) { const it = pkg.items.find(function (i) { return i.id === p.id; }); %>
             <tr><td><label for="qty_<%= p.id %>"><%= p.name %></label><% if (!p.active) { %> <span class="small muted">(skjult)</span><% } %></td><td class="num"><%= p.priceText %></td>
-              <td class="num"><input type="number" id="qty_<%= p.id %>" name="qty_<%= p.id %>" min="0" max="100" value="<%= it ? it.quantity : '' %>" aria-label="<%= p.name %> – antal i opsætningen" style="min-height:42px"></td></tr>
+              <td class="num"><input type="number" id="qty_<%= p.id %>" name="qty_<%= p.id %>" min="0" max="100" value="<%= it ? it.quantity : '' %>" aria-label="<%= p.name %> – antal i opsætningen"></td></tr>
           <% }) %></tbody>
         </table></div>
       </section>
@@ -47,15 +47,15 @@
         <div class="table-wrap" style="box-shadow:none"><table class="table">
           <thead><tr><th style="width:60px">Med</th><th>Produkt og tekst</th></tr></thead>
           <tbody><% products.forEach(function (p) { const a = addons.get(p.id); %>
-            <tr><td><input type="checkbox" id="addon_<%= p.id %>" name="addon_<%= p.id %>" value="1" <%= a ? 'checked' : '' %> aria-label="<%= p.name %> – med som tilvalg" style="width:22px;height:22px"></td>
+            <tr><td><label class="check-cell"><input type="checkbox" id="addon_<%= p.id %>" name="addon_<%= p.id %>" value="1" <%= a ? 'checked' : '' %> aria-label="<%= p.name %> – med som tilvalg" style="width:22px;height:22px"></label></td>
               <td><label for="addon_<%= p.id %>"><strong><%= p.name %></strong></label> <span class="small muted">· <%= p.priceText %><% if (!p.active) { %> · skjult<% } %></span>
-                <input type="text" name="addon_label_<%= p.id %>" value="<%= a ? a.label : '' %>" placeholder="Tilføj <%= p.name.toLowerCase() %>" aria-label="Tekst til kunden – <%= p.name %>" style="min-height:42px">
+                <input type="text" name="addon_label_<%= p.id %>" value="<%= a ? a.label : '' %>" placeholder="Tilføj <%= p.name.toLowerCase() %>" aria-label="Tekst til kunden – <%= p.name %>">
                 <details <%= a ? 'open' : '' %>>
                   <summary class="small">Antal og ekstra borde</summary>
                   <div class="row-2">
-                    <div class="field"><label class="small" for="addon_qty_<%= p.id %>">Antal pr. valg</label><input type="number" id="addon_qty_<%= p.id %>" name="addon_qty_<%= p.id %>" min="1" max="100" value="<%= a ? a.quantity : 1 %>" aria-label="Antal pr. valg – <%= p.name %>" style="min-height:42px"></div>
-                    <div class="field"><label class="small" for="addon_tables_<%= p.id %>">Dækker ekstra borde</label><input type="number" id="addon_tables_<%= p.id %>" name="addon_tables_<%= p.id %>" min="0" max="40" value="<%= a ? a.adds_tables : 0 %>" aria-label="Dækker ekstra borde – <%= p.name %>" style="min-height:42px"></div>
-                    <div class="field"><label class="small" for="addon_max_<%= p.id %>">Kan vælges op til</label><input type="number" id="addon_max_<%= p.id %>" name="addon_max_<%= p.id %>" min="1" max="40" value="<%= a ? a.max_count : 1 %>" aria-label="Kan vælges op til – <%= p.name %>" style="min-height:42px"></div>
+                    <div class="field"><label class="small" for="addon_qty_<%= p.id %>">Antal pr. valg</label><input type="number" id="addon_qty_<%= p.id %>" name="addon_qty_<%= p.id %>" min="1" max="100" value="<%= a ? a.quantity : 1 %>" aria-label="Antal pr. valg – <%= p.name %>"></div>
+                    <div class="field"><label class="small" for="addon_tables_<%= p.id %>">Dækker ekstra borde</label><input type="number" id="addon_tables_<%= p.id %>" name="addon_tables_<%= p.id %>" min="0" max="40" value="<%= a ? a.adds_tables : 0 %>" aria-label="Dækker ekstra borde – <%= p.name %>"></div>
+                    <div class="field"><label class="small" for="addon_max_<%= p.id %>">Kan vælges op til</label><input type="number" id="addon_max_<%= p.id %>" name="addon_max_<%= p.id %>" min="1" max="40" value="<%= a ? a.max_count : 1 %>" aria-label="Kan vælges op til – <%= p.name %>"></div>
                   </div>
                 </details></td></tr>
           <% }) %></tbody>
@@ -104,6 +104,6 @@
   </div>
 </form>
 <% if (pkg.id) { %>
-<form method="post" action="/admin/pakker/<%= pkg.id %>/slet" style="margin-top:24px"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-danger btn-small" type="submit">Slet opsætning</button></form>
+<form method="post" action="/admin/pakker/<%= pkg.id %>/slet" style="margin-top:24px" novalidate><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-danger btn-small" type="submit">Slet opsætning</button></form>
 <% } %>
 <%- include('_foot') %>

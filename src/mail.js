@@ -11,7 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const ejs = require('ejs');
 const nodemailer = require('nodemailer');
-const { priceNoteBlock } = require('./catalog');
+const { priceNoteBlock, PRICE_ON_REQUEST } = require('./catalog');
 const { summaryFromInquiry } = require('./inquiries');
 const { kr, plural } = require('./format');
 
@@ -28,6 +28,9 @@ const MAIL_RE = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 // Alt, der ender i en mails hoved (emne, navn, adresse), holdes på én linje.
 const oneLine = (v) => String(v ?? '').replace(/[\r\n]+/g, ' ').trim();
 
+// Så længe venter vi på mailserveren (millisekunder). Uden grænser venter nodemailer i minutter på en server, der ikke svarer.
+const SMTP_TIMEOUTS = Object.freeze({ dnsTimeout: 5000, connectionTimeout: 5000, greetingTimeout: 5000, socketTimeout: 10000 });
+
 // Med SMTP_HOST sat sendes der rigtige mails. Ellers gemmes de som filer – transportlaget er så mærket med outbox = true.
 function createTransport({ outboxDir }) {
   if (process.env.SMTP_HOST) {
@@ -36,6 +39,7 @@ function createTransport({ outboxDir }) {
       port: Number(process.env.SMTP_PORT || 587),
       secure: process.env.SMTP_SECURE === 'true',
       auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined,
+      ...SMTP_TIMEOUTS,
     });
   }
   const transport = nodemailer.createTransport({ streamTransport: true, buffer: true, newline: 'unix' });
@@ -80,7 +84,13 @@ function testModeNote(status) {
   if (missing.length === 1 && missing[0] === 'modtager') {
     return `${what} Kunderne får deres mails, men I får ingen mail om nye forespørgsler og beskeder – se dem her i administrationen.`;
   }
-  const outbox = missing.includes('mailserver') ? ' Uden mailserver gemmes mails som filer i mappen outbox.' : '';
+  // Uden mailserver skrives de mails, der kan dannes, i mappen outbox. Uden afsender kan ingen mail dannes; uden modtager kun kundernes.
+  let outbox = '';
+  if (missing.includes('mailserver') && !missing.includes('afsender')) {
+    outbox = missing.includes('modtager')
+      ? ' Mails til kunderne gemmes i stedet som filer i mappen outbox.'
+      : ' Mails gemmes i stedet som filer i mappen outbox.';
+  }
   return `${what} Forespørgsler og beskeder gemmes, men der sendes ingen mails.${outbox}`;
 }
 
@@ -96,14 +106,20 @@ function mailView(inquiry, settings, kind) {
   const summary = summaryFromInquiry(inquiry, { settings });
   const t = summary.totals;
   const fromTeam = kind === 'offer' || kind === 'confirmed';
-  // I et tilbud og en bekræftelse er prisen på en linje uden fast pris en del af det, teamet har skrevet.
-  const quoteText = !fromTeam ? 'Kræver tilbud' : inquiry.final_total != null ? 'Indgår i den samlede pris' : 'Se vores besked';
+  // I et tilbud og en bekræftelse er prisen på en linje uden fast pris en del af det, teamet har skrevet:
+  // den samlede pris eller beskeden. Har teamet ingen af delene skrevet, henvises der ikke til en besked, der ikke findes.
+  const quoteText = !fromTeam ? 'Kræver tilbud'
+    : inquiry.final_total != null ? 'Indgår i den samlede pris'
+      : String(inquiry.customer_note || '').trim() ? 'Se vores besked' : PRICE_ON_REQUEST;
   const lines = summary.lines.map((l) => ({
     title: `${l.kind === 'agreement' ? '' : `${l.quantity} × `}${l.name}`,
     price: l.needsQuote ? quoteText : l.priceText,
     needsQuote: l.needsQuote,
+    // »Kræver tilbud« står som et mærke; teamets henvisning til beskeden eller den samlede pris er almindelig tekst.
+    mark: l.needsQuote && !fromTeam,
     details: [
-      l.kind === 'agreement' ? `Forslag til virksomhed · ${l.note}` : '',
+      // I bekræftelsen er forslaget blevet til en aftale – dér står kun, hvad den omfatter.
+      l.kind === 'agreement' ? (kind === 'confirmed' ? l.note : `Forslag til virksomhed · ${l.note}`) : '',
       !l.needsQuote && l.unitText ? l.unitText : '',
       l.contents ? `Indeholder: ${l.contents}` : '',
     ].filter(Boolean),
@@ -119,7 +135,8 @@ function mailView(inquiry, settings, kind) {
   const prices = [];
   if (t.hasPriced) {
     const note = t.days ? `for ${plural(t.days, 'dag', 'dage')}` : t.undated && !fromTeam ? OPEN_PERIOD : '';
-    prices.push({ label: 'Leje i alt', note, value: kr(t.subtotal), strong: !fromTeam });
+    // Uden kendt dato er lejen en »fra«-pris, når ekstra dage koster ekstra – som på oversigten.
+    prices.push({ label: 'Leje i alt', note, value: `${t.from ? 'fra ' : ''}${kr(t.subtotal)}`, strong: !fromTeam });
   }
   if (fromTeam) {
     if (inquiry.delivery_price != null) prices.push({ label: 'Levering', note: '', value: kr(inquiry.delivery_price) });
@@ -149,12 +166,17 @@ function createMailer({ transport, db, helpers, testMode }) {
 
   // { testMode, missing }: testtilstand, og hvad der mangler ('mailserver', 'afsender', 'modtager').
   // createApp({ testMode: true|false }) tvinger værdien af testMode; listen siger stadig, hvad der faktisk mangler.
+  // customerMail siger desuden, om kunderne faktisk får deres mails (mangler kun modtageren, gør de).
   function status(settings = siteSettings(db)) {
     const missing = [];
     if (!hasServer) missing.push('mailserver');
     if (!senderOf(settings)) missing.push('afsender');
     if (!recipientOf(settings)) missing.push('modtager');
-    return { testMode: forced === null ? missing.length > 0 : forced, missing };
+    return {
+      testMode: forced === null ? missing.length > 0 : forced,
+      missing,
+      customerMail: hasServer && !missing.includes('afsender') && forced !== true,
+    };
   }
 
   // Sender én mail. Svaret er kun sandt, når mailen faktisk blev afleveret til en rigtig mailserver.
@@ -283,4 +305,4 @@ function siteSettings(db) {
   return out;
 }
 
-module.exports = { createTransport, createMailer, siteSettings, SETTING_DEFAULTS, mailView, testModeNote };
+module.exports = { createTransport, createMailer, siteSettings, SETTING_DEFAULTS, SMTP_TIMEOUTS, mailView, testModeNote };

@@ -43,6 +43,16 @@
     }
   });
 
+  // ---------- Fejloversigt øverst i en formular ----------
+  // Kommer en formular tilbage med fejl, får oversigten fokus: så bliver den læst op, og tastaturet starter ved fejlene.
+  // Oversigten har tabindex="-1" og kommer derfor ikke selv med i tabulatorrækkefølgen.
+  // Står der et anker i adressen, skal det pege på oversigten selv (kontaktsiden: #fejl) – et anker på noget, der ikke
+  // kan få fokus, får browseren til at fjerne fokus igen, når den ruller derhen.
+  del('fejloversigt', function () {
+    var oversigt = document.querySelector('[data-error-summary]');
+    if (oversigt) oversigt.focus();
+  });
+
   // ---------- Billedgalleri: stryg på mobil, miniaturer på større skærme ----------
   del('galleri', function () {
     document.querySelectorAll('[data-gallery]').forEach(function (g) {

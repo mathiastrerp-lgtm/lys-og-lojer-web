@@ -38,6 +38,8 @@ function createApp(options = {}) {
   app.disable('x-powered-by');
   app.locals.db = db;
   app.locals.mailer = mailer;
+  // Så længe venter kunden højst på mailserveren, før kvitteringen vises (millisekunder). Mails sendes færdig bagefter.
+  app.locals.mailWaitMs = options.mailWaitMs ?? 8000;
   app.locals.uploadDir = uploadDir;
   app.locals.adminPassword = options.adminPassword ?? process.env.ADMIN_PASSWORD ?? '';
   Object.assign(app.locals, helpers);
@@ -81,6 +83,8 @@ function createApp(options = {}) {
     const mailStatus = mailer.status(res.locals.settings);
     res.locals.testMode = mailStatus.testMode;
     res.locals.testModeNote = mailStatus.testMode ? mailer.testModeNote(mailStatus) : '';
+    // Får kunderne heller ingen mail? (Mangler kun teamets modtager, får de deres kvittering – så må siden ikke sige andet.)
+    res.locals.testModeCustomer = mailStatus.testMode && !mailStatus.customerMail;
     Object.assign(res.locals, shellLocals(db, res.locals.settings));
     res.locals.cartCount = cartCount(req);
     res.locals.navOccasions = catalog.listOccasions(db);
@@ -111,6 +115,10 @@ function createApp(options = {}) {
     if (!res.locals.isInspiration) Object.assign(res.locals, shellLocals(db, res.locals.settings));
     if (err.code === 'EBADCSRFTOKEN') {
       return res.status(403).render('error', { pageTitle: 'Siden er udløbet', heading: 'Siden er udløbet', text: 'Formularen var for gammel. Gå tilbage, genindlæs siden og prøv igen.' });
+    }
+    // En formular, der fylder for meget eller har for mange felter, er ikke en fejl hos os.
+    if (err.type === 'entity.too.large' || err.type === 'parameters.too.many') {
+      return res.status(413).render('error', { pageTitle: 'Det fylder for meget', heading: 'Det fylder for meget', text: 'Det, du sendte, fylder for meget. Gå tilbage, gør teksten kortere, og prøv igen.' });
     }
     if (err.code === 'LIMIT_FILE_SIZE') {
       return res.status(413).render('error', { pageTitle: 'Billedet er for stort', heading: 'Billedet er for stort', text: 'Billeder må højst fylde 8 MB. Gå tilbage og vælg et mindre billede.' });
@@ -145,7 +153,10 @@ function shellLocals(db, settings) {
 function verifyCsrf(req, res, next) {
   const token = req.body && req.body._csrf;
   const expected = req.session && req.session.csrf;
-  if (!token || !expected || token.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(token), Buffer.from(expected))) {
+  // Sammenligningen sker på bytes: en nøgle med fx »æ« har samme antal tegn, men ikke samme antal bytes – og skal bare afvises.
+  const given = Buffer.from(typeof token === 'string' ? token : '');
+  const wanted = Buffer.from(typeof expected === 'string' ? expected : '');
+  if (!given.length || !wanted.length || given.length !== wanted.length || !crypto.timingSafeEqual(given, wanted)) {
     const err = new Error('Ugyldig formular');
     err.code = 'EBADCSRFTOKEN';
     return next(err);

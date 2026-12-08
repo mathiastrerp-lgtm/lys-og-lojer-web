@@ -1,8 +1,8 @@
 <%- include('_head') %>
-<p><a href="/admin/produkter">← Alle produkter</a></p>
-<div class="section-head"><h1 style="margin:0"><%= product.id ? product.name : 'Nyt produkt' %></h1><% if (product.id && product.active) { %><a href="/pynt/<%= product.slug %>" target="_blank" rel="noopener">Se på hjemmesiden ↗</a><% } %></div>
+<p><a class="btn-link" href="/admin/produkter">← Alle produkter</a></p>
+<div class="section-head"><h1 style="margin:0"><%= product.id ? product.name : 'Nyt produkt' %></h1><% if (product.id && product.active) { %><a class="more-link" href="/pynt/<%= product.slug %>" target="_blank" rel="noopener">Se på hjemmesiden ↗</a><% } %></div>
 <% if (Object.keys(errors).length) { %><div class="flash flash-error" role="alert"><%= Object.values(errors).join(' ') %></div><% } %>
-<form method="post" enctype="multipart/form-data" action="<%= product.id ? `/admin/produkter/${product.id}` : '/admin/produkter/ny' %>">
+<form method="post" enctype="multipart/form-data" action="<%= product.id ? `/admin/produkter/${product.id}` : '/admin/produkter/ny' %>" novalidate>
   <input type="hidden" name="_csrf" value="<%= csrf %>">
   <div class="admin-grid">
     <div>
@@ -80,7 +80,7 @@
   </div>
 </form>
 <% if (product.id) { %>
-<form method="post" action="/admin/produkter/<%= product.id %>/slet" style="margin-top:24px">
+<form method="post" action="/admin/produkter/<%= product.id %>/slet" style="margin-top:24px" novalidate>
   <input type="hidden" name="_csrf" value="<%= csrf %>">
   <button class="btn btn-danger btn-small" type="submit">Slet produkt</button>
   <span class="small muted">Produkter, der indgår i tidligere forespørgsler, bliver skjult i stedet.</span>

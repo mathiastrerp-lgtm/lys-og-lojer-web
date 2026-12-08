@@ -240,7 +240,7 @@ module.exports = function adminRoutes() {
       }
       const offer = result.inquiry;
       const again = result.previous === 'tilbud' ? ' igen' : '';
-      const total = offer.final_total != null ? ` Samlet pris: ${inquiryFormat.kr(offer.final_total)}.` : '';
+      const total = offer.final_total != null ? ` Samlet pris: ${inquiryFormat.kr(offer.final_total)}` : ''; // »kr.« slutter selv sætningen
       const sent = await req.app.locals.mailer.inquiryOffer(offer);
       if (sent) {
         inquiries.addLog(d, offer.id, `Tilbud sendt${again} til ${offer.email}.${total}`);
@@ -268,32 +268,38 @@ module.exports = function adminRoutes() {
         return inquiryPage(req, res, inq, { status: code, ...opts });
       };
       // Et tilbud har sin egen formular, så mailen altid kommer med.
-      if (status === 'tilbud') return again(400, { error: 'Et tilbud sendes med knappen »Send tilbud«.' });
+      if (status === 'tilbud') return again(409, { error: 'Et tilbud sendes med knappen »Send tilbud«.' });
       const { errors, values, data } = offerFields(req.body);
       if (Object.keys(errors).length) return again(422, { error: 'Status blev ikke ændret. Ret felterne, og prøv igen.', errors, values });
 
-      // En ukendt status afvises af changeStatus selv.
-      const result = inquiries.changeStatus(d, req.params.id, status, { note: str(last(req.body.note), 500), ...data });
-      if (!result.ok) {
-        return again(result.conflicts || result.needsDates ? 409 : 400, { error: result.error, conflicts: result.conflicts || null, values });
-      }
+      // En ukendt status afvises af changeStatus selv. Alt, der afvises, svarer 409 – og intet er ændret.
+      // Ved en bekræftelse skrives linjen i historikken her, så den også siger, om kunden fik en mail.
+      const note = str(last(req.body.note), 500);
+      const confirming = status === 'bekraeftet';
+      const result = inquiries.changeStatus(d, req.params.id, status, { note, ...data, log: !confirming });
+      if (!result.ok) return again(409, { error: result.error, conflicts: result.conflicts || null, values });
       const booking = result.inquiry;
       let type = 'success';
       let msg = `Status er ændret til ${inquiries.STATUSES[status]}.`;
       // Bekræftelsesmailen sendes, når bookingen bliver bekræftet (ikke når en afsluttet booking åbnes igen).
-      const confirmedNow = status === 'bekraeftet' && !RESERVING_STATUSES.includes(result.previous);
-      if (confirmedNow && last(req.body.send_mail) !== '0') {
-        const sent = await req.app.locals.mailer.inquiryConfirmed(booking);
-        if (sent) {
-          inquiries.addLog(d, booking.id, `Bekræftelse sendt til ${booking.email}.`);
-          msg = `Bookingen er bekræftet, og bekræftelsen er sendt til ${booking.email}.`;
-        } else {
-          inquiries.addLog(d, booking.id, 'Bekræftelsen blev ikke sendt på mail.');
-          type = 'error';
-          msg = `Bookingen er bekræftet – men mailen blev ikke sendt${res.locals.testMode ? ' (testtilstand)' : ''}. Kontakt kunden direkte.`;
-        }
-      } else if (confirmedNow) {
+      const confirmedNow = confirming && !RESERVING_STATUSES.includes(result.previous);
+      if (confirmedNow) {
+        let line = 'Kunden har sagt ja. Der er ikke sendt en bekræftelse på mail.';
         msg = 'Bookingen er bekræftet. Der er ikke sendt en mail til kunden.';
+        if (last(req.body.send_mail) !== '0') {
+          const sent = await req.app.locals.mailer.inquiryConfirmed(booking);
+          if (sent) {
+            line = `Kunden har sagt ja. Bekræftelse sendt til ${booking.email}.`;
+            msg = `Bookingen er bekræftet, og bekræftelsen er sendt til ${booking.email}.`;
+          } else {
+            line = 'Kunden har sagt ja. Bekræftelsen blev ikke sendt på mail.';
+            type = 'error';
+            msg = `Bookingen er bekræftet – men mailen blev ikke sendt${res.locals.testMode ? ' (testtilstand)' : ''}. Kontakt kunden direkte.`;
+          }
+        }
+        inquiries.addLog(d, booking.id, [note, line].filter(Boolean).join(' '));
+      } else if (confirming && (result.previous !== status || note)) {
+        inquiries.addLog(d, booking.id, note); // en afsluttet booking er åbnet igen
       }
       req.flash(type, msg);
       res.redirect(`/admin/forespoergsler/${booking.id}`);
@@ -720,9 +726,16 @@ module.exports = function adminRoutes() {
       sort: int(req.body.sort, { min: -1000, max: 10000 }), active: bool(req.body.active),
     };
     const marks = Object.fromEntries(OCCASION_IMAGES.map((field) => [field, !!bool(req.body[`${field}_inspiration`])]));
-    if (!data.name) {
+    const errors = {};
+    if (!data.name) errors.name = 'Anledningen skal have et navn.';
+    // Formularen har novalidate, så formatet tjekkes her: en sæson i et forkert format må ikke bare forsvinde.
+    const typed = { season_start: str(req.body.season_start, 20), season_end: str(req.body.season_end, 20) };
+    if (typed.season_start && !data.season_start) errors.season_start = 'Sæsonens første dag skal skrives som måned og dag med to cifre hver, fx 11-01.';
+    if (typed.season_end && !data.season_end) errors.season_end = 'Sæsonens sidste dag skal skrives som måned og dag med to cifre hver, fx 12-31.';
+    if (Object.keys(errors).length) {
       res.status(422);
-      return occasionForm(req, res, { ...emptyOccasion(), ...existing, ...data, id }, discardUploads(req, { name: 'Anledningen skal have et navn.' }), marks);
+      // Det indtastede bliver stående i felterne, så det kan rettes.
+      return occasionForm(req, res, { ...emptyOccasion(), ...existing, ...data, ...typed, id }, discardUploads(req, errors), marks);
     }
     data.slug = uniqueSlug(d, 'occasions', str(req.body.slug) || data.name, id);
     for (const field of OCCASION_IMAGES) {

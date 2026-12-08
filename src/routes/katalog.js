@@ -55,8 +55,10 @@ module.exports = function katalogRoutes() {
   function quoteSetup(req, pkg) {
     const d = db(req);
     const cart = cartLib.getCart(req);
-    const start = parseDate(req.query.fra) ? req.query.fra : cart.start || '';
-    const end = parseDate(req.query.til) ? req.query.til : cart.end || '';
+    // Kurvens periode gælder kun, når kunden kender datoen (cartPeriod) – ikke gamle datoer bag »Jeg kender ikke datoen endnu«.
+    const period = cartLib.cartPeriod(cart);
+    const start = parseDate(req.query.fra) ? req.query.fra : period.start;
+    const end = parseDate(req.query.til) ? req.query.til : period.end;
     const chosen = !!(req.query.fra || req.query.til);
     let errors = {};
     let days = 0;

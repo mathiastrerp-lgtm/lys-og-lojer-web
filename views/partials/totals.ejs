@@ -1,4 +1,5 @@
-<%# »Kendte priser« og listen »Det kræver et tilbud«. Brug: include('partials/totals', { totals, fqPriceNote, live }).
+<%# »Kendte priser« og listen »Det kræver et tilbud«. Brug: include('partials/totals', { totals, live }).
+    Prismærket under beløbene er det fælles (partials/price-note).
     totals kommer fra totalsOf/summaryFromCart (src/cart.js) eller summaryFromInquiry (src/inquiries.js).
     live = true på trin 1: så står alle mulige rækker i siden, og scriptet viser og skjuler dem, når kunden vælger om. %>
 <%
@@ -21,7 +22,7 @@
         <% if (t.depositTotal) { %><tr><th scope="row">Depositum<span class="fq-sub">Betales særskilt og fås tilbage</span></th><td><%= kr(t.depositTotal) %></td></tr><% } %>
       </tbody>
     </table>
-    <p class="fq-pricenote"><%= fqPriceNote %></p>
+    <%- include('price-note', { block: true }) %>
   <% } else { %>
     <p class="fq-none">Ingen endnu. <%= youWord %> får prisen i tilbuddet.</p>
   <% } %>

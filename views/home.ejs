@@ -1,11 +1,13 @@
 <%- include('partials/header') %>
-<%# Forsiden har syv dele i fast rækkefølge. Udtrykket er det samme hele året – kun »Sæsonens plads« (del 4) skifter med årstiden. %>
+<%# Forsiden har syv dele i fast rækkefølge. Udtrykket er det samme hele året – kun »Sæsonens plads« (del 4) skifter med årstiden.
+    Billeder: altOnce(adresse, beskrivelse) giver beskrivelsen første gang, en billedfil vises på siden, og en tom tekst ved gentagelser
+    (så er billedet ren pynt). Kortene bruger den selv, når den findes. %>
 
 <%# 1. Hero: ét stort billede, overskrift, de to veje ind og et søgefelt. Teksten ligger aldrig oven på billedet. %>
 <section class="hero" aria-labelledby="hero-title">
   <div class="wrap hero-grid<%= hero.image ? '' : ' hero-grid-text' %>">
     <% if (hero.image) { %>
-    <div class="media hero-media"><img src="<%= hero.image.url %>" alt="<%= hero.image.alt %>" width="1200" height="900" fetchpriority="high"><%- include('partials/inspiration-mark', { image: hero.image.url }) %></div>
+    <div class="media hero-media"><img src="<%= hero.image.url %>" alt="<%= altOnce(hero.image.url, hero.image.alt) %>" width="1200" height="900" fetchpriority="high"><%- include('partials/inspiration-mark', { image: hero.image.url }) %></div>
     <% } %>
     <div class="hero-text">
       <h1 id="hero-title"><%= hero.heading %></h1>
@@ -68,7 +70,7 @@
     <div class="season-band">
       <div class="season-intro<%= season.hero_image ? '' : ' season-intro-text' %>">
         <% if (season.hero_image) { %>
-        <div class="media season-media"><img src="<%= season.hero_image %>" alt="Eksempel på pynt til <%= season.name.toLowerCase() %>" loading="lazy" width="1200" height="900"><%- include('partials/inspiration-mark', { image: season.hero_image }) %></div>
+        <div class="media season-media"><img src="<%= season.hero_image %>" alt="<%= altOnce(season.hero_image, seasonAlt) %>" loading="lazy" width="1200" height="900"><%- include('partials/inspiration-mark', { image: season.hero_image }) %></div>
         <% } %>
         <div class="season-text">
           <p class="eyebrow">Lige nu: <%= season.name %></p>

@@ -105,7 +105,7 @@ describe('lejeforespørgsel fra start til slut', () => {
     assert.match(res.text, /Skriv et postnummer med 4 cifre/);
 
     const res2 = await agent.post('/forespoergsel').type('form').send({ _csrf, action: 'continue', start: '2026-12-10', end: '2026-12-01' }).expect(422);
-    assert.match(res2.text, /Slutdatoen skal ligge efter startdatoen/);
+    assert.match(res2.text, /Sidste dag kan ikke ligge før første dag/);
     assert.match(res2.text, /Vælg, om du vil hente pynten eller have den leveret/);
 
     // Oversigten kan ikke åbnes uden gyldig periode

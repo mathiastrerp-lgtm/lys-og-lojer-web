@@ -86,7 +86,7 @@ describe('kurvens hjælpere', () => {
     assert.equal(early.days, 0);
     assert.deepEqual(early.value, { start: '2026-11-21', end: '2026-11-24' }); // det indtastede bevares
 
-    assert.equal(cartLib.validateDates(db, { start: '2026-12-10', end: '2026-12-01' }).errors.end, 'Slutdatoen skal ligge efter startdatoen.');
+    assert.equal(cartLib.validateDates(db, { start: '2026-12-10', end: '2026-12-01' }).errors.end, 'Sidste dag kan ikke ligge før første dag.');
     assert.match(cartLib.validateDates(db, { start: '2026-12-01', end: '2027-03-01' }).errors.end, /højst vare 90 dage/);
     assert.deepEqual(cartLib.validateDates(db, { start: '2026-12-01', end: '2027-02-28' }).errors, {}); // præcis 90 dage
 
@@ -124,7 +124,7 @@ describe('kurvens hjælpere', () => {
     // Kun et forslag til virksomhed: der spørges ikke om afhentning/levering, og adresse og by er valgfri
     const only = { hasLines: false, hasAgreement: true };
     assert.deepEqual(cartLib.validateDelivery({ postcode: '4000' }, only), { errors: {}, value: { postcode: '4000', address: '', city: '' } });
-    assert.deepEqual(cartLib.validateDelivery({}, only).errors, { postcode: 'Skriv dit postnummer.' });
+    assert.deepEqual(cartLib.validateDelivery({}, only).errors, { postcode: 'Skriv jeres postnummer.' }); // »I«, når det kun er et forslag
     // Begge dele: som varelinjer
     assert.ok(cartLib.validateDelivery({ postcode: '4000' }, { hasLines: true, hasAgreement: true }).errors.fulfilment);
   });
@@ -445,13 +445,13 @@ describe('forløb 3: kun en fotobaggrund', () => {
       kind: 'product', ref_id: fb, name: 'Fotobaggrund med blomster og lys', quantity: 1, unit_price: 895, line_price: 895, deposit: 0,
       components: JSON.stringify([{ product_id: fb, quantity: 1, name: 'Fotobaggrund med blomster og lys' }]), note: '', needs_quote: 0,
     }]);
-    // En forespørgsel uden dato reserverer intet – heller ikke hvis nogen sætter den til bekræftet
-    db.run("UPDATE inquiries SET status = 'bekraeftet' WHERE id = 1");
-    assert.equal(require('../src/availability').peakReserved(db, '2027-05-01', '2027-05-31').size, 0);
-
     const thanks = await agent.get('/forespoergsel/tak').expect(200);
     assert.match(thanks.text, /En lørdag i maj 2027/);
     assert.match(thanks.text, /Lejeperioden er ikke fastlagt endnu/);
+
+    // En forespørgsel uden dato reserverer intet – heller ikke hvis nogen sætter den til bekræftet
+    db.run("UPDATE inquiries SET status = 'bekraeftet' WHERE id = 1");
+    assert.equal(require('../src/availability').peakReserved(db, '2027-05-01', '2027-05-31').size, 0);
   });
 
   test('en vare, der ikke findes, giver en dansk besked', async () => {
@@ -525,7 +525,7 @@ describe('trin 1 spørger efter indholdet (tabellen i 8.2)', () => {
     assert.match(page, /Forslag til virksomhed · Café eller restaurant · 2 områder · Forår, sommer, efterår og jul/);
 
     const bad = await step1(ctx, { action: 'continue' }).expect(422);
-    assert.deepEqual(bad.text.match(/<a href="#[a-z_-]+">[^<]+<\/a>/g).filter((a) => a.includes('Skriv')), ['<a href="#postcode">Skriv dit postnummer.</a>']);
+    assert.deepEqual(bad.text.match(/<a href="#[a-z_-]+">[^<]+<\/a>/g).filter((a) => a.includes('Skriv')), ['<a href="#postcode">Skriv jeres postnummer.</a>']);
     assert.doesNotMatch(bad.text, /Vælg den dag|hente pynten eller have den leveret/);
     const long = await step1(ctx, { action: 'continue', postcode: '4000', when_text: 'x'.repeat(121) }).expect(422);
     assert.match(long.text, /Skriv højst 120 tegn\./);
@@ -606,7 +606,7 @@ describe('trin 1: datoer, postnummer og levering', () => {
     assert.match((await ctx.agent.get('/forespoergsel?tjek=1').expect(200)).text, /Lejen kan tidligst starte 22\. november 2026\./);
 
     const backwards = await step1(ctx, { ...base, start: '2026-12-10', end: '2026-12-01' }).expect(422);
-    assert.match(backwards.text, /Slutdatoen skal ligge efter startdatoen\./);
+    assert.match(backwards.text, /Sidste dag kan ikke ligge før første dag\./);
     assert.match(backwards.text, /id="end"[^>]*aria-describedby="end-udskrevet end-fejl" aria-invalid="true"/);
 
     const long = await step1(ctx, { ...base, start: '2026-12-01', end: '2027-03-01' }).expect(422);
@@ -737,7 +737,9 @@ describe('trin 1: datoer, postnummer og levering', () => {
     await addProduct(ctx, 'bordlys-led');
     ctx.db.run("UPDATE products SET active = 0 WHERE slug = 'oplyst-rensdyr'");
     const page = await ctx.agent.get('/forespoergsel').expect(200);
-    assert.doesNotMatch(page.text, /Oplyst rensdyr/);
+    const lines = page.text.slice(page.text.indexOf('<ul class="fq-lines">'), page.text.indexOf('<div class="fq-line-foot">'));
+    assert.equal(lines.match(/data-fq-line /g).length, 1);
+    assert.doesNotMatch(lines, /rensdyr/i); // linjen er væk – beskeden øverst siger hvorfor (se »en vare, der ikke længere kan lejes«)
     assert.deepEqual(sessionOf(page).data.cart.items, [{ kind: 'product', id: productId(ctx.db, 'bordlys-led'), qty: 1 }]);
   });
 });
@@ -1110,5 +1112,723 @@ describe('ordvalg og opbygning på siderne', () => {
     assert.match(pages[0][1], /»Føj til forespørgsel«/);
     // Siderne med kundens egne oplysninger gemmes ikke af browseren
     assert.equal((await agent.get('/forespoergsel')).headers['cache-control'], 'no-store');
+  });
+});
+
+// ---------- Efter gennemgangen: det, der kunne gå galt ved afsendelsen ----------
+
+describe('afsendelsen kan ikke fordobles', () => {
+  // Som i en browser: oversigten hentes først. Dér får kurven sin engangsnøgle, som også står i formularen.
+  async function paaOversigten(slug = 'oplyst-rensdyr') {
+    const ctx = await start();
+    await addProduct(ctx, slug);
+    await step1(ctx, AFHENTNING).expect(302);
+    const page = await ctx.agent.get('/forespoergsel/oversigt').expect(200);
+    const token = page.text.match(/<input type="hidden" name="send_token" value="([A-Za-z0-9_-]{16})">/);
+    assert.ok(token, 'oversigten har en engangsnøgle i formularen');
+    assert.equal(sessionOf(page).data.cart.token, token[1]);
+    ctx.token = token[1];
+    // Cookien, som browseren har den, mens oversigten står på skærmen
+    ctx.cookie = page.headers['set-cookie'].map((c) => c.split(';')[0]).join('; ');
+    ctx.resend = () => request(ctx.app).post('/forespoergsel/send').set('Cookie', ctx.cookie).type('form').send({ _csrf: ctx._csrf, ...KONTAKT, send_token: ctx.token });
+    return ctx;
+  }
+  const antal = (db) => db.get('SELECT COUNT(*) AS n FROM inquiries').n;
+
+  test('to tryk på »Send forespørgsel« fra den samme side giver én forespørgsel og ét sæt mails', async () => {
+    const ctx = await paaOversigten();
+    const first = await ctx.resend().expect(302);
+    const second = await ctx.resend().expect(302); // den samme cookie og den samme formular én gang til
+    for (const res of [first, second]) {
+      assert.equal(res.headers.location, '/forespoergsel/tak');
+      assert.equal(sessionOf(res).data.lastInquiry, 1);
+      assert.deepEqual(sessionOf(res).data.cart, { items: [] });
+    }
+    assert.equal(antal(ctx.db), 1);
+    assert.deepEqual(ctx.sent.map((m) => m.subject), ['Vi har modtaget din forespørgsel (LL-2027-0001)', 'Ny forespørgsel LL-2027-0001 fra Mette Madsen']);
+    assert.equal(ctx.db.get('SELECT COUNT(*) AS n FROM status_log').n, 1);
+  });
+
+  test('også når det andet tryk kommer, mens mailserveren arbejder', async () => {
+    const ctx = await paaOversigten();
+    const real = ctx.app.locals.mailer.inquiryReceived;
+    ctx.app.locals.mailer.inquiryReceived = async (...args) => {
+      await new Promise((resolve) => { setTimeout(resolve, 120); });
+      return real(...args);
+    };
+    const svar = await Promise.all([ctx.resend(), ctx.resend(), ctx.resend()]);
+    for (const res of svar) assert.deepEqual([res.status, res.headers.location], [302, '/forespoergsel/tak']);
+    assert.equal(antal(ctx.db), 1);
+    assert.equal(ctx.sent.length, 2);
+  });
+
+  test('Tilbage til oversigten og »Send« igen fører til kvitteringen – ikke til en forespørgsel mere', async () => {
+    const ctx = await paaOversigten();
+    await send(ctx, { ...KONTAKT, send_token: ctx.token }).expect(302);
+    // Browseren har nu den nye cookie (kurven er tom), men formularen på den gamle side har stadig nøglen
+    const again = await send(ctx, { ...KONTAKT, send_token: ctx.token }).expect(302);
+    assert.equal(again.headers.location, '/forespoergsel/tak');
+    assert.equal(antal(ctx.db), 1);
+    assert.equal(ctx.sent.length, 2);
+
+    // En andens nøgle giver ikke adgang til kvitteringen
+    const stranger = request.agent(ctx.app);
+    const _csrf = await csrfOf(stranger);
+    const res = await form(stranger, '/forespoergsel/send', { _csrf, ...KONTAKT, send_token: ctx.token }).expect(302);
+    assert.equal(res.headers.location, '/forespoergsel');
+    assert.equal((await stranger.get('/forespoergsel/tak')).headers.location, '/forespoergsel');
+
+    // En ny forespørgsel bagefter får sin egen nøgle og gemmes som nr. 2
+    await addProduct(ctx, 'bordlys-led');
+    await step1(ctx, AFHENTNING).expect(302);
+    const page = await ctx.agent.get('/forespoergsel/oversigt').expect(200);
+    const next = page.text.match(/name="send_token" value="([^"]+)"/)[1];
+    assert.notEqual(next, ctx.token);
+    await send(ctx, { ...KONTAKT, send_token: next }).expect(302);
+    assert.equal(antal(ctx.db), 2);
+    assert.deepEqual(ctx.db.all('SELECT inquiry_id FROM inquiry_tokens ORDER BY inquiry_id').map((r) => r.inquiry_id), [1, 2]);
+  });
+
+  test('efter en fejl i kontaktfelterne er det stadig den samme nøgle – og den næste afsendelse går igennem én gang', async () => {
+    const ctx = await paaOversigten();
+    const bad = await send(ctx, { name: '', send_token: ctx.token }).expect(422);
+    assert.match(bad.text, new RegExp(`name="send_token" value="${ctx.token}"`));
+    await send(ctx, { ...KONTAKT, send_token: ctx.token }).expect(302);
+    await ctx.resend().expect(302); // den gamle side sendt én gang til
+    assert.equal(antal(ctx.db), 1);
+  });
+});
+
+describe('en langsom mailserver holder ikke kunden hen', () => {
+  test('kvitteringen vises efter højst mailWaitMs – og resultatet gemmes, når mails er sendt færdig', async () => {
+    const ctx = await start();
+    assert.equal(ctx.app.locals.mailWaitMs, 8000); // standard: otte sekunder
+    ctx.app.locals.mailWaitMs = 40;
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    const real = ctx.app.locals.mailer.inquiryReceived;
+    ctx.app.locals.mailer.inquiryReceived = async (...args) => {
+      await gate;
+      return real(...args);
+    };
+    await addProduct(ctx, 'oplyst-rensdyr');
+    await step1(ctx, AFHENTNING).expect(302);
+    const begun = Date.now();
+    const res = await send(ctx).expect(302);
+    assert.ok(Date.now() - begun < 2000, 'kunden venter ikke på mailserveren');
+    assert.equal(res.headers.location, '/forespoergsel/tak');
+    assert.deepEqual([row(ctx.db).customer_mail_sent, row(ctx.db).shop_mail_sent], [0, 0]);
+    const thanks = await ctx.agent.get('/forespoergsel/tak').expect(200);
+    assert.match(thanks.text, /LL-2027-0001/);
+    assert.doesNotMatch(thanks.text, /Vi har sendt en kopi/); // siden lover ikke en mail, der ikke er sendt endnu
+
+    // Mailserveren svarer til sidst: mails er sendt, og det står på forespørgslen
+    release();
+    for (let i = 0; i < 100 && !row(ctx.db).customer_mail_sent; i++) await new Promise((resolve) => { setTimeout(resolve, 10); });
+    assert.deepEqual([row(ctx.db).customer_mail_sent, row(ctx.db).shop_mail_sent], [1, 1]);
+    assert.equal(ctx.sent.length, 2);
+    assert.match((await ctx.agent.get('/forespoergsel/tak')).text, /Vi har sendt en kopi til <strong>mette@eksempel\.dk<\/strong>/);
+  });
+
+  test('en mailserver, der fejler sent, giver stadig ingen fejl for kunden', async (t) => {
+    const errors = t.mock.method(console, 'error', () => {});
+    const ctx = await start();
+    ctx.app.locals.mailWaitMs = 20;
+    let fail;
+    const gate = new Promise((_resolve, reject) => { fail = reject; });
+    ctx.app.locals.mailer.inquiryReceived = () => gate;
+    await addProduct(ctx, 'oplyst-rensdyr');
+    await step1(ctx, AFHENTNING).expect(302);
+    await send(ctx).expect(302);
+    fail(new Error('forbindelsen røg'));
+    await new Promise((resolve) => { setTimeout(resolve, 20); });
+    assert.equal(row(ctx.db).status, 'modtaget');
+    assert.deepEqual([row(ctx.db).customer_mail_sent, row(ctx.db).shop_mail_sent], [0, 0]);
+    assert.match(String(errors.mock.calls[0].arguments[0]), /Mails om LL-2027-0001 kunne ikke sendes/);
+  });
+});
+
+describe('en vare, der ikke længere kan lejes', () => {
+  const SKJUL = "UPDATE products SET active = 0 WHERE slug = 'oplyst-rensdyr'";
+  const BESKED = '»Oplyst rensdyr« kan ikke lejes lige nu og er taget ud af din forespørgsel.';
+  async function toVarer() {
+    const ctx = await start();
+    await addProduct(ctx, 'oplyst-rensdyr', 2);
+    await addProduct(ctx, 'bordlys-led');
+    return ctx;
+  }
+
+  test('trin 1 siger, hvad der er taget ud – én gang – og tallet i sidehovedet passer', async () => {
+    const ctx = await toVarer();
+    ctx.db.run(SKJUL);
+    const page = await ctx.agent.get('/forespoergsel').expect(200);
+    assert.ok(page.text.includes(`<p class="fq-notice fq-removed" role="status">${BESKED}</p>`));
+    assert.match(page.text, /class="badge">1</);
+    const again = await ctx.agent.get('/forespoergsel').expect(200);
+    assert.doesNotMatch(again.text, /taget ud af din forespørgsel/);
+  });
+
+  test('oversigten siger det også, når varen forsvinder mellem trin 1 og 2', async () => {
+    const ctx = await toVarer();
+    await step1(ctx, AFHENTNING).expect(302);
+    ctx.db.run(SKJUL);
+    const page = await ctx.agent.get('/forespoergsel/oversigt').expect(200);
+    assert.ok(page.text.includes(`<p class="fq-notice fq-removed" role="status">${BESKED}</p>`));
+    assert.doesNotMatch(page.text.slice(page.text.indexOf('<ul class="fq-sumlines">'), page.text.indexOf('</ul>', page.text.indexOf('<ul class="fq-sumlines">'))), /rensdyr/i);
+  });
+
+  test('forespørgslen sendes ikke uden varen, før kunden har set det', async () => {
+    const ctx = await toVarer();
+    await step1(ctx, AFHENTNING).expect(302);
+    await ctx.agent.get('/forespoergsel/oversigt').expect(200);
+    ctx.db.run(SKJUL);
+    const stopped = await send(ctx, { ...KONTAKT, message: 'Vi glæder os.' }).expect(409);
+    assert.ok(stopped.text.includes(`<h2>${BESKED} Tjek din forespørgsel, og send den igen.</h2>`));
+    assert.match(stopped.text, /<div class="fq-errors" role="alert"/);
+    assert.match(stopped.text, /name="name" value="Mette Madsen"/); // det indtastede er ikke tabt
+    assert.match(stopped.text, />Vi glæder os\.<\/textarea>/);
+    assert.equal(stopped.headers['cache-control'], 'private, no-cache');
+    assert.equal(ctx.db.get('SELECT COUNT(*) AS n FROM inquiries').n, 0);
+    assert.equal(ctx.sent.length, 0);
+
+    // Nu har kunden set det: næste tryk sender forespørgslen med det, der er tilbage
+    await send(ctx).expect(302);
+    assert.deepEqual(items(ctx.db).map((l) => l.name), ['Bordlys med LED (sæt af 6)']);
+  });
+
+  test('var det den eneste vare, sendes kunden tilbage til trin 1 med beskeden – og intet gemmes', async () => {
+    const ctx = await start();
+    await addProduct(ctx, 'oplyst-rensdyr');
+    await step1(ctx, AFHENTNING).expect(302);
+    ctx.db.run(SKJUL);
+    const res = await send(ctx).expect(302);
+    assert.equal(res.headers.location, '/forespoergsel');
+    assert.deepEqual(sessionOf(res).data.flash, { type: 'error', text: BESKED });
+    const page = await ctx.agent.get('/forespoergsel').expect(200);
+    assert.ok(page.text.includes(BESKED));
+    assert.match(page.text, /Din forespørgsel er tom/);
+    assert.equal(ctx.db.get('SELECT COUNT(*) AS n FROM inquiries').n, 0);
+  });
+
+  test('beskeden: med navn, uden navn og for mange til at nævne', () => {
+    const note = cartLib.droppedNote;
+    assert.equal(note([]), '');
+    assert.equal(note([{ name: 'Lysbue' }, { name: 'Bordlys' }], 'jeres'), '»Lysbue« og »Bordlys« kan ikke lejes lige nu og er taget ud af jeres forespørgsel.');
+    assert.equal(note([{ name: 'A' }, { name: 'B' }, { name: 'C' }]), '»A«, »B« og »C« kan ikke lejes lige nu og er taget ud af din forespørgsel.');
+    assert.equal(note([{ name: '' }]), 'En vare kan ikke lejes længere og er taget ud af din forespørgsel.'); // slettet i kataloget
+    assert.equal(note([{ name: 'A' }, { name: 'B' }, { name: 'C' }, { name: 'D' }]), '4 varer kan ikke lejes længere og er taget ud af din forespørgsel.');
+  });
+});
+
+describe('Tilbage-knappen efter en fejl', () => {
+  test('en side med fejl må vises igen fra browserens historik (private, no-cache) – alt andet gemmes ikke (no-store)', async (t) => {
+    t.mock.method(console, 'error', () => {});
+    const ctx = await start();
+    await addProduct(ctx, 'oplyst-rensdyr');
+    const bad1 = await step1(ctx, { action: 'continue', date_mode: 'dato', start: '', end: '' }).expect(422);
+    assert.equal(bad1.headers['cache-control'], 'private, no-cache');
+    const ok1 = await step1(ctx, AFHENTNING).expect(302);
+    assert.equal(ok1.headers['cache-control'], 'no-store');
+    assert.equal((await ctx.agent.get('/forespoergsel/oversigt').expect(200)).headers['cache-control'], 'no-store');
+    const bad2 = await send(ctx, {}).expect(422);
+    assert.equal(bad2.headers['cache-control'], 'private, no-cache');
+    ctx.db.exec('ALTER TABLE inquiries RENAME TO inquiries_vaek');
+    const failed = await send(ctx).expect(503);
+    assert.equal(failed.headers['cache-control'], 'private, no-cache');
+    ctx.db.exec('ALTER TABLE inquiries_vaek RENAME TO inquiries');
+    assert.equal((await send(ctx).expect(302)).headers['cache-control'], 'no-store');
+    assert.equal((await ctx.agent.get('/forespoergsel/tak').expect(200)).headers['cache-control'], 'no-store');
+  });
+});
+
+// ---------- Efter gennemgangen: priser uden dato, pakkens valg og virksomhedsforløbet ----------
+
+describe('uden dato er prisen en »fra«-pris hele vejen', () => {
+  const AABEN = 'Lejeperioden er ikke fastlagt endnu – den endelige pris står i tilbuddet';
+  const SENERE = { action: 'continue', date_mode: 'senere', when_text: 'Til jul', postcode: '4000', fulfilment: 'afhentning' };
+
+  test('oversigt, kvittering og mails siger »fra« – og at lejeperioden ikke er fastlagt', async () => {
+    const ctx = await start();
+    await addProduct(ctx, 'oplyst-rensdyr', 2); // 395 kr. for 14 dage, derefter 15 kr. pr. dag: en »fra«-pris uden dato
+    await addProduct(ctx, 'fotobaggrund'); // 895 kr. uanset perioden: ikke en »fra«-pris
+    await step1(ctx, SENERE).expect(302);
+
+    const sider = [(await ctx.agent.get('/forespoergsel/oversigt').expect(200)).text];
+    await send(ctx).expect(302);
+    sider.push((await ctx.agent.get('/forespoergsel/tak').expect(200)).text);
+    for (const html of sider) {
+      assert.match(html, /<div class="fq-sumline-price">fra 790 kr\.<\/div>/);
+      assert.match(html, /<span class="fq-sub">fra 395 kr\. pr\. stk\.<\/span>/);
+      assert.match(html, /<div class="fq-sumline-price">895 kr\.<\/div>/);
+      assert.ok(html.includes(`>${AABEN}</span></th><td data-fq-subtotal>fra 1.685 kr.</td>`));
+    }
+    assert.deepEqual([row(ctx.db).subtotal, row(ctx.db).days], [1685, 0]);
+
+    const [kvittering, team] = ctx.sent;
+    for (const mail of [kvittering, team]) {
+      assert.match(mail.text, /\n- 2 × Oplyst rensdyr: fra 790 kr\.\n {2}fra 395 kr\. pr\. stk\.\n/);
+      assert.match(mail.text, /\n- 1 × Fotobaggrund med blomster og lys: 895 kr\.\n/);
+      assert.ok(mail.text.includes(`\nLeje i alt (${AABEN.charAt(0).toLowerCase()}${AABEN.slice(1)}): fra 1.685 kr.\n`));
+      assert.match(mail.html, />fra 1\.685 kr\.</);
+    }
+  });
+
+  test('også uden »fra«-priser står der på oversigten, at lejeperioden ikke er fastlagt – som på kvitteringen', async () => {
+    const ctx = await start();
+    await addProduct(ctx, 'fotobaggrund');
+    await step1(ctx, SENERE).expect(302);
+    const overview = (await ctx.agent.get('/forespoergsel/oversigt').expect(200)).text;
+    assert.ok(overview.includes(`>${AABEN}</span></th><td data-fq-subtotal>895 kr.</td>`));
+    await send(ctx).expect(302);
+    const thanks = (await ctx.agent.get('/forespoergsel/tak').expect(200)).text;
+    assert.ok(thanks.includes(`>${AABEN}</span></th><td data-fq-subtotal>895 kr.</td>`));
+  });
+
+  test('med dato er der hverken »fra« eller forbehold', async () => {
+    const ctx = await start();
+    await addProduct(ctx, 'oplyst-rensdyr', 2);
+    await step1(ctx, AFHENTNING).expect(302);
+    const overview = (await ctx.agent.get('/forespoergsel/oversigt').expect(200)).text;
+    assert.match(overview, />for 3 dage<\/span><\/th><td data-fq-subtotal>790 kr\.<\/td>/);
+    await send(ctx).expect(302);
+    const thanks = (await ctx.agent.get('/forespoergsel/tak').expect(200)).text;
+    // Det, kunden ser (uden mærker – teksten om den åbne periode ligger klar i en attribut til scriptet på trin 1)
+    const seen = (html) => html.slice(html.indexOf('<main'), html.indexOf('</main>')).replace(/<[^>]+>/g, ' ');
+    for (const html of [overview, thanks]) assert.doesNotMatch(seen(html), /fra \d|ikke fastlagt/);
+    assert.doesNotMatch(ctx.sent[0].text, /fra \d|ikke fastlagt/);
+  });
+});
+
+describe('»Jeg kender ikke datoen endnu« gælder også på pakkesiden', () => {
+  test('gamle datoer i kurven bruges ikke, når en pakke lægges i fra pakkesiden', async () => {
+    const ctx = await start();
+    await addProduct(ctx, 'oplyst-rensdyr');
+    await step1(ctx, AFHENTNING).expect(302); // kunden kender først datoen …
+    const later = await step1(ctx, { ...AFHENTNING, action: 'update', date_mode: 'senere', when_text: 'Til sommer' }).expect(302); // … og fortryder
+    assert.deepEqual([sessionOf(later).data.cart.dateMode, sessionOf(later).data.cart.start], ['senere', '2027-05-07']); // datoerne ligger der stadig
+
+    const page = (await ctx.agent.get('/opsaetninger/havefesten').expect(200)).text;
+    assert.doesNotMatch(page, /<input type="hidden" name="start"/); // pakkesiden sender ingen periode med
+    assert.match(page, /id="fra" name="fra" value=""/);
+    assert.doesNotMatch(page, /for 3 dage/);
+
+    // Pakken lægges i, som siden sender den – uden datoer
+    const added = await form(ctx.agent, '/forespoergsel/opsaetning', { _csrf: ctx._csrf, id: packageId(ctx.db, 'havefesten') }).expect(302);
+    assert.equal(sessionOf(added).data.cart.dateMode, 'senere');
+    const cart = (await ctx.agent.get('/forespoergsel').expect(200)).text;
+    assert.match(cart, /id="date_mode-senere" name="date_mode" value="senere" checked/);
+    assert.match(cart, /<span data-fq-line-price>fra 995 kr\.<\/span>/);
+
+    // Vælger kunden selv en periode på pakkesiden, gælder den
+    const chosen = (await ctx.agent.get('/opsaetninger/havefesten?fra=2027-06-04&til=2027-06-06').expect(200)).text;
+    assert.match(chosen, /<input type="hidden" name="start" value="2027-06-04"><input type="hidden" name="end" value="2027-06-06">/);
+  });
+});
+
+describe('pakkens valg følger pakken', () => {
+  const FINDER = { finder_occasion: 'konfirmation', finder_place: 'inde' };
+  // Som browseren sender formularen i trin 1, når der trykkes »Fjern«: alle felter er med.
+  const fjern = (ctx, pk, tables) => step1(ctx, { action: `remove:package:${pk}`, date_mode: 'dato', start: '', end: '', when_text: '', postcode: '', guests: '', tables });
+
+  test('pakkefinderens valg og pakkens antal borde ryger ud sammen med pakken – og følger ikke en anden forespørgsel', async () => {
+    const ctx = await start();
+    const pk = packageId(ctx.db, 'lille-festpakke');
+    const added = await form(ctx.agent, '/forespoergsel/opsaetning', { _csrf: ctx._csrf, id: pk, ...FINDER }).expect(302);
+    assert.deepEqual([sessionOf(added).data.cart.finder, sessionOf(added).data.cart.tables], [{ occasion: 'konfirmation', place: 'inde' }, 8]);
+    assert.match((await ctx.agent.get('/forespoergsel')).text, /id="tables" name="tables" value="8"/);
+
+    const removed = await fjern(ctx, pk, '8').expect(302);
+    const cart = sessionOf(removed).data.cart;
+    assert.deepEqual([cart.items, cart.finder, cart.tables, cart.pkgTables], [[], null, null, undefined]);
+
+    // Dagen efter: en helt anden vare
+    await addProduct(ctx, 'fotobaggrund');
+    assert.match((await ctx.agent.get('/forespoergsel')).text, /id="tables" name="tables" value=""/);
+    await step1(ctx, { action: 'continue', date_mode: 'senere', when_text: 'Uge 50', postcode: '4000', fulfilment: 'afhentning', guests: '', tables: '' }).expect(302);
+    await send(ctx).expect(302);
+    assert.deepEqual([row(ctx.db).context, row(ctx.db).tables], ['', null]);
+    assert.doesNotMatch(ctx.sent[1].text, /pakkefinder|Antal borde/i);
+  });
+
+  test('et antal borde, kunden selv har skrevet, bliver stående – og med pakken i forespørgslen følger valgene med', async () => {
+    const ctx = await start();
+    const pk = packageId(ctx.db, 'lille-festpakke');
+    await form(ctx.agent, '/forespoergsel/opsaetning', { _csrf: ctx._csrf, id: pk, ...FINDER }).expect(302);
+    await addProduct(ctx, 'fotobaggrund');
+    const typed = await step1(ctx, { ...AFHENTNING, action: 'update', tables: '12' }).expect(302);
+    assert.equal(sessionOf(typed).data.cart.tables, 12);
+    assert.deepEqual(sessionOf(typed).data.cart.finder, { occasion: 'konfirmation', place: 'inde' }); // pakken er der stadig
+
+    const removed = await step1(ctx, { ...AFHENTNING, action: `remove:package:${pk}`, tables: '12' }).expect(302);
+    assert.deepEqual([sessionOf(removed).data.cart.finder, sessionOf(removed).data.cart.tables], [null, 12]);
+
+    // Med pakken: pakkefinderens valg og bordene gemmes som før
+    const b = await start();
+    await form(b.agent, '/forespoergsel/opsaetning', { _csrf: b._csrf, id: pk, ...FINDER }).expect(302);
+    await step1(b, { ...AFHENTNING, tables: '8' }).expect(302);
+    await send(b).expect(302);
+    assert.deepEqual([row(b.db).context, row(b.db).tables], ['Fra pakkefinderen: Konfirmation · Indendørs', 8]);
+  });
+
+  test('gæster og borde fra varelinjer, der er fjernet igen, gemmes ikke med et rent forslag til virksomhed', async () => {
+    const ctx = await start();
+    await addProduct(ctx, 'fotobaggrund');
+    await addAgreement(ctx).expect(302);
+    const filled = await step1(ctx, { ...AFHENTNING, action: 'update', guests: '40', tables: '8' }).expect(302);
+    assert.deepEqual([sessionOf(filled).data.cart.guests, sessionOf(filled).data.cart.tables], [40, 8]);
+    await step1(ctx, { action: `remove:product:${productId(ctx.db, 'fotobaggrund')}` }).expect(302);
+    await step1(ctx, { action: 'continue', postcode: '4000', when_text: 'Fra foråret' }).expect(302);
+    const overview = (await ctx.agent.get('/forespoergsel/oversigt').expect(200)).text;
+    assert.doesNotMatch(overview, /Antal gæster|Antal borde/);
+    await send(ctx, { ...KONTAKT, company: 'Café Kornblomst' }).expect(302);
+    const inq = row(ctx.db);
+    assert.deepEqual([inq.fulfilment, inq.guests, inq.tables, inq.days, inq.context], ['aftale', null, null, 0, '']);
+  });
+});
+
+describe('forslag til virksomhed med fejl', () => {
+  test('alle fejl nævnes, og det, kunden nåede at vælge, er ikke tabt', async () => {
+    const ctx = await start();
+    const res = await addAgreement(ctx, { place: 'kontor', areas: '3' }).expect(302); // »kontor« er ikke et kendt sted, og sæsonen mangler
+    assert.equal(res.headers.location, '/erhverv#forslag');
+    const session = sessionOf(res).data;
+    assert.deepEqual(session.flash, { type: 'error', text: 'Vælg, hvilken type sted det er. Vælg mindst én sæson.' });
+    assert.deepEqual(session.agreementDraft, { place: '', areas: 3, seasons: [] });
+    assert.equal(session.cart, undefined); // intet er lagt i forespørgslen
+
+    // Siden med formularen henter forsøget én gang: valgene og en fejl pr. felt
+    const req = { session: { agreementDraft: session.agreementDraft } };
+    assert.deepEqual(cartLib.takeAgreementDraft(req), {
+      errors: { place: 'Vælg, hvilken type sted det er.', seasons: 'Vælg mindst én sæson.' },
+      value: { place: '', areas: 3, seasons: [] },
+    });
+    assert.deepEqual(req.session, {});
+    assert.equal(cartLib.takeAgreementDraft(req), null);
+    assert.equal(cartLib.takeAgreementDraft({ session: { agreementDraft: 'vrøvl' } }), null);
+
+    // Et forslag, der går igennem, rydder forsøget væk
+    const ok = await addAgreement(ctx).expect(302);
+    assert.equal(sessionOf(ok).data.agreementDraft, undefined);
+    assert.ok(sessionOf(ok).data.cart.agreement);
+  });
+});
+
+describe('det rene virksomhedsforløb siger »I« og »jeres«', () => {
+  const main = (html) => html.slice(html.indexOf('<main'), html.indexOf('</main>')).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  // »du«, »dig«, »din«, »dit« og »dine« som hele ord
+  const DU = /(?<![\p{L}])(du|dig|din|dit|dine)(?![\p{L}])/iu;
+
+  test('beskeder, trinviser og fejl følger resten af siden', async (t) => {
+    t.mock.method(console, 'error', () => {});
+    const ctx = await start();
+    const added = await addAgreement(ctx).expect(302);
+    assert.equal(sessionOf(added).data.flash.text, 'Forslaget er føjet til jeres forespørgsel.');
+
+    const sider = [];
+    const trin1 = (await ctx.agent.get('/forespoergsel').expect(200)).text;
+    assert.match(trin1, /<span class="fq-step-text">Jeres valg<\/span>/);
+    sider.push(['trin 1', trin1]);
+
+    const bad1 = (await step1(ctx, { action: 'continue' }).expect(422)).text;
+    assert.match(bad1, /<a href="#postcode">Skriv jeres postnummer\.<\/a>/);
+    sider.push(['trin 1 med fejl', bad1]);
+
+    await step1(ctx, { action: 'continue', postcode: '4000' }).expect(302);
+    const oversigt = (await ctx.agent.get('/forespoergsel/oversigt').expect(200)).text;
+    assert.match(oversigt, /<a href="\/forespoergsel">Jeres valg<\/a>/);
+    sider.push(['oversigt', oversigt]);
+
+    const bad2 = (await send(ctx, {}).expect(422)).text;
+    assert.match(bad2, /<a href="#name">Skriv navnet på jeres kontaktperson\.<\/a>/);
+    assert.match(bad2, /<a href="#accept">Sæt flueben for at bekræfte, at I ved, hvornår der er en aftale\.<\/a>/);
+    sider.push(['oversigt med fejl', bad2]);
+
+    ctx.db.exec('ALTER TABLE inquiries RENAME TO inquiries_vaek');
+    const failed = (await send(ctx, { ...KONTAKT, company: 'Café Kornblomst' }).expect(503)).text;
+    assert.match(failed, /Forespørgslen blev ikke sendt\. Jeres valg er gemt – prøv igen om lidt\./);
+    sider.push(['oversigt efter fejl ved afsendelse', failed]);
+    ctx.db.exec('ALTER TABLE inquiries_vaek RENAME TO inquiries');
+
+    await send(ctx, { ...KONTAKT, company: 'Café Kornblomst' }).expect(302);
+    const tak = (await ctx.agent.get('/forespoergsel/tak').expect(200)).text;
+    assert.match(tak, /<span class="fq-step-text">Jeres valg<\/span>/);
+    sider.push(['kvittering', tak]);
+
+    for (const [navn, html] of sider) {
+      const hit = main(html).match(DU);
+      assert.equal(hit, null, `»${hit && hit[0]}« på siden ${navn}: …${hit ? main(html).slice(Math.max(0, hit.index - 60), hit.index + 40) : ''}…`);
+    }
+  });
+
+  test('med varer i forespørgslen er det stadig »du« og »din«', async () => {
+    const ctx = await start();
+    await addProduct(ctx, 'fotobaggrund');
+    const added = await addAgreement(ctx).expect(302);
+    assert.equal(sessionOf(added).data.flash.text, 'Forslaget er føjet til din forespørgsel.');
+    const trin1 = (await ctx.agent.get('/forespoergsel').expect(200)).text;
+    assert.match(trin1, /<span class="fq-step-text">Dine valg<\/span>/);
+    const bad = (await step1(ctx, { action: 'continue', date_mode: 'senere', when_text: 'Til maj', fulfilment: 'afhentning' }).expect(422)).text;
+    assert.match(bad, /Skriv dit postnummer\./);
+    await step1(ctx, { action: 'continue', date_mode: 'senere', when_text: 'Til maj', fulfilment: 'afhentning', postcode: '4000' }).expect(302);
+    const bad2 = (await send(ctx, {}).expect(422)).text;
+    assert.match(bad2, /Skriv dit navn\./);
+    assert.match(bad2, /Sæt flueben for at bekræfte, at du ved, hvornår der er en aftale\./);
+  });
+});
+
+// ---------- Efter gennemgangen: kvitteringen, formularerne og udtrykket ----------
+
+describe('kvitteringen er det, kunden sendte – så længe teamet ikke har rørt forespørgslen', () => {
+  test('efter en ændret lejeperiode, et tilbud eller en bekræftelse lover siden ikke længere noget', async () => {
+    const ctx = await start();
+    await addProduct(ctx, 'oplyst-rensdyr');
+    await step1(ctx, AFHENTNING).expect(302);
+    await send(ctx).expect(302);
+    const fresh = (await ctx.agent.get('/forespoergsel/tak').expect(200)).text;
+    for (const stykke of ['Det har du sendt', 'Der er ikke aftalt noget endnu.', '7. maj 2027 – 9. maj 2027 (3 dage)', 'Kontaktoplysninger']) assert.ok(fresh.includes(stykke), stykke);
+
+    // Teamet retter lejeperioden: nu viser den gemte forespørgsel noget, kunden aldrig har sendt
+    assert.equal(inquiries.setPeriod(ctx.db, 1, { start: '2027-06-01', end: '2027-06-20' }).ok, true);
+    const moved = (await ctx.agent.get('/forespoergsel/tak').expect(200)).text;
+    assert.match(moved, /<h1>Vi har modtaget din forespørgsel<\/h1>/);
+    assert.match(moved, /<strong class="fq-ref">LL-2027-0001<\/strong>/);
+    assert.match(moved, /Vi har behandlet forespørgslen videre, siden du sendte den\. Det, der gælder nu, står i den seneste mail fra os\./);
+    assert.match(moved, /<a href="\/kontakt">skriv til os<\/a>/);
+    for (const stykke of ['Det har du sendt', 'Der er ikke aftalt noget endnu', 'vender tilbage med et tilbud', '20 dage', 'Kontaktoplysninger', 'mette@eksempel.dk']) {
+      assert.ok(!moved.slice(moved.indexOf('<main'), moved.indexOf('</main>')).includes(stykke), stykke);
+    }
+    assert.equal((moved.match(/<h1[\s>]/g) || []).length, 1);
+
+    // Bekræftet eller annulleret: stadig den korte side – aldrig »Der er ikke aftalt noget endnu«
+    for (const status of ['bekraeftet', 'annulleret']) {
+      assert.equal(inquiries.changeStatus(ctx.db, 1, status).ok, true);
+      const later = (await ctx.agent.get('/forespoergsel/tak').expect(200)).text;
+      assert.match(later, /Vi har behandlet forespørgslen videre/);
+      assert.doesNotMatch(later, /Der er ikke aftalt noget endnu|Det har du sendt/);
+    }
+    assert.equal(inquiries.isUntouched(inquiries.getInquiry(ctx.db, 1)), false);
+  });
+
+  test('oversigten og kvitteringen har en metabeskrivelse – som trin 1', async () => {
+    const ctx = await start();
+    await addProduct(ctx, 'oplyst-rensdyr');
+    const meta = (html) => (html.match(/<meta name="description" content="([^"]*)">/) || [])[1];
+    assert.equal(meta((await ctx.agent.get('/forespoergsel')).text), 'Saml dine valg, og send en forespørgsel. Vi vender tilbage med et tilbud.');
+    await step1(ctx, AFHENTNING).expect(302);
+    assert.equal(meta((await ctx.agent.get('/forespoergsel/oversigt')).text), 'Tjek din forespørgsel, og skriv dine kontaktoplysninger, før du sender den.');
+    assert.equal(meta((await send(ctx, {}).expect(422)).text), 'Tjek din forespørgsel, og skriv dine kontaktoplysninger, før du sender den.');
+    await send(ctx).expect(302);
+    assert.equal(meta((await ctx.agent.get('/forespoergsel/tak')).text), 'Kvittering for din forespørgsel hos Lys og Løjer.');
+
+    // Kun et forslag til virksomhed: »jeres«
+    const b = await start();
+    await addAgreement(b).expect(302);
+    await step1(b, { action: 'continue', postcode: '4000' }).expect(302);
+    assert.equal(meta((await b.agent.get('/forespoergsel/oversigt')).text), 'Tjek jeres forespørgsel, og skriv jeres kontaktoplysninger, før I sender den.');
+    await send(b, { ...KONTAKT, company: 'Café Kornblomst' }).expect(302);
+    assert.equal(meta((await b.agent.get('/forespoergsel/tak')).text), 'Kvittering for jeres forespørgsel hos Lys og Løjer.');
+  });
+});
+
+describe('formularerne tåler det, en browser – eller en anden – sender', () => {
+  test('uden CSRF-nøgle afvises alle kundens formularer med 403, og intet er ændret', async () => {
+    const ctx = await start();
+    await addProduct(ctx, 'oplyst-rensdyr');
+    await step1(ctx, AFHENTNING).expect(302);
+    await ctx.agent.get('/forespoergsel/oversigt').expect(200);
+    const forsoeg = [
+      ['/forespoergsel', { ...AFHENTNING, postcode: '9999' }],
+      ['/forespoergsel', { action: `remove:product:${productId(ctx.db, 'oplyst-rensdyr')}` }],
+      ['/forespoergsel/tilfoej', { kind: 'product', id: productId(ctx.db, 'bordlys-led'), qty: 2 }],
+      ['/forespoergsel/opsaetning', { id: packageId(ctx.db, 'lille-festpakke') }],
+      ['/forespoergsel/aftale', { place: 'cafe', areas: '2', seasons: 'jul' }],
+      ['/forespoergsel/send', KONTAKT],
+    ];
+    for (const [url, data] of forsoeg) {
+      for (const _csrf of [undefined, '', 'forkert', ctx._csrf.slice(0, -1)]) {
+        const res = await form(ctx.agent, url, _csrf === undefined ? data : { ...data, _csrf }).expect(403);
+        assert.match(res.text, /<h1[^>]*>Siden er udløbet<\/h1>/, url);
+        assert.equal(sessionOf(res), null, `${url}: kundens cookie er ikke rørt`);
+      }
+    }
+    const page = (await ctx.agent.get('/forespoergsel').expect(200)).text;
+    assert.equal(page.match(/data-fq-line /g).length, 1);
+    assert.match(page, /class="badge">1</);
+    assert.match(page, /name="postcode" value="4000"/);
+    assert.doesNotMatch(page, /Forslag til virksomhed ·/);
+    assert.equal(ctx.db.get('SELECT COUNT(*) AS n FROM inquiries').n, 0);
+    assert.equal(ctx.sent.length, 0);
+  });
+
+  test('en CSRF-nøgle med tegn, der fylder flere bytes, er bare forkert: 403 – ikke en fejl hos os', async (t) => {
+    const errors = t.mock.method(console, 'error', () => {});
+    const ctx = await start();
+    await addProduct(ctx, 'oplyst-rensdyr');
+    for (const _csrf of ['æ'.repeat(ctx._csrf.length), `${ctx._csrf.slice(0, -1)}é`, '€'.repeat(8)]) {
+      const res = await step1(ctx, { ...AFHENTNING, _csrf }).expect(403);
+      assert.match(res.text, /Siden er udløbet/);
+    }
+    // Sendt to gange (så får serveren en liste): også bare forkert
+    await ctx.agent.post('/forespoergsel').type('form').send(`_csrf=${ctx._csrf}&_csrf=${ctx._csrf}&action=update`).expect(403);
+    assert.equal(errors.mock.callCount(), 0);
+    await step1(ctx, AFHENTNING).expect(302); // den rigtige nøgle virker stadig
+  });
+
+  test('for meget tekst eller for mange felter giver en dansk besked (413) – ikke »noget gik galt hos os«', async (t) => {
+    const errors = t.mock.method(console, 'error', () => {});
+    const ctx = await start();
+    await addProduct(ctx, 'oplyst-rensdyr');
+    await step1(ctx, AFHENTNING).expect(302);
+    const big = await send(ctx, { ...KONTAKT, message: 'a'.repeat(250 * 1024) }).expect(413);
+    const many = await ctx.agent.post('/forespoergsel/send').type('form')
+      .send(`_csrf=${ctx._csrf}&${Array.from({ length: 1200 }, (_, i) => `felt${i}=1`).join('&')}`).expect(413);
+    for (const res of [big, many]) {
+      assert.match(res.text, /<h1[^>]*>Det fylder for meget<\/h1>/);
+      assert.match(res.text, /Det, du sendte, fylder for meget\. Gå tilbage, gør teksten kortere, og prøv igen\./);
+      assert.doesNotMatch(res.text, /noget gik galt hos os/);
+      assert.match(res.text, /<html lang="da">/);
+    }
+    assert.equal(errors.mock.callCount(), 0); // det er ikke en fejl hos os – og skal ikke fylde loggen
+    assert.equal(ctx.db.get('SELECT COUNT(*) AS n FROM inquiries').n, 0);
+    await send(ctx).expect(302); // kurven er urørt
+  });
+
+  test('en alt for lang »hvornår«-tekst gemmes aldrig i cookien', async () => {
+    const ctx = await start();
+    await addProduct(ctx, 'oplyst-rensdyr');
+    const bad = await step1(ctx, { action: 'continue', date_mode: 'senere', when_text: 'ø'.repeat(5000), postcode: '4000', fulfilment: 'afhentning' }).expect(422);
+    assert.match(bad.text, /<a href="#when_text">Skriv højst 120 tegn\.<\/a>/);
+    const session = sessionOf(bad);
+    assert.ok(session.bytes < 3500, `cookien fylder ${session.bytes} bytes`);
+    assert.ok(session.data.cart.whenText.length <= 120);
+    assert.equal(Buffer.byteLength(session.data.cart.whenText) <= 180, true); // højst 1,5 × 120 bytes
+  });
+
+  test('linjeskift i beskeden tæller som ét tegn – som i browserens tæller', async () => {
+    // 30 linjer a 99 tegn med linjeskift imellem + ét sidste tegn = 3.000 tegn i feltet; browseren sender hvert linjeskift som to tegn.
+    const typed = `${Array.from({ length: 30 }, () => 'a'.repeat(99)).join('\n')}Z`;
+    assert.equal(typed.length, 3000);
+    const { value } = inquiries.validateContact({ ...KONTAKT, message: typed.replace(/\n/g, '\r\n') });
+    assert.equal(value.message, typed);
+    assert.equal(inquiries.validateContact({ ...KONTAKT, message: 'a\rb\r\nc' }).value.message, 'a\nb\nc');
+
+    const ctx = await start();
+    await addProduct(ctx, 'oplyst-rensdyr');
+    await step1(ctx, AFHENTNING).expect(302);
+    await send(ctx, { ...KONTAKT, message: typed.replace(/\n/g, '\r\n') }).expect(302);
+    assert.equal(row(ctx.db).message, typed);
+    assert.ok(row(ctx.db).message.endsWith('aZ')); // det sidste tegn er ikke klippet af
+  });
+
+  test('første og sidste dag må være den samme – og fejlen bruger felternes navne', async () => {
+    const { db } = setup();
+    assert.deepEqual(cartLib.validateDates(db, { start: '2026-12-10', end: '2026-12-10' }), { errors: {}, value: { start: '2026-12-10', end: '2026-12-10' }, days: 1 });
+    assert.equal(cartLib.validateDates(db, { start: '2026-12-10', end: '2026-12-09' }).errors.end, 'Sidste dag kan ikke ligge før første dag.');
+  });
+});
+
+describe('antal ændres uden at siden hentes igen', () => {
+  test('scriptets gem i baggrunden: nyt antal, tallet til sidehovedet og det, der ser optaget ud', async () => {
+    const ctx = await start();
+    await addProduct(ctx, 'bordlys-led'); // 8 på lager
+    await addProduct(ctx, 'oplyst-rensdyr');
+    const bid = productId(ctx.db, 'bordlys-led');
+    const save = (qty) => ctx.agent.post('/forespoergsel').set('X-Requested-With', 'fetch').type('form')
+      .send({ _csrf: ctx._csrf, ...AFHENTNING, action: 'update', [`qty_product_${bid}`]: String(qty) });
+
+    const ok = await save(3).expect(200);
+    assert.match(ok.headers['content-type'], /^application\/json/);
+    assert.deepEqual(ok.body, { count: 4, busy: {} });
+    assert.equal(sessionOf(ok).data.cart.items[0].qty, 3);
+    assert.equal(sessionOf(ok).data.cart.postcode, '4000'); // resten af formularen gemmes med, som ved »Opdater«
+
+    const busy = await save(9).expect(200);
+    assert.deepEqual(busy.body, { count: 10, busy: { [`product_${bid}`]: cartLib.BUSY_NOTE } });
+
+    // Uden CSRF-nøgle: afvist som alle andre
+    await ctx.agent.post('/forespoergsel').set('X-Requested-With', 'fetch').type('form').send({ action: 'update' }).expect(403);
+    // Uden scriptet virker knappen som før
+    assert.equal((await step1(ctx, { action: 'update', [`qty_product_${bid}`]: '2' }).expect(302)).headers.location, '/forespoergsel#valg');
+  });
+
+  test('siden og scriptet: formularen sendes ikke ved hvert tryk, og der er et sted at sige »gemt«', async () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'forespoergsel.js'), 'utf8');
+    assert.doesNotMatch(js, /form\.submit\(\)/); // ingen ny sidevisning, når antallet ændres
+    assert.match(js, /'X-Requested-With': 'fetch'/);
+    // Formularen har knapper med name="action": i browseren er form.action derfor knapperne og ikke adressen.
+    assert.doesNotMatch(js, /form\.action\b/);
+    assert.match(js, /fetch\(form\.getAttribute\('action'\)/);
+    assert.match(js, /data-open/); // uden periode står der altid, at lejeperioden ikke er fastlagt
+
+    const ctx = await start();
+    await addProduct(ctx, 'bordlys-led');
+    const page = (await ctx.agent.get('/forespoergsel').expect(200)).text;
+    assert.match(page, new RegExp(`<li class="fq-line" data-fq-line data-key="product_${productId(ctx.db, 'bordlys-led')}" `));
+    assert.match(page, /<p class="visually-hidden" role="status" data-fq-saved data-ok="Antal og priser er opdateret\."/);
+    assert.match(page, /<p class="fq-busy" data-fq-busy hidden><\/p>/); // tom og skjult, til scriptet
+    assert.match(page, /<button class="btn btn-ghost btn-small" type="submit" name="action" value="update" data-fq-nojs>Opdater antal og priser<\/button>/);
+  });
+});
+
+describe('udtrykket i »Min forespørgsel« følger resten af siden', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'css', 'forespoergsel.css'), 'utf8');
+  const rule = (selector) => {
+    const m = css.match(new RegExp(`(?:^|\\n)${selector.replace(/[.[\]()]/g, '\\$&')} \\{([^}]*)\\}`));
+    assert.ok(m, `reglen ${selector} findes`);
+    return m[1];
+  };
+  const MAERKE = '<p class="price-note price-note-block price-note-example">Alle beløb er eksempelpriser inkl. moms</p>';
+
+  test('prismærket står ved linjernes beløb – i »Dine valg«, på oversigten og i »Kendte priser«', async () => {
+    const ctx = await start();
+    await addProduct(ctx, 'oplyst-rensdyr');
+    const trin1 = (await ctx.agent.get('/forespoergsel').expect(200)).text;
+    const valg = trin1.slice(trin1.indexOf('<section class="fq-panel" id="valg"'), trin1.indexOf('<section class="fq-panel" id="periode"'));
+    assert.ok(valg.includes(MAERKE), 'prismærket står i panelet med linjerne');
+    assert.ok(valg.indexOf(MAERKE) > valg.indexOf('</ul>'), 'lige under linjerne');
+    const overblik = trin1.slice(trin1.indexOf('id="overblik"'));
+    assert.ok(overblik.includes(MAERKE));
+    assert.doesNotMatch(trin1, /fq-pricenote/); // den gamle, umærkede linje er væk
+
+    await step1(ctx, AFHENTNING).expect(302);
+    const oversigt = (await ctx.agent.get('/forespoergsel/oversigt').expect(200)).text;
+    assert.equal(oversigt.split(MAERKE).length - 1, 2); // under linjerne og i »Kendte priser«
+    await send(ctx).expect(302);
+    const tak = (await ctx.agent.get('/forespoergsel/tak').expect(200)).text;
+    assert.equal(tak.split(MAERKE).length - 1, 1); // én linje pr. prisblok er nok
+
+    // Når priserne er godkendt i admin, er det det almindelige mærke
+    ctx.db.setSetting('prices_approved', '1');
+    await addProduct(ctx, 'oplyst-rensdyr');
+    assert.match((await ctx.agent.get('/forespoergsel')).text, /<p class="price-note price-note-block">Alle beløb er inkl\. moms<\/p>/);
+  });
+
+  test('uden kendte priser er der ikke noget prismærke', async () => {
+    const ctx = await start();
+    await addProduct(ctx, 'styling-af-festen'); // »Pris efter aftale«
+    const trin1 = (await ctx.agent.get('/forespoergsel').expect(200)).text;
+    assert.doesNotMatch(trin1.slice(trin1.indexOf('<main')), /price-note/);
+  });
+
+  test('links i fejloversigten er mindst 44 px høje', () => {
+    assert.match(rule('.fq-errors a'), /display: inline-flex;[^}]*min-height: 44px/);
+    assert.match(rule('.fq-errors li'), /margin: 0;/);
+  });
+
+  test('paneler, valg og mærker bruger de fælles hjørner, kanter og fokusring', () => {
+    assert.match(rule('.fq-panel'), /border: 1px solid var\(--line\); border-radius: var\(--radius-lg\)/);
+    assert.match(rule('.fq-empty'), /border-radius: var\(--radius-lg\)/);
+    assert.match(rule('.fq-choice'), /border: 1px solid var\(--line-strong\); border-radius: var\(--radius\)/);
+    assert.match(rule('.fq-choice:has(input:checked)'), /border-color: var\(--green\); background: var\(--green-soft\); box-shadow: inset 0 0 0 1px var\(--green\)/);
+    assert.match(rule('.fq-choice:has(input:focus-visible)'), /outline: 3px solid var\(--focus\)/);
+    // »Kræver tilbud«: samme mærke som .mark-quote i site.css
+    assert.match(rule('.fq-tag'), /border: 1px solid var\(--ink-soft\); border-radius: 6px; background: var\(--paper\); color: var\(--ink\); font: 800 \.78rem\/1\.3 var\(--body\)/);
+    // Ingen egne hjørner i kundens del af stilarket (kun trinviserens runde tal)
+    const kunde = css.slice(0, css.indexOf('/* ---------- Administrationen'));
+    assert.deepEqual(kunde.match(/border-radius: (?!var\()[^;]+/g), ['border-radius: 50%', 'border-radius: 6px']);
   });
 });

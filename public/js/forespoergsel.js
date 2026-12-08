@@ -6,6 +6,34 @@
   var errorBox = document.querySelector('[data-fq-errors]');
   if (errorBox) errorBox.focus();
 
+  // »Send forespørgsel« kan kun trykkes én gang ad gangen: et ekstra tryk, mens forespørgslen er på vej, gør ingenting.
+  // (Serveren genkender også et ekstra tryk på engangsnøglen i formularen – dette er kun for, at knappen viser, at der sker noget.)
+  var sendForm = document.querySelector('form[action="/forespoergsel/send"]');
+  if (sendForm) {
+    var sendButton = sendForm.querySelector('button[type="submit"]');
+    var sendText = sendButton ? sendButton.textContent : '';
+    var sending = false;
+    sendForm.addEventListener('submit', function (event) {
+      if (sending) {
+        event.preventDefault();
+        return;
+      }
+      sending = true;
+      if (sendButton) {
+        sendButton.setAttribute('aria-disabled', 'true');
+        sendButton.textContent = 'Sender …';
+      }
+    });
+    // Kommer kunden tilbage til siden med browserens Tilbage-knap, skal knappen virke igen.
+    window.addEventListener('pageshow', function () {
+      sending = false;
+      if (sendButton) {
+        sendButton.removeAttribute('aria-disabled');
+        sendButton.textContent = sendText;
+      }
+    });
+  }
+
   var form = document.querySelector('[data-fq-form]');
   if (!form) return;
 
@@ -21,15 +49,60 @@
   // Det, der kun giver mening uden script (fx knappen »Opdater antal og priser«), skjules.
   all('[data-fq-nojs]').forEach(function (el) { el.hidden = true; });
 
-  // Antal ændret: opdater med det samme.
+  // Antal ændret: priserne på siden regnes om med det samme, og det nye antal gemmes i baggrunden. Siden hentes ikke igen,
+  // så fokus bliver i feltet – også når antallet ændres med piletasterne. Kan det ikke gemmes nu, gemmes det ved »Fortsæt«.
+  var savedNote = q('[data-fq-saved]');
+  var saveTimer = null;
+  var saveNo = 0;
+  function say(key) {
+    if (savedNote) savedNote.textContent = savedNote.getAttribute(key) || '';
+  }
+  function showCount(count) {
+    var link = document.querySelector('.cart-link');
+    var badge = link && link.querySelector('.badge');
+    if (badge && typeof count === 'number' && count > 0) badge.textContent = String(count);
+  }
+  // »Ser optaget ud …« ved de linjer, serveren peger på (nøglen er linjens data-key).
+  function showBusy(busy) {
+    all('[data-fq-line]').forEach(function (li) {
+      var el = li.querySelector('[data-fq-busy]');
+      var text = busy[li.getAttribute('data-key')] || '';
+      if (!el) return;
+      el.textContent = text;
+      el.hidden = !text;
+    });
+  }
+  function saveQuantities() {
+    if (!window.fetch || !window.URLSearchParams || !window.FormData) return;
+    var no = ++saveNo;
+    var body = new URLSearchParams(new FormData(form));
+    body.set('action', 'update');
+    // Adressen læses fra attributten: formularens egenskab »action« er her knapperne med name="action", ikke adressen.
+    fetch(form.getAttribute('action'), {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'fetch', Accept: 'application/json' },
+      body: body.toString()
+    }).then(function (res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json();
+    }).then(function (data) {
+      if (no !== saveNo) return; // et nyere antal er på vej
+      showCount(data && data.count);
+      showBusy((data && data.busy) || {});
+      say('data-ok');
+    }).catch(function () {
+      if (no === saveNo) say('data-fail');
+    });
+  }
   all('[data-fq-qty]').forEach(function (select) {
     select.addEventListener('change', function () {
-      var action = document.createElement('input');
-      action.type = 'hidden';
-      action.name = 'action';
-      action.value = 'update';
-      form.appendChild(action);
-      form.submit();
+      var line = select.closest ? select.closest('[data-fq-line]') : null;
+      if (line) line.setAttribute('data-qty', select.value);
+      say('');
+      // Piletasterne giver en ændring pr. tryk: vent et øjeblik, og gem det sidste.
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(saveQuantities, 400);
     });
   });
 
@@ -87,8 +160,9 @@
     });
     var subtotal = q('[data-fq-subtotal]');
     if (subtotal) subtotal.textContent = (open ? 'fra ' : '') + kr(total);
+    // Uden en periode står der altid, at lejeperioden ikke er fastlagt – som på oversigten og kvitteringen.
     var note = q('[data-fq-days-note]');
-    if (note) note.textContent = n ? 'for ' + (n === 1 ? '1 dag' : n + ' dage') : open ? note.getAttribute('data-open') : '';
+    if (note) note.textContent = n ? 'for ' + (n === 1 ? '1 dag' : n + ' dage') : note.getAttribute('data-open');
     var count = q('[data-fq-days]');
     if (count) count.textContent = n ? (n === 1 ? '1 dag' : n + ' dage') + ' i alt' : '';
   }

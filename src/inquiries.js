@@ -25,7 +25,8 @@ const PERIOD_STATUSES = ['modtaget', 'tilbud', 'bekraeftet'];
 const CONTACT_LIMITS = Object.freeze({ name: 80, email: 120, phone: 30, company: 100, message: 3000 });
 
 // Kontaktoplysningerne i trin 2. Virksomhed tilbydes altid og er påkrævet, når forespørgslen har et forslag til virksomhed.
-function validateContact(input, { requireCompany = false } = {}) {
+// onlyAgreement: forespørgslen er udelukkende et forslag til en virksomhed – så siger fejlene »I« i stedet for »du«.
+function validateContact(input, { requireCompany = false, onlyAgreement = false } = {}) {
   const errors = {};
   const str = (v) => (typeof v === 'string' ? v : '');
   const name = clip(input.name, CONTACT_LIMITS.name);
@@ -33,13 +34,14 @@ function validateContact(input, { requireCompany = false } = {}) {
   const email = rawEmail.slice(0, CONTACT_LIMITS.email);
   const phone = clip(input.phone, CONTACT_LIMITS.phone);
   const company = clip(input.company, CONTACT_LIMITS.company);
-  const message = str(input.message).trim().slice(0, CONTACT_LIMITS.message);
-  if (!name) errors.name = 'Skriv dit navn.';
+  // Browseren sender linjeskift som to tegn (CR+LF), men tæller dem som ét i feltets maxlength – så tæller vi dem også som ét.
+  const message = str(input.message).replace(/\r\n?/g, '\n').trim().slice(0, CONTACT_LIMITS.message);
+  if (!name) errors.name = onlyAgreement ? 'Skriv navnet på jeres kontaktperson.' : 'Skriv dit navn.';
   if (rawEmail.length > CONTACT_LIMITS.email) errors.email = `Mailadressen må højst være ${CONTACT_LIMITS.email} tegn.`;
   else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = 'Skriv en gyldig mailadresse, fx navn@mail.dk.';
   if (phone.replace(/[^\d]/g, '').length < 8) errors.phone = 'Skriv et telefonnummer med mindst 8 cifre.';
   if (requireCompany && !company) errors.company = 'Skriv virksomhedens navn.';
-  if (input.accept !== '1') errors.accept = 'Sæt flueben for at bekræfte, at du ved, hvornår der er en aftale.';
+  if (input.accept !== '1') errors.accept = `Sæt flueben for at bekræfte, at ${onlyAgreement ? 'I' : 'du'} ved, hvornår der er en aftale.`;
   return { errors, value: { name, email, phone, company, message } };
 }
 
@@ -48,7 +50,10 @@ function validateContact(input, { requireCompany = false } = {}) {
 //   - Et forslag til virksomhed er en linje med kind = 'agreement'. Er det den eneste linje, er fulfilment = 'aftale'.
 //   - Linjer uden pris i kataloget gemmes med needs_quote = 1 og pris 0.
 //   - Postnummeret gemmes altid; adresse og by, når kunden har udfyldt dem (ved levering eller til et forslag).
-function createInquiry(db, { cart, resolved, contact }) {
+//   - Pakkefinderens valg gemmes kun, når forespørgslen har en pakke – de hører til pakken.
+//   - token er afsendelsens engangsnøgle (sendToken i cart.js). Den gemmes sammen med forespørgslen, så et ekstra tryk på
+//     »Send forespørgsel« kan genkendes (findBySendToken) i stedet for at give en forespørgsel mere.
+function createInquiry(db, { cart, resolved, contact, token = '' }) {
   const hasLines = resolved.lines.length > 0;
   const period = cartPeriod(cart);
   const dated = hasLines && period.days > 0;
@@ -73,7 +78,7 @@ function createInquiry(db, { cart, resolved, contact }) {
         wantsSetup: hasLines && (cart.wantsSetup || resolved.setupRequired) ? 1 : 0,
         wantsTakedown: hasLines && (cart.wantsTakedown || resolved.setupRequired) ? 1 : 0,
         guests: count(cart.guests), tables: count(cart.tables),
-        context: finderContext(db, cart.finder),
+        context: resolved.lines.some((l) => l.kind === 'package') ? finderContext(db, cart.finder) : '',
         name: contact.name, email: contact.email, phone: contact.phone, company: contact.company || '', message: contact.message || '',
         subtotal: resolved.subtotal, deposit: resolved.depositTotal,
       },
@@ -102,8 +107,22 @@ function createInquiry(db, { cart, resolved, contact }) {
       );
     }
     db.run("INSERT INTO status_log (inquiry_id, status, note) VALUES (:id, 'modtaget', 'Sendt fra hjemmesiden')", { id });
+    if (token) db.run('INSERT INTO inquiry_tokens (token, inquiry_id) VALUES (:token, :id)', { token: String(token), id });
     return getInquiry(db, id);
   });
+}
+
+// Den forespørgsel, der allerede er gemt med denne engangsnøgle – eller null.
+function findBySendToken(db, token) {
+  if (typeof token !== 'string' || !token) return null;
+  const hit = db.get('SELECT inquiry_id FROM inquiry_tokens WHERE token = :token', { token });
+  return hit ? getInquiry(db, hit.inquiry_id) : null;
+}
+
+// Er forespørgslen urørt, siden kunden sendte den? Kun da er kvitteringen stadig det, kunden sendte: når teamet har sat en
+// lejeperiode, sendt et tilbud, bekræftet eller annulleret, viser den gemte forespørgsel noget andet.
+function isUntouched(inq) {
+  return inq.status === 'modtaget' && inq.log.length <= 1;
 }
 
 // Det, kvitteringen viser, bygget af den gemte forespørgsel – samme form som summaryFromCart i cart.js,
@@ -115,8 +134,8 @@ function summaryFromInquiry(inq, { settings = {} } = {}) {
   const priced = rental.filter((i) => !i.needs_quote);
   const lines = inq.items.map((i) => ({
     kind: i.kind, name: i.name, quantity: i.quantity, needsQuote: !!i.needs_quote,
-    priceText: i.kind === 'agreement' ? 'Kræver tilbud' : i.needs_quote ? PRICE_ON_REQUEST : kr(i.line_price),
-    unitText: i.kind === 'agreement' ? '' : i.needs_quote ? PRICE_ON_REQUEST : i.quantity > 1 ? `${kr(i.unit_price)} pr. stk.` : '',
+    priceText: i.kind === 'agreement' ? 'Kræver tilbud' : i.needs_quote ? PRICE_ON_REQUEST : `${i.fromPrice ? 'fra ' : ''}${kr(i.line_price)}`,
+    unitText: i.kind === 'agreement' ? '' : i.needs_quote ? PRICE_ON_REQUEST : i.quantity > 1 ? `${i.fromPrice ? 'fra ' : ''}${kr(i.unit_price)} pr. stk.` : '',
     contents: i.kind === 'package' ? contentsText(i.components) : '', note: i.note || '', busy: '',
   }));
   return {
@@ -130,7 +149,7 @@ function summaryFromInquiry(inq, { settings = {} } = {}) {
     }),
     totals: {
       hasLines, hasPriced: priced.length > 0, onlyAgreement: !hasLines && !!agreement,
-      subtotal: inq.subtotal, from: false, days: inq.days, undated: hasLines && !inq.days,
+      subtotal: inq.subtotal, from: !!inq.subtotalFrom, days: inq.days, undated: hasLines && !inq.days,
       depositTotal: inq.deposit_total, pickup: inq.fulfilment === 'afhentning',
       quote: quoteList({
         delivery: inq.fulfilment === 'levering', setup: !!inq.wants_setup, takedown: !!inq.wants_takedown,
@@ -155,6 +174,13 @@ function getInquiryByRef(db, ref) {
 function decorate(db, inq) {
   inq.items = db.all('SELECT * FROM inquiry_items WHERE inquiry_id = :id ORDER BY id', { id: inq.id });
   for (const it of inq.items) it.components = JSON.parse(it.components);
+  // Uden kendt dato er prisen en »fra«-pris for de linjer, hvor ekstra dage koster ekstra (samme regel som resolveCart i cart.js).
+  // Det slås op i kataloget her, så kvittering, mails og administration siger det samme som oversigten.
+  for (const it of inq.items) {
+    const item = !inq.days && !it.needs_quote ? catalogItem(db, it) : null;
+    it.fromPrice = !!item && item.included_days > 0 && item.extra_day_price > 0;
+  }
+  inq.subtotalFrom = inq.items.some((it) => it.fromPrice);
   inq.log = db.all('SELECT * FROM status_log WHERE inquiry_id = :id ORDER BY id', { id: inq.id });
   inq.statusLabel = STATUSES[inq.status] || inq.status;
   inq.itemCount = inq.items.reduce((n, i) => n + i.quantity, 0);
@@ -203,13 +229,14 @@ const NEEDS_DATES = 'Forespørgslen har ingen lejeperiode endnu. Sæt første og
 // Skifter status og gemmer de priser og den besked, teamet har skrevet (et felt, der ikke er givet, beholder sin værdi).
 //   - En ukendt status afvises.
 //   - »Bekræftet« afvises, når datoerne mangler, og mindst én linje har komponenter – og hvis den ville give dobbeltbooking.
+//     Det samme gælder ethvert skift til en status, der reserverer lager (også direkte til »Afsluttet«).
 //   - log: false springer linjen i historikken over (bruges, når den, der kalder, selv skriver en linje med addLog).
 function changeStatus(db, id, status, { note = '', deliveryPrice, setupPrice, takedownPrice, finalTotal, customerNote, log = true } = {}) {
   if (!isStatus(status)) return { ok: false, error: 'Ukendt status.' };
   return db.tx(() => {
     const inq = getInquiry(db, id);
     if (!inq) return { ok: false, error: 'Forespørgslen findes ikke.' };
-    if (status === 'bekraeftet') {
+    if (RESERVING_STATUSES.includes(status)) {
       if (!hasDates(inq) && hasComponents(inq)) return { ok: false, needsDates: true, error: NEEDS_DATES };
       if (!RESERVING_STATUSES.includes(inq.status)) {
         const conflicts = conflictsFor(db, inq);
@@ -325,7 +352,7 @@ function setPeriod(db, id, { start, end } = {}) {
 
     const now = `${periodText(first, last)} (${plural(days, 'dag', 'dage')})`;
     let note = hasDates(inq) ? `Lejeperioden er ændret fra ${periodText(inq.start_date, inq.end_date)} til ${now}.` : `Lejeperioden er sat til ${now}.`;
-    if (subtotal !== inq.subtotal) note += ` Leje i alt: ${kr(inq.subtotal)} → ${kr(subtotal)}.`;
+    if (subtotal !== inq.subtotal) note += ` Leje i alt: ${kr(inq.subtotal)} → ${kr(subtotal)}`; // »kr.« slutter selv sætningen
     db.run('INSERT INTO status_log (inquiry_id, status, note) VALUES (:id, :status, :note)', { id: inq.id, status: inq.status, note });
     return {
       ok: true, inquiry: getInquiry(db, inq.id),
@@ -337,6 +364,6 @@ function setPeriod(db, id, { start, end } = {}) {
 
 module.exports = {
   STATUSES, OFFER_STATUSES, PERIOD_STATUSES, CONTACT_LIMITS, isStatus,
-  validateContact, createInquiry, summaryFromInquiry, getInquiry, getInquiryByRef, listInquiries, listBookings, statusCounts,
-  conflictsFor, hasDates, hasComponents, isOnlyAgreement, changeStatus, addLog, saveOffer, setPeriod,
+  validateContact, createInquiry, findBySendToken, isUntouched, summaryFromInquiry, getInquiry, getInquiryByRef, listInquiries,
+  listBookings, statusCounts, conflictsFor, hasDates, hasComponents, isOnlyAgreement, changeStatus, addLog, saveOffer, setPeriod,
 };

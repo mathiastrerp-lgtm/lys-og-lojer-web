@@ -132,6 +132,51 @@ describe('sidehovedet', () => {
     assert.equal(links(after).find((l) => l.href === '/forespoergsel').text, 'Min forespørgsel, 3 valgt');
   });
 
+  test('tabulatoren følger det, man ser: elementerne står i samme rækkefølge i html og på skærmen', async () => {
+    const { agent } = setup();
+    const header = headerOf((await agent.get('/')).text);
+    // Rækkefølgen fra afsnit 5.1: logo, menu, søgning, »Min forespørgsel«. Menuen står lige efter knappen, der åbner den.
+    const order = ['<a class="logo"', '<button class="menu-toggle"', '<nav class="main-nav"', '<form class="site-search"', '<a class="cart-link"'].map((tag) => {
+      assert.ok(header.includes(tag), `${tag} mangler i sidehovedet`);
+      return header.indexOf(tag);
+    });
+    assert.deepEqual(order, [...order].sort((a, b) => a - b), 'sidehovedets elementer står ikke i den rækkefølge, de ses');
+    // Stilarket må ikke bytte om på dem igen: så springer fokus rundt på skærmen. Det gælder alle bredder.
+    const css = read('public/css/site.css');
+    // (Afsnittenes navne står også i indholdsfortegnelsen øverst i stilarket – det er den sidste forekomst, der er afsnittet.)
+    const from = css.lastIndexOf('13. Sidehoved');
+    const to = css.lastIndexOf('14. Sidefod');
+    assert.ok(from > 0 && to > from, 'fandt ikke sidehovedets afsnit i site.css');
+    assert.match(css.slice(from, to), /\.site-header\s*\{/);
+    assert.doesNotMatch(css.slice(from, to), /[{;\s]order\s*:/, 'sidehovedet flytter elementer med »order«');
+    assert.doesNotMatch(css.slice(from, to), /flex-direction:\s*(row|column)-reverse/);
+  });
+
+  test('»Min forespørgsel« står som tekst også på telefoner – kun under 360 px er der kun ikonet', async () => {
+    const { agent } = setup();
+    const header = headerOf((await agent.get('/')).text);
+    // Navnet er rigtig tekst i linket (ikke kun en skjult etiket) og står efter ikonet.
+    assert.match(header, /<a class="cart-link" href="\/forespoergsel"[^>]*>\s*<svg[\s\S]*?<\/svg>\s*<span class="cart-label">Min forespørgsel<\/span>/);
+    // Stilarket skjuler kun navnet ét sted: på de allersmalleste skærme. 360 px og op (de almindelige telefoner) viser det.
+    const css = read('public/css/site.css').replace(/\/\*[\s\S]*?\*\//g, '');
+    const hidden = [...css.matchAll(/@media\s*([^{]+)\{((?:[^{}]*\{[^{}]*\})*[^{}]*)\}/g)]
+      .filter((m) => /\.cart-label\s*\{[^}]*(clip|display:\s*none|visibility:\s*hidden)/.test(m[2]))
+      .map((m) => m[1].trim());
+    assert.deepEqual(hidden, ['(max-width: 359.98px)']);
+    // Uden for @media er navnet aldrig skjult.
+    const outside = css.replace(/@media\s*[^{]+\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '');
+    assert.doesNotMatch(outside, /\.cart-label\s*\{[^}]*(clip|display:\s*none|visibility:\s*hidden)/);
+  });
+
+  test('pladsholderen »Søg, fx fotobaggrund« bliver ikke klippet af browserens kryds i et tomt søgefelt', () => {
+    // Chrome og Safari holder plads til krydset (»ryd feltet«), også mens feltet er tomt. På en smal skærm koster det
+    // pladsholderens sidste bogstav – så krydset vises først, når der står noget i feltet.
+    const css = read('public/css/site.css');
+    assert.match(css, /input\[type="search"\]:placeholder-shown::-webkit-search-cancel-button\s*\{\s*display:\s*none;\s*\}/);
+    // Krydset fjernes ikke helt: uden :placeholder-shown må reglen ikke stå der.
+    assert.doesNotMatch(css, /input\[type="search"\]::-webkit-search-cancel-button\s*\{[^}]*display:\s*none/);
+  });
+
   test('titlen, temafarven og stilarkene følger det nye udtryk', async () => {
     const { agent } = setup();
     const home = (await agent.get('/')).text;
@@ -212,6 +257,14 @@ describe('sidefoden', () => {
     assert.match(footer, /Pynt til prøve i sidefoden/);
     for (const m of footer.matchAll(/<nav aria-labelledby="([^"]+)"/g)) assert.match(footer, new RegExp(`<h2 id="${m[1]}">`));
     assert.equal([...footer.matchAll(/<nav\b/g)].length, 2);
+  });
+
+  test('en tom tagline giver ikke et tomt afsnit i sidefoden', async () => {
+    const { agent, db } = setup();
+    db.setSetting('tagline', '');
+    const footer = footerOf((await agent.get('/').expect(200)).text);
+    assert.doesNotMatch(footer, /<p[^>]*>\s*<\/p>/);
+    assert.ok(links(footer).some((l) => l.href === '/kontakt' && l.text === 'Skriv til os'));
   });
 
   test('telefon og mail vises ikke, før de er udfyldt – så står der »Skriv til os«', async () => {
@@ -315,6 +368,24 @@ describe('prismærket på kortene', () => {
     assert.match(card, /<h2 class="card-title"><a href="\/pynt\/oplyst-rensdyr">Oplyst rensdyr<\/a><\/h2>/);
     // Ét link pr. kort: hele kortet kan trykkes via navnet, så tastaturet ikke skal forbi samme link to gange.
     assert.equal(links(card).length, 1);
+  });
+
+  test('kortets tekst vises hel: den korte beskrivelse står på kortet, og stilarket klipper først efter fire linjer', async () => {
+    const { agent, db } = setup();
+    // Hele den korte beskrivelse står i kortet – også den længste i demo-indholdet.
+    const longest = db.get('SELECT slug, summary FROM products WHERE active = 1 ORDER BY LENGTH(summary) DESC LIMIT 1');
+    const card = cardFor((await agent.get('/pynt')).text, `/pynt/${longest.slug}`);
+    assert.ok(longest.summary.length >= 60);
+    assert.ok(card.includes(`<p class="card-text">${longest.summary}</p>`), `beskrivelsen af ${longest.slug} står ikke hel på kortet`);
+    // Med fire kolonner er der godt 25 tegn pr. linje: to linjer klippede de fleste tekster midt i en sætning.
+    // Grænsen på fire linjer rummer demo-teksterne (højst omkring 100 tegn) og er kun et værn mod en meget lang tekst fra admin.
+    const rule = read('public/css/site.css').match(/\n\.card-text\s*\{([^}]*)\}/);
+    assert.ok(rule, 'reglen for .card-text mangler');
+    assert.match(rule[1], /-webkit-line-clamp:\s*4;/);
+    assert.match(rule[1], /[;\s]line-clamp:\s*4;/);
+    for (const row of db.all('SELECT slug, summary FROM products WHERE active = 1')) {
+      assert.ok(row.summary.length <= 110, `${row.slug}: beskrivelsen er ${row.summary.length} tegn og bliver klippet på de smalle kort`);
+    }
   });
 });
 
@@ -444,7 +515,8 @@ describe('farverne i public/css/site.css', () => {
 
   test('fokusringen er 3 px, ink på lyse flader og guld i sidefoden', () => {
     assert.match(rootBlock, /--focus:\s*var\(--ink\)/);
-    assert.match(css, /:focus-visible\s*\{[^}]*outline:\s*3px solid var\(--focus\)/);
+    // Den generelle regel – forankret til linjens start, så en regel for ét element (fx .chip:has(input:focus-visible)) ikke tæller.
+    assert.match(css, /(^|\n):focus-visible\s*\{[^}]*outline:\s*3px solid var\(--focus\)/);
     const footerRule = css.match(/\n\.site-footer\s*\{([^}]*)\}/);
     assert.ok(footerRule, 'reglen for .site-footer mangler');
     assert.match(footerRule[1], /--focus:\s*var\(--gold\)/);
@@ -484,8 +556,112 @@ describe('farverne i public/css/site.css', () => {
   test('bevægelse slås fra for dem, der har bedt om det', () => {
     assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
   });
+
+  test('en klasse, der står på samme element som .wrap, fjerner ikke sidens luft i kanten', () => {
+    // .wrap giver luften i siderne (padding-inline). Sætter en anden klasse på samme element »padding: … 0«,
+    // står teksten helt ude i kanten på mobil. Den slags klasser må kun sætte luft over og under.
+    const together = new Set();
+    const viewDir = path.join(ROOT, 'views');
+    const files = fs.readdirSync(viewDir, { recursive: true }).filter((f) => String(f).endsWith('.ejs'));
+    assert.ok(files.length > 20);
+    for (const file of files) {
+      const html = fs.readFileSync(path.join(viewDir, String(file)), 'utf8');
+      for (const m of html.matchAll(/class="([^"]*)"/g)) {
+        const names = m[1].replace(/<%[\s\S]*?%>/g, ' ').split(/\s+/).filter(Boolean);
+        if (names.includes('wrap')) for (const name of names) if (name !== 'wrap') together.add(name);
+      }
+    }
+    assert.ok(together.has('error-page') && together.has('page-end'), 'fandt ikke de klasser, der bruges sammen med .wrap');
+    for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const selectors = m[1].split(',').map((sel) => sel.replace(/\/\*[\s\S]*?\*\//g, '').trim());
+      const hit = selectors.find((sel) => /^\.[\w-]+$/.test(sel) && together.has(sel.slice(1)));
+      if (hit) assert.doesNotMatch(m[2], /(^|[;\s])padding(-inline|-left|-right)?\s*:/, `${hit} sætter luften i siderne – brug padding-top og padding-bottom`);
+    }
+  });
 });
 
+
+// ---------- Trykflader og fokusring (afsnit 2: »Trykflader mindst 44 px. Fokusring: 3 px«) ----------
+
+describe('trykflader og fokusring i public/css/site.css', () => {
+  const css = read('public/css/site.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  // Alle regler i stilarket som { selectors, body } – også dem, der står inde i @media.
+  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({
+    selectors: m[1].split(',').map((x) => x.replace(/\s+/g, ' ').trim()),
+    body: m[2],
+  }));
+  const rulesFor = (selector) => rules.filter((r) => r.selectors.includes(selector));
+  // Værdien af en egenskab i px – null, når reglen ikke sætter den.
+  const px = (body, prop) => {
+    const m = body.match(new RegExp(`(?:^|[;\\s])${prop}:\\s*(\\d+(?:\\.\\d+)?)px`));
+    return m ? Number(m[1]) : null;
+  };
+  const RING = /outline:\s*3px solid var\(--focus\)/;
+
+  test('den generelle fokusring gælder alt, der kan få fokus – også formularfelter', () => {
+    const general = rulesFor(':focus-visible');
+    assert.equal(general.length, 1, 'der skal være præcis én generel regel for :focus-visible');
+    assert.match(general[0].body, RING);
+    assert.match(general[0].body, /outline-offset:\s*2px/);
+    const fields = rulesFor('input:focus-visible');
+    assert.equal(fields.length, 1);
+    assert.deepEqual(fields[0].selectors, ['input:focus-visible', 'select:focus-visible', 'textarea:focus-visible']);
+    assert.match(fields[0].body, RING);
+  });
+
+  test('fokusringen fjernes kun på kortets link – og dér tegnes den om hele kortet i stedet', () => {
+    const removed = rules.filter((r) => /outline(-width)?:\s*(none|0)\b/.test(r.body)).flatMap((r) => r.selectors);
+    assert.deepEqual(removed, ['.card .card-title a:focus-visible', '.card h3 a:focus-visible']);
+    const card = rulesFor('.card:has(.card-title a:focus-visible)');
+    assert.equal(card.length, 1, 'kortet skal selv tegne ringen, når dets link har fokus');
+    assert.match(card[0].body, RING);
+    // Ingen regel for fokus gør ringen tyndere end 3 px.
+    for (const r of rules.filter((x) => x.selectors.some((sel) => sel.includes(':focus')))) {
+      const m = r.body.match(/outline:\s*(\d+(?:\.\d+)?)px/);
+      if (m) assert.ok(Number(m[1]) >= 3, `${r.selectors.join(', ')}: fokusringen er kun ${m[1]} px`);
+    }
+  });
+
+  test('knapper, chips, menupunkter, links der står alene, og felter er mindst 44 px høje – i alle skærmbredder', () => {
+    const TARGETS = [
+      '.btn', '.btn-small', '.btn-link', '.more-link', '.chip', '.check',
+      '.logo', '.menu-toggle', '.main-nav a', '.cart-link', '.site-search input', '.crumbs a',
+      '.site-footer nav a', '.footer-contact a:not(.btn)', '.hero-more a', '.info-toc a', '.contact-list a', '.contact-more a', '.error-links a',
+      'input[type="text"]', 'input[type="email"]', 'input[type="tel"]', 'input[type="date"]', 'input[type="number"]', 'input[type="password"]',
+      'input[type="search"]', 'input[type="file"]', 'select', 'textarea',
+      '.table input[type="number"]', '.line-controls select', '.admin-nav a',
+    ];
+    for (const selector of TARGETS) {
+      // Alle regler for elementet tæller – også dem i @media, så en smal skærm ikke får en mindre trykflade.
+      const heights = rulesFor(selector).map((r) => px(r.body, 'min-height')).filter((v) => v !== null);
+      assert.ok(heights.length >= 1, `${selector}: ingen regel giver en mindste højde`);
+      for (const h of heights) assert.ok(h >= 44, `${selector}: min-height er ${h} px – skal være mindst 44 px`);
+    }
+  });
+
+  test('søgeknapperne, »Min forespørgsel« på mobil og fluebenene i tabeller er mindst 44 px på begge led', () => {
+    // Søgeknappen fylder hele feltets højde og er mindst 44 px bred.
+    for (const selector of ['.site-search button', '.search-field button']) {
+      const widths = rulesFor(selector).map((r) => px(r.body, 'width')).filter((v) => v !== null);
+      assert.ok(widths.length >= 1, `${selector}: ingen bredde`);
+      for (const w of widths) assert.ok(w >= 44, `${selector}: bredden er ${w} px`);
+      assert.match(rulesFor(selector)[0].body, /top:\s*0;\s*bottom:\s*0/);
+    }
+    // »Min forespørgsel« står som ikon med en lille tekst under på mobil: begge led er sat.
+    const cart = rulesFor('.cart-link').filter((r) => px(r.body, 'min-width') !== null);
+    assert.ok(cart.length >= 1, 'mobiludgaven af .cart-link mangler en mindste bredde');
+    for (const r of cart) {
+      assert.ok(px(r.body, 'min-width') >= 44);
+      assert.ok(px(r.body, 'min-height') >= 44);
+    }
+    // Brødkrummer er korte ord: de får også en mindste bredde.
+    assert.ok(px(rulesFor('.crumbs a')[0].body, 'min-width') >= 44);
+    // Et flueben i en tabel har en etiket på 44 × 44 px om sig.
+    const cell = rulesFor('.check-cell');
+    assert.equal(cell.length, 1);
+    assert.ok(px(cell[0].body, 'width') >= 44 && px(cell[0].body, 'height') >= 44);
+  });
+});
 
 // ==========================================================================
 // Forsiden og informationssiderne (afsnit 5.2, 5.4, 10.2, 10.3 og 10.5)
@@ -522,6 +698,23 @@ const cardLinks = (html) => [...html.matchAll(/class="card-title"><a href="([^"]
 // Teksten i et stykke html uden mærker.
 const textOf = (html) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 const count = (html, re) => (html.match(re) || []).length;
+
+// Billederne i et stykke html som { src, alt } i den rækkefølge, de står.
+const images = (html) => [...html.matchAll(/<img\b[^>]*>/g)].map((m) => ({
+  src: (m[0].match(/\ssrc="([^"]*)"/) || [])[1],
+  alt: (m[0].match(/\salt="([^"]*)"/) || [])[1],
+}));
+// Designbeskrivelsens afsnit 2: alle indholdsbilleder har en dansk beskrivelse – kun en gentagelse af samme billedfil
+// længere nede på siden er ren pynt og har alt="".
+function assertBeskrevetEnGang(html, hvor) {
+  const set = new Set();
+  for (const img of images(html)) {
+    assert.ok(img.src, `${hvor}: billede uden adresse`);
+    if (set.has(img.src)) assert.equal(img.alt, '', `${hvor}: ${img.src} gentages og skal have alt=""`);
+    else assert.ok(typeof img.alt === 'string' && img.alt.length >= 5, `${hvor}: ${img.src} mangler en beskrivelse første gang, det vises`);
+    set.add(img.src);
+  }
+}
 
 // De fire sæsoner i erhvervsgalleriet og en dato i hver (afsnit 3.3).
 const SEASON_DATES = [['2026-12-07', 'jul'], ['2027-04-01', 'foraar'], ['2027-07-01', 'sommer'], ['2027-10-01', 'efteraar']];
@@ -745,12 +938,44 @@ describe('forsiden', () => {
     // Beløbene er mærket: én linje for hele blokken.
     assert.match(part, /395 kr\./);
     assert.equal(count(part, /Alle beløb er eksempelpriser inkl\. moms/g), 1);
-    // Hvert kort har billede med beskrivelse og er mærket som inspiration.
+    // Hvert kort har ét billede og er mærket som inspiration. Billedet er beskrevet første gang, filen vises i delen.
     assert.equal(count(part, /<article/g), 4);
     for (const card of part.split('<article').slice(1)) {
-      assert.match(card, /<img[^>]*alt="[^"]{5,}"/);
+      assert.equal(images(card).length, 1);
       assert.match(card, /class="mark mark-inspiration"/);
     }
+    assertBeskrevetEnGang(part, 'sæsonens plads');
+  });
+
+  test('sæsonens billede har en rigtig beskrivelse – og samme billedfil beskrives kun én gang på forsiden', async () => {
+    const { agent, db } = setup();
+    const html = await paaDato('2026-12-07', async () => (await agent.get('/').expect(200)).text);
+    const part = sectionById(html, 'saeson');
+    // Sæsonens billede er samme tegning som julepakkens: beskrivelsen er pakkens – ikke en tom frase.
+    const frame = cut(part, '<div class="media season-media"', '</div>');
+    assert.match(frame, /<img src="\/img\/seed\/jul-hero\.svg" alt="Hus om aftenen med lyskæder, oplyst rensdyr og julemand i forhaven"/);
+    assert.doesNotMatch(html, /alt="Eksempel på pynt/);
+    // Pakkens kort lige efter viser samme fil: der er billedet ren pynt (afsnit 2: »Rent dekorative gentagelser har alt=""«).
+    const julehuset = cardFor(part, '/opsaetninger/julehuset');
+    assert.deepEqual(images(julehuset), [{ src: '/img/seed/jul-hero.svg', alt: '' }]);
+    assert.match(julehuset, />Jul i forhaven<\/a>/);
+    // Det samme gælder billedet af de otte borde: beskrevet på pakkens kort, ren pynt på guidens kort længere nede.
+    const fest = cardFor(sectionById(html, 'opsaetninger'), '/opsaetninger/lille-festpakke');
+    assert.deepEqual(images(fest).map((i) => i.src), ['/img/seed/konfirmation-borde.svg']);
+    assert.match(images(fest)[0].alt, /^Otte dækkede borde i et festlokale/);
+    const guide = cardFor(sectionById(html, 'inspiration'), '/inspiration/otte-konfirmationsborde');
+    assert.deepEqual(images(guide), [{ src: '/img/seed/konfirmation-borde.svg', alt: '' }]);
+    // Hele forsiden: første gang en fil vises, er den beskrevet; gentagelser har alt="". Og der er faktisk gentagelser at teste på.
+    assertBeskrevetEnGang(html, 'forsiden i december');
+    assert.ok(images(html).filter((i) => i.alt === '').length >= 2);
+    for (const [dato] of SEASON_DATES) assertBeskrevetEnGang(await paaDato(dato, async () => (await agent.get('/')).text), `forsiden ${dato}`);
+
+    // Et uploadet sæsonbillede, som ingen pakke, guide eller vare beskriver, får en almindelig dansk beskrivelse – aldrig en tom.
+    db.run("UPDATE occasions SET hero_image = '/uploads/vores-julefoto.jpg' WHERE slug = 'jul'");
+    const egen = sectionById(await paaDato('2026-12-07', async () => (await agent.get('/')).text), 'saeson');
+    assert.match(cut(egen, '<div class="media season-media"', '</div>'), /<img src="\/uploads\/vores-julefoto\.jpg" alt="[^"]*\bjul\b[^"]*"/);
+    // Nu er pakkens kort det første sted, tegningen vises: så står beskrivelsen dér.
+    assert.equal(images(cardFor(egen, '/opsaetninger/julehuset'))[0].alt, 'Hus om aftenen med lyskæder, oplyst rensdyr og julemand i forhaven');
   });
 
   test('sæsonens plads i juni: »Lige nu: Have og sommer« – julen er væk', async () => {
@@ -821,10 +1046,14 @@ describe('forsiden', () => {
     assert.match(cardFor(part, '/inspiration/otte-konfirmationsborde'), />Sådan pynter du otte konfirmationsborde<\/a>/);
     assert.match(cardFor(part, '/inspiration/cafeindgang-fire-saesoner'), />Sådan får caféens indgang fire udtryk på et år<\/a>/);
     assert.match(cardFor(part, '/inspiration/placer-fotobaggrunden'), />Sådan placerer du en fotobaggrund<\/a>/);
+    // Hvert kort har ét billede. Guidens eget billede er beskrevet – en fil, der allerede står højere oppe på forsiden, er ren pynt.
+    const html = (await agent.get('/')).text;
+    assertBeskrevetEnGang(html, 'forsiden');
     for (const card of part.split('<article').slice(1)) {
-      assert.match(card, /<img[^>]*alt="[^"]{10,}"/);
+      assert.equal(images(card).length, 1);
       assert.match(card, /class="mark mark-inspiration"/);
     }
+    assert.match(cardFor(part, '/inspiration/placer-fotobaggrunden'), /<img[^>]*alt="[^"]{10,}"/);
     assert.ok(links(part).some((l) => l.href === '/inspiration'), 'linket til /inspiration mangler');
 
     // Højst tre guides – også når der er flere.
@@ -860,7 +1089,8 @@ describe('forsiden', () => {
     assert.doesNotMatch(hero, /<img/);
     assert.doesNotMatch(hero, /<p[^>]*>\s*<\/p>/);
     assert.equal(links(hero).length, 3);
-    assert.doesNotMatch(html, /undefined|NaN|src=""|alt=""/);
+    assert.doesNotMatch(html, /undefined|NaN|src=""/);
+    assertBeskrevetEnGang(html, 'forsiden med tomme indstillinger');
     // Et billede uden beskrivelse får en almindelig dansk beskrivelse – aldrig en tom.
     db.setSetting('hero_image', '/uploads/uden-beskrivelse.jpg');
     assert.match(heroOf((await agent.get('/')).text), /<img src="\/uploads\/uden-beskrivelse\.jpg" alt="[^"]{5,}"/);
@@ -1107,6 +1337,17 @@ describe('Kontakt', () => {
     const html = (await agent.get('/kontakt').expect(200)).text;
     assert.doesNotMatch(asideOf(html), /<strong>[^<]*<\/strong>\s*<\/li>/);
     assert.doesNotMatch(html, /undefined/);
+    // Uden adresse lover overskriften ikke, at der står en – og der er ingen tom liste. Linkene videre står der stadig.
+    const aside = asideOf(html);
+    assert.doesNotMatch(aside, /Her holder vi til|Kontaktoplysninger|Roskilde/);
+    assert.doesNotMatch(aside, /<ul[^>]*>\s*<\/ul>/);
+    assert.match(aside, /<h2[^>]*>[^<]+<\/h2>/);
+    assert.ok(links(aside).some((l) => l.href === '/praktisk-info'));
+    // Med adressen udfyldt igen står den under »Her holder vi til«.
+    db.setSetting('address', 'Roskilde');
+    const withAddress = asideOf((await agent.get('/kontakt')).text);
+    assert.match(withAddress, /<h2[^>]*>Her holder vi til<\/h2>/);
+    assert.match(withAddress, /Roskilde/);
   });
 
   test('svartiden nævnes kun, når den er udfyldt', async () => {
@@ -1174,6 +1415,106 @@ describe('Kontakt', () => {
     assert.equal(db.get('SELECT COUNT(*) AS n FROM messages').n, 0);
   });
 
+  test('fejloversigten kan få fokus, linker til felterne – og scriptet sætter fokus på den', async () => {
+    const { agent } = setup();
+    const _csrf = await csrfOf(agent);
+    const res = await agent.post('/kontakt').type('form').send({ _csrf, name: '', email: '', message: '' });
+    assert.equal(res.status, 422);
+    const main = mainOf(res.text);
+    // Oversigten står før formularen og kan modtage fokus fra scriptet uden at komme med i tabulatorrækkefølgen.
+    const box = main.match(/<div class="error-summary"[^>]*>/);
+    assert.ok(box, 'fejloversigten mangler');
+    assert.match(box[0], /role="alert"/);
+    assert.match(box[0], /tabindex="-1"/);
+    assert.match(box[0], /data-error-summary/);
+    assert.ok(main.indexOf(box[0]) < main.indexOf('<form'), 'fejloversigten skal stå før formularen');
+    // Formularen kommer tilbage til oversigten selv (#fejl): et anker på noget, der kan få fokus, flytter både siden og fokus derhen –
+    // også uden JavaScript. (Et anker på hele afsnittet ville få browseren til at fjerne fokus fra oversigten igen.)
+    assert.match(box[0], /\sid="fejl"/);
+    assert.match(main, /<form method="post" action="\/kontakt#fejl" novalidate>/);
+    assert.equal(count(main, /\sid="fejl"/g), 1);
+    const summary = cut(main, box[0], '</div>');
+    assert.deepEqual(links(summary).map((l) => l.href), ['#name', '#email', '#message']);
+    for (const l of links(summary)) assert.match(main, new RegExp(`id="${l.href.slice(1)}"`));
+    // Fælles script: fejloversigten får fokus, når siden er hentet, så den bliver læst op, og tastaturet starter dér.
+    const js = read('public/js/site.js');
+    assert.match(js, /querySelector\('\[data-error-summary\]'\)/);
+    assert.match(js, /\.focus\(/);
+    // Uden fejl er der ingen oversigt.
+    assert.doesNotMatch(mainOf((await agent.get('/kontakt')).text), /error-summary/);
+  });
+
+  test('en for kort besked får sin egen fejltekst – ikke »Skriv kort«, når kunden netop har skrevet kort', async () => {
+    const { agent, db, sent } = setup();
+    const _csrf = await csrfOf(agent);
+    const good = { _csrf, topic: 'Andet', name: 'Test Testesen', email: 'test@example.com' };
+    const short = await agent.post('/kontakt').type('form').send({ ...good, message: 'Hej' });
+    assert.equal(short.status, 422);
+    const main = mainOf(short.text);
+    assert.match(main, /<p class="error" id="message-fejl">Skriv lidt mere om, hvad vi kan hjælpe med\.<\/p>/);
+    assert.doesNotMatch(main, /Skriv kort/);
+    // Feltet er markeret, peger på både hjælpeteksten og fejlen, og det indtastede står der stadig.
+    const field = main.match(/<textarea id="message"[^>]*>/)[0];
+    assert.match(field, /aria-invalid="true"/);
+    assert.match(field, /aria-describedby="message-hjaelp message-fejl"/);
+    assert.match(main, />Hej<\/textarea>/);
+    assert.match(main, /value="Test Testesen"/);
+    assert.match(main, /value="test@example\.com"/);
+    assert.match(main, /<option selected>Andet<\/option>/);
+    // Kun beskeden er forkert.
+    assert.doesNotMatch(main, /id="name-fejl"|id="email-fejl"/);
+    // Mellemrum tæller ikke som tekst.
+    const spaces = await agent.post('/kontakt').type('form').send({ ...good, message: '  Hej   ' });
+    assert.equal(spaces.status, 422);
+    // En helt tom besked: kunden bliver bedt om at skrive, hvad det drejer sig om.
+    const empty = await agent.post('/kontakt').type('form').send({ ...good, message: '' });
+    assert.equal(empty.status, 422);
+    assert.match(mainOf(empty.text), /<p class="error" id="message-fejl">Skriv kort, hvad vi kan hjælpe med\.<\/p>/);
+    assert.equal(db.get('SELECT COUNT(*) AS n FROM messages').n, 0);
+    assert.equal(sent.length, 0);
+    // Fem tegn er nok.
+    await agent.post('/kontakt').type('form').send({ ...good, message: 'Ring.' }).expect(302);
+    assert.equal(db.get('SELECT COUNT(*) AS n FROM messages').n, 1);
+  });
+
+  test('spamfælden: er det skjulte felt udfyldt, gemmes og sendes der ingenting', async () => {
+    const { agent, db, sent } = setup();
+    const page = mainOf((await agent.get('/kontakt')).text);
+    // Fælden er skjult for skærmlæsere og kan ikke nås med tabulatoren – men har en etiket, hvis den alligevel bliver set.
+    const trap = cut(page, '<div class="hp"', '</div>');
+    assert.match(trap, /aria-hidden="true"/);
+    assert.match(trap, /<label for="website">Lad dette felt være tomt<\/label>/);
+    assert.match(trap, /<input type="text" id="website" name="website" tabindex="-1" autocomplete="off">/);
+    assert.match(read('public/css/site.css'), /(^|\n)\.hp\s*\{[^}]*position:\s*absolute[^}]*left:\s*-\d{4,}px/);
+
+    const _csrf = await csrfOf(agent);
+    const res = await agent.post('/kontakt').type('form').send({
+      _csrf, topic: 'Andet', name: 'Test Testesen', email: 'test@example.com', message: 'Vi skal holde fest for 40 gæster.', website: 'https://spam.example',
+    });
+    assert.equal(res.status, 422);
+    const main = mainOf(res.text);
+    // Beskeden er det, formularen kommer tilbage til: den har ankeret og kan få fokus.
+    assert.match(main, /<div class="flash flash-error" role="alert" id="fejl" tabindex="-1" data-error-summary>Beskeden kunne ikke sendes\.<\/div>/);
+    assert.equal(count(main, /\sid="fejl"/g), 1);
+    assert.doesNotMatch(main, /Tak for din besked/);
+    // Det indtastede står der stadig – men fældens felt bliver ikke fyldt ud igen.
+    assert.match(main, /value="Test Testesen"/);
+    assert.match(main, />Vi skal holde fest for 40 gæster\.<\/textarea>/);
+    assert.doesNotMatch(main, /spam\.example/);
+    assert.equal(db.get('SELECT COUNT(*) AS n FROM messages').n, 0);
+    assert.equal(sent.length, 0);
+    // Uden fælden går den samme besked igennem.
+    await agent.post('/kontakt').type('form').send({ _csrf, topic: 'Andet', name: 'Test Testesen', email: 'test@example.com', message: 'Vi skal holde fest for 40 gæster.', website: '' }).expect(302);
+    assert.equal(db.get('SELECT COUNT(*) AS n FROM messages').n, 1);
+  });
+
+  test('»(valgfrit)« skrives ens: telefon på kontaktsiden som felterne i »Min forespørgsel«', async () => {
+    const { agent } = setup();
+    const main = mainOf((await agent.get('/kontakt')).text);
+    assert.match(main, /<label for="phone">Telefon <span class="muted">\(valgfrit\)<\/span><\/label>/);
+    assert.doesNotMatch(main, /\(valgfri\)/);
+  });
+
   test('en gyldig besked gemmes med emnet, og kunden får en kvittering med en vej videre', async () => {
     const { agent, db, sent } = setup();
     const _csrf = await csrfOf(agent);
@@ -1231,6 +1572,7 @@ describe('fejlsiden', () => {
     assert.match(res.text, /<title>Siden findes ikke – Lys og Løjer<\/title>/);
     assert.equal(count(res.text, /<h1[\s>]/g), 1);
     assert.match(res.text, /<meta name="robots" content="noindex">/);
+    assert.match(res.text, /<meta name="description" content="Vi kunne ikke finde den side, du leder efter\.[^"]*">/);
     const main = mainOf(res.text);
     assert.match(main, /<h1[^>]*>Siden findes ikke<\/h1>/);
     for (const href of ['/', '/kontakt', '/opsaetninger', '/pynt']) assert.ok(links(main).some((l) => l.href === href), `linket til ${href} mangler`);
@@ -1307,7 +1649,7 @@ describe('alle offentlige sider', () => {
 
   test('hver side svarer 200 eller sender bevidst videre, har dansk titel, én h1 og et link videre – og ingen pladsholdere', async () => {
     const ctx = setup();
-    const start = ['/', '/pynt', '/opsaetninger', '/praktisk-info', '/om-os', '/kontakt', '/forespoergsel', '/forespoergsel/oversigt', '/forespoergsel/tak', '/saadan-fungerer-det', '/pyntpakker', '/robots.txt'];
+    const start = ['/', '/pynt', '/opsaetninger', '/praktisk-info', '/om-os', '/kontakt', '/forespoergsel', '/forespoergsel/oversigt', '/forespoergsel/tak', '/saadan-fungerer-det', '/pyntpakker', '/pakker', '/robots.txt'];
     for (const p of ctx.db.all('SELECT slug FROM products WHERE active = 1')) start.push(`/pynt/${p.slug}`);
     for (const p of ctx.db.all('SELECT slug FROM packages WHERE active = 1')) start.push(`/opsaetninger/${p.slug}`);
     for (const o of ctx.db.all('SELECT slug FROM occasions WHERE active = 1')) start.push(`/pynt?anledning=${o.slug}`, `/opsaetninger?anledning=${o.slug}`);
@@ -1333,6 +1675,20 @@ describe('alle offentlige sider', () => {
     // De bevidste viderestillinger.
     assert.ok(redirects.some(([from, status, to]) => from === '/saadan-fungerer-det' && status === 301 && to === '/praktisk-info'));
     assert.ok(redirects.some(([from, status, to]) => from === '/pyntpakker' && status === 301 && to === '/opsaetninger'));
+    assert.ok(redirects.some(([from, status, to]) => from === '/pakker' && status === 301 && to === '/opsaetninger'));
+  });
+
+  test('/pakker svarer 301 til /opsaetninger – og et filter i adressen følger med (afsnit 5.4)', async () => {
+    const { agent } = setup();
+    const res = await agent.get('/pakker').expect(301);
+    assert.equal(res.headers.location, '/opsaetninger');
+    await agent.get(res.headers.location).expect(200);
+    const filtered = await agent.get('/pakker?gruppe=bryllup').expect(301);
+    assert.equal(filtered.headers.location, '/opsaetninger?gruppe=bryllup');
+    await agent.get(filtered.headers.location).expect(200);
+    // Kun selve adressen: noget, der bare begynder med /pakker, er stadig en side, der ikke findes.
+    await agent.get('/pakkerne').expect(404);
+    await agent.get('/pakker/findes-ikke').expect(404);
   });
 
   test('informationssiderne og oversigterne har en metabeskrivelse', async () => {
@@ -1359,5 +1715,91 @@ describe('alle offentlige sider', () => {
     const main = mainOf((await agent.get('/')).text);
     for (const href of ['/fest', '/erhverv', '/inspiration']) assert.ok(links(main).some((l) => l.href === href), `linket til ${href} mangler`);
     assert.match(main, /<form[^>]*action="\/soeg"/);
+  });
+});
+
+// ---------- Formularer: fejl kommer fra serveren, på dansk (afsnit 2) ----------
+
+describe('formularer uden browserens egen validering', () => {
+  // Alle <form …>-mærker i en skabelon. Et mærke kan have EJS indeni (fx action="<%= … %>"), og det indeholder selv »>«.
+  const formTags = (source) => [...source.matchAll(/<form\b(?:<%[\s\S]*?%>|[^>])*>/g)].map((m) => m[0]);
+
+  test('alle formularer i skabelonerne har novalidate – også administrationens', () => {
+    const viewDir = path.join(ROOT, 'views');
+    const files = fs.readdirSync(viewDir, { recursive: true }).map(String).filter((f) => f.endsWith('.ejs'));
+    let forms = 0;
+    for (const file of files) {
+      for (const tag of formTags(fs.readFileSync(path.join(viewDir, file), 'utf8'))) {
+        forms += 1;
+        assert.match(tag, /\snovalidate(?=[\s>])/, `${file}: ${tag.slice(0, 90)} mangler novalidate`);
+      }
+    }
+    assert.ok(forms >= 20, `fandt kun ${forms} formularer`);
+  });
+
+  test('også de færdige sider: hver formular har novalidate', async () => {
+    const { agent, db } = setup();
+    const _csrf = await csrfOf(agent, '/admin/login');
+    assert.match(formTags((await agent.get('/admin/login')).text).join(''), /novalidate/);
+    await agent.post('/admin/login').type('form').send({ _csrf, password: 'hemmelig' }).expect(302);
+    const urls = [
+      '/', '/kontakt', '/forespoergsel', '/pynt/fotobaggrund', '/opsaetninger/lille-festpakke',
+      '/admin/forespoergsler', '/admin/reservationer', '/admin/produkter', '/admin/produkter/ny', `/admin/produkter/${productId(db, 'fotobaggrund')}`,
+      '/admin/pakker', '/admin/pakker/ny', `/admin/pakker/${db.get("SELECT id FROM packages WHERE slug = 'lille-festpakke'").id}`,
+      '/admin/forside', '/admin/anledninger/ny', `/admin/anledninger/${db.get("SELECT id FROM occasions WHERE slug = 'jul'").id}`,
+      '/admin/beskeder', '/admin/indstillinger',
+    ];
+    for (const url of urls) {
+      const tags = formTags((await agent.get(url).expect(200)).text);
+      assert.ok(tags.length >= 1, `${url}: ingen formular på siden`);
+      for (const tag of tags) assert.match(tag, /\snovalidate(?=[\s>])/, `${url}: ${tag}`);
+    }
+  });
+
+  test('uden browserens hjælp svarer administrationen selv på dansk: tomt navn og tom adgangskode', async () => {
+    const { agent, db } = setup();
+    let _csrf = await csrfOf(agent, '/admin/login');
+    const wrong = await agent.post('/admin/login').type('form').send({ _csrf, password: '' });
+    assert.equal(wrong.status, 401);
+    assert.match(wrong.text, /Forkert adgangskode\./);
+    await agent.post('/admin/login').type('form').send({ _csrf, password: 'hemmelig' }).expect(302);
+    _csrf = await csrfOf(agent, '/admin/produkter/ny');
+    const res = await agent.post('/admin/produkter/ny').field('_csrf', _csrf).field('name', '').field('price', '100');
+    assert.equal(res.status, 422);
+    assert.match(res.text, /Produktet skal have et navn\./);
+    assert.equal(db.get("SELECT COUNT(*) AS n FROM products WHERE name = ''").n, 0);
+  });
+
+  test('en sæson i et forkert format giver en dansk fejl ved feltet – den forsvinder ikke bare', async () => {
+    const { agent, db } = setup();
+    let _csrf = await csrfOf(agent, '/admin/login');
+    await agent.post('/admin/login').type('form').send({ _csrf, password: 'hemmelig' }).expect(302);
+    const before = db.get("SELECT * FROM occasions WHERE slug = 'jul'");
+    assert.ok(before.season_start && before.season_end, 'julen skal have en sæson i demo-indholdet');
+    const url = `/admin/anledninger/${before.id}`;
+    _csrf = await csrfOf(agent, url);
+    const post = (fields) => {
+      let req = agent.post(url).field('_csrf', _csrf).field('name', before.name).field('active', '1');
+      for (const [k, v] of Object.entries(fields)) req = req.field(k, v);
+      return req;
+    };
+    const res = await post({ season_start: '1/11', season_end: before.season_end });
+    assert.equal(res.status, 422);
+    assert.match(res.text, /Sæsonens første dag skal skrives som måned og dag med to cifre hver, fx 11-01\./);
+    // Det indtastede står der stadig, og feltet er mærket som forkert og peger på fejlteksten.
+    const input = res.text.match(/<input[^>]*id="season_start"[^>]*>/)[0];
+    assert.match(input, /value="1\/11"/);
+    assert.match(input, /aria-invalid="true"/);
+    assert.match(input, /aria-describedby="season_start-fejl"/);
+    assert.match(res.text, /<p class="error" id="season_start-fejl">/);
+    // Intet er gemt: sæsonen er den samme som før.
+    const season = () => ({ ...db.get('SELECT season_start, season_end FROM occasions WHERE id = :id', { id: before.id }) });
+    assert.deepEqual(season(), { season_start: before.season_start, season_end: before.season_end });
+    // Begge felter tomme er stadig i orden: så har anledningen ingen sæson.
+    await post({ season_start: '', season_end: '' }).expect(302);
+    assert.deepEqual(season(), { season_start: '', season_end: '' });
+    // Og det rigtige format gemmes.
+    await post({ season_start: '11-15', season_end: '12-31' }).expect(302);
+    assert.deepEqual(season(), { season_start: '11-15', season_end: '12-31' });
   });
 });

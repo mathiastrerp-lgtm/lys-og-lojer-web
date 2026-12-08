@@ -1,8 +1,8 @@
 <%- include('_head') %>
-<p><a href="/admin/forside">← Forside og anledninger</a></p>
+<p><a class="btn-link" href="/admin/forside">← Forside og anledninger</a></p>
 <h1><%= occ.id ? occ.name : 'Ny anledning' %></h1>
 <% if (Object.keys(errors).length) { %><div class="flash flash-error" role="alert"><%= Object.values(errors).join(' ') %></div><% } %>
-<form method="post" enctype="multipart/form-data" action="<%= occ.id ? `/admin/anledninger/${occ.id}` : '/admin/anledninger/ny' %>">
+<form method="post" enctype="multipart/form-data" action="<%= occ.id ? `/admin/anledninger/${occ.id}` : '/admin/anledninger/ny' %>" novalidate>
   <input type="hidden" name="_csrf" value="<%= csrf %>">
   <div class="admin-grid">
     <div>
@@ -30,8 +30,9 @@
         <h2>Sæson</h2>
         <p class="small muted">Bruges, når forsiden skifter automatisk. Skriv måned og dag som MM-DD, fx 11-01.</p>
         <div class="row-2">
-          <div class="field"><label for="season_start">Fra</label><input type="text" id="season_start" name="season_start" value="<%= occ.season_start %>" placeholder="11-01" pattern="\d{2}-\d{2}"></div>
-          <div class="field"><label for="season_end">Til</label><input type="text" id="season_end" name="season_end" value="<%= occ.season_end %>" placeholder="12-31" pattern="\d{2}-\d{2}"></div>
+          <%# Formatet tjekkes på serveren (formularen har novalidate), så fejlen kommer på dansk ved feltet. %>
+          <div class="field <%= errors.season_start ? 'has-error' : '' %>"><label for="season_start">Fra</label><input type="text" id="season_start" name="season_start" value="<%= occ.season_start %>" placeholder="11-01"<%- errors.season_start ? ' aria-invalid="true" aria-describedby="season_start-fejl"' : '' %>><% if (errors.season_start) { %><p class="error" id="season_start-fejl"><%= errors.season_start %></p><% } %></div>
+          <div class="field <%= errors.season_end ? 'has-error' : '' %>"><label for="season_end">Til</label><input type="text" id="season_end" name="season_end" value="<%= occ.season_end %>" placeholder="12-31"<%- errors.season_end ? ' aria-invalid="true" aria-describedby="season_end-fejl"' : '' %>><% if (errors.season_end) { %><p class="error" id="season_end-fejl"><%= errors.season_end %></p><% } %></div>
         </div>
       </section>
       <section class="admin-card">
@@ -49,7 +50,7 @@
   </div>
 </form>
 <% if (occ.id) { %>
-<form method="post" action="/admin/anledninger/<%= occ.id %>/slet" style="margin-top:24px">
+<form method="post" action="/admin/anledninger/<%= occ.id %>/slet" style="margin-top:24px" novalidate>
   <input type="hidden" name="_csrf" value="<%= csrf %>">
   <button class="btn btn-danger btn-small" type="submit">Slet anledning</button>
   <span class="small muted">Produkter og opsætninger bliver ikke slettet. Opsætninger med denne anledning som primær får deres næste anledning som primær.</span>

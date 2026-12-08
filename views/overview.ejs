@@ -8,10 +8,13 @@
   };
 %>
 <div class="wrap fq">
-  <%- include('partials/steps') %>
+  <%- include('partials/steps', { I: I }) %>
   <h1>Oversigt og kontakt</h1>
+  <%# Noget er taget ud af forespørgslen, fordi det ikke længere kan lejes – det skal kunden have at vide. %>
+  <% if (locals.notice) { %><p class="fq-notice fq-removed" role="status"><%= notice %></p><% } %>
   <p class="fq-lead">Tjek, at det hele er rigtigt, og skriv <%= I ? 'jeres' : 'dine' %> kontaktoplysninger. Vi vender tilbage med et tilbud.</p>
-  <%- include('partials/testmode', { hvad: 'forespørgsel' }) %>
+  <%# Testtilstand vises, når kunden ikke får en mail. Mangler kun teamets modtager, får kunden sin kvittering – så ville beskeden være forkert. %>
+  <% if (locals.testModeCustomer) { %><%- include('partials/testmode', { hvad: 'forespørgsel' }) %><% } %>
 
   <% if (errors.form || errorList.length) { %>
     <div class="fq-errors" role="alert" tabindex="-1" data-fq-errors>
@@ -35,6 +38,7 @@
         <a href="/forespoergsel">Ret<span class="visually-hidden"> valg, dato og sted</span></a>
       </div>
       <%- include('partials/overview-table', { lines: summary.lines }) %>
+      <% if (summary.totals.hasPriced) { %><%- include('partials/price-note', { block: true }) %><% } %>
       <dl class="fq-facts">
         <% summary.facts.forEach(function (f) { %><div><dt><%= f.label %></dt><dd><%= f.value %></dd></div><% }) %>
       </dl>
@@ -52,6 +56,8 @@
       <h2 id="kontakt-titel"><%= I ? 'Jeres' : 'Dine' %> kontaktoplysninger</h2>
       <form method="post" action="/forespoergsel/send" novalidate>
         <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <%# Engangsnøglen: et ekstra tryk på knappen giver ikke en forespørgsel mere (se POST /forespoergsel/send). %>
+        <input type="hidden" name="send_token" value="<%= sendToken %>">
         <div class="fq-hp" aria-hidden="true"><label for="website">Lad dette felt være tomt</label><input type="text" id="website" name="website" tabindex="-1" autocomplete="off"></div>
         <div class="field <%= errors.name ? 'has-error' : '' %>">
           <label for="name">Navn</label>

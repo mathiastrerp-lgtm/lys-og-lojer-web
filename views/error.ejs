@@ -1,5 +1,6 @@
-<%- include('partials/header', { noindex: true }) %>
-<%# Fejlsiden (fx »Siden findes ikke«). Telefonnummeret nævnes kun, når det er udfyldt i admin. %>
+<%- include('partials/header', { noindex: true, metaDescription: text }) %>
+<%# Fejlsiden (fx »Siden findes ikke«). Telefonnummeret nævnes kun, når det er udfyldt i admin.
+    Sidens egen tekst er også dens beskrivelse, så hver side har en. %>
 <div class="wrap narrow error-page page-end">
   <h1><%= heading %></h1>
   <p class="lead"><%= text %></p>

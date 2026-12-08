@@ -4,7 +4,7 @@
     <div class="footer-grid">
       <div class="footer-brand">
         <a class="logo" href="/" aria-label="<%= settings.company_name %> – til forsiden"><%- include('logo') %><span class="logo-text">Lys <em>og</em> Løjer</span></a>
-        <p><%= settings.tagline %></p>
+        <% if (String(settings.tagline || '').trim()) { %><p><%= settings.tagline %></p><% } %>
         <%# Kun bekræftede kontaktoplysninger: telefon og mail vises, når de er udfyldt i admin – ellers et link til kontaktsiden. %>
         <ul class="footer-contact">
           <% if (settings.phone) { %><li><span class="footer-label">Telefon</span> <a href="tel:<%= settings.phone.replace(/\s/g, '') %>"><%= settings.phone %></a></li><% } %>

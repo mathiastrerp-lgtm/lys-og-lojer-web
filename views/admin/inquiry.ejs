@@ -12,9 +12,15 @@
   const place = [inq.address, [inq.postcode, inq.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
   const agreed = [['Levering', inq.delivery_price], ['Opsætning', inq.setup_price], ['Nedtagning', inq.takedown_price], ['Samlet pris', inq.final_total]].filter(function (p) { return p[1] != null; });
   const errorFields = [['delivery_price', 'Levering'], ['setup_price', 'Opsætning'], ['takedown_price', 'Nedtagning'], ['final_total', 'Samlet pris'], ['start_date', 'Første dag'], ['end_date', 'Sidste dag']].filter(function (f) { return errors[f[0]]; });
+  // En aftale uden varer (et forslag til virksomhed) er en »aftale«; alt andet er en »booking«.
+  const thing = onlyAgreement ? 'aftalen' : 'bookingen';
+  const mailOff = !!locals.testModeCustomer;
 %>
 <p><a class="btn-link" href="/admin/forespoergsler">← Alle forespørgsler</a></p>
-<h1>Forespørgsel <%= inq.ref %> <span class="status status-<%= inq.status %>"><%= inq.statusLabel %></span></h1>
+<div class="fqa-title">
+  <h1>Forespørgsel <span class="fqa-nowrap"><%= inq.ref %></span></h1>
+  <span class="status status-<%= inq.status %>"><span class="visually-hidden">Status: </span><%= inq.statusLabel %></span>
+</div>
 
 <% if (error) { %>
   <div class="error-summary" role="alert">
@@ -35,18 +41,18 @@
 
 <div class="admin-grid">
   <div>
-    <section class="admin-card" aria-labelledby="kunde-titel">
+    <section class="admin-card fqa-card" aria-labelledby="kunde-titel">
       <h2 id="kunde-titel">Kunde</h2>
-      <dl class="kv">
+      <dl class="kv fqa-kv">
         <dt>Navn</dt><dd><%= inq.name %></dd>
         <% if (inq.company) { %><dt>Virksomhed</dt><dd><%= inq.company %></dd><% } %>
         <dt>Mail</dt><dd><a href="mailto:<%= inq.email %>"><%= inq.email %></a></dd>
-        <dt>Telefon</dt><dd><a href="tel:<%= inq.phone.replace(/\s/g, '') %>"><%= inq.phone %></a></dd>
+        <dt>Telefon</dt><dd><a class="fqa-nowrap" href="tel:<%= inq.phone.replace(/\s/g, '') %>"><%= inq.phone %></a></dd>
         <dt>Modtaget</dt><dd><%= timestamp(inq.created_at) %></dd>
       </dl>
       <% if (inq.message) { %>
         <h3>Besked fra kunden</h3>
-        <p style="white-space:pre-line"><%= inq.message %></p>
+        <p class="fqa-text"><%= inq.message %></p>
       <% } %>
       <h3>Mails ved modtagelsen</h3>
       <dl class="kv">
@@ -56,11 +62,11 @@
       <% if (!inq.customer_mail_sent) { %><p class="hint">Kunden har ikke fået en kvittering på mail. Forespørgslen er gemt her.</p><% } %>
     </section>
 
-    <section class="admin-card" aria-labelledby="hvornaar-titel">
+    <section class="admin-card fqa-card" aria-labelledby="hvornaar-titel">
       <h2 id="hvornaar-titel">Hvornår, hvor og hvordan</h2>
       <dl class="kv">
         <% if (hasDates) { %>
-          <dt>Lejeperiode</dt><dd><%= weekdayDate(inq.start_date) %> – <%= weekdayDate(inq.end_date) %> (<%= plural(inq.days, 'dag', 'dage') %>)</dd>
+          <dt>Lejeperiode</dt><dd><%= weekdayDate(inq.start_date) %> – <%= weekdayDate(inq.end_date) %> <span class="fqa-nowrap">(<%= plural(inq.days, 'dag', 'dage') %>)</span></dd>
         <% } else if (hasRental) { %>
           <dt>Lejeperiode</dt><dd>Ikke fastlagt endnu</dd>
         <% } %>
@@ -84,58 +90,52 @@
       </dl>
     </section>
 
-    <section class="admin-card" aria-labelledby="indhold-titel">
+    <section class="admin-card fqa-card" aria-labelledby="indhold-titel">
       <h2 id="indhold-titel">Indhold</h2>
-      <div class="table-scroll" role="region" aria-label="Linjerne i forespørgslen" tabindex="0">
-      <table class="table">
-        <thead><tr><th scope="col">Linje</th><th scope="col" class="num">Antal</th><th scope="col" class="num">I alt</th><th scope="col" class="num">Depositum</th></tr></thead>
+      <%# Navn og oplysninger til venstre; til højre et beløb – eller »Kræver tilbud«, aldrig »0 kr.« %>
+      <ul class="fq-sumlines">
+        <% inq.items.forEach(function (i) { %>
+        <li class="fq-sumline">
+          <div class="fq-sumline-text">
+            <strong class="fq-sumline-name"><%= i.kind === 'agreement' ? '' : i.quantity + ' × ' %><%= i.name %></strong>
+            <% if (i.kind === 'agreement') { %><span class="fq-sub">Forslag til virksomhed · <%= i.note %></span><% } %>
+            <% if (i.kind === 'package' && i.components.length) { %><span class="fq-sub">Indeholder: <%= i.components.map(function (c) { return (c.quantity > 1 ? c.quantity + ' × ' : '') + c.name; }).join(', ') %></span><% } %>
+            <% if (!i.needs_quote && i.quantity > 1) { %><span class="fq-sub"><%= i.fromPrice ? 'fra ' : '' %><%= kr(i.unit_price) %> pr. stk.</span><% } %>
+            <% if (i.deposit) { %><span class="fq-sub">Depositum: <%= kr(i.deposit) %></span><% } %>
+            <% if (busyLines.has(i.id)) { %><span class="fqa-busy">Ser optaget ud i perioden</span><% } %>
+          </div>
+          <div class="fq-sumline-price"><% if (i.needs_quote) { %><span class="mark-quote">Kræver tilbud</span><% } else { %><%= i.fromPrice ? 'fra ' : '' %><%= kr(i.line_price) %><% } %></div>
+        </li>
+        <% }) %>
+      </ul>
+      <% if (hasRental) { %>
+      <table class="fq-totals">
         <tbody>
-          <% inq.items.forEach(function (i) { %>
-          <tr>
-            <td>
-              <strong><%= i.name %></strong>
-              <% if (i.kind === 'agreement') { %><br><span class="small muted">Forslag til virksomhed · <%= i.note %></span><% } %>
-              <% if (i.kind === 'package' && i.components.length) { %><br><span class="small muted">Indeholder: <%= i.components.map(function (c) { return (c.quantity > 1 ? c.quantity + ' × ' : '') + c.name; }).join(', ') %></span><% } %>
-              <% if (!i.needs_quote && i.quantity > 1) { %><br><span class="small muted"><%= kr(i.unit_price) %> pr. stk.</span><% } %>
-              <% if (busyLines.has(i.id)) { %><br><span class="mark mark-inspiration">Ser optaget ud</span><% } %>
-            </td>
-            <td class="num"><%= i.kind === 'agreement' ? '–' : i.quantity %></td>
-            <td class="num"><% if (i.needs_quote) { %><span class="mark-quote">Kræver tilbud</span><% } else { %><%= kr(i.line_price) %><% } %></td>
-            <td class="num"><%= i.deposit ? kr(i.deposit) : '–' %></td>
-          </tr>
-          <% }) %>
-          <tr><th scope="row" colspan="2">Leje i alt <span class="small muted">(kendte priser)</span></th><th class="num"><%= hasPriced ? kr(inq.subtotal) : '–' %></th><th class="num"><%= inq.deposit_total ? kr(inq.deposit_total) : '–' %></th></tr>
+          <%# Uden lejeperiode er lejen en »fra«-pris, når ekstra dage koster ekstra – som kunden så den på oversigten. %>
+          <tr class="fq-total"><th scope="row">Leje i alt <span class="fq-sub">(kendte priser<%= inq.subtotalFrom ? ' – lejeperioden er ikke fastlagt' : '' %>)</span></th><td><% if (hasPriced) { %><%= inq.subtotalFrom ? 'fra ' : '' %><%= kr(inq.subtotal) %><% } else { %><span class="mark-quote">Kræver tilbud</span><% } %></td></tr>
+          <% if (inq.deposit_total) { %><tr><th scope="row">Depositum i alt</th><td><%= kr(inq.deposit_total) %></td></tr><% } %>
         </tbody>
       </table>
-      </div>
+      <% } %>
       <h3>Kræver tilbud</h3>
       <% if (quote.length) { %>
-        <ul>
-          <% quote.forEach(function (q) { %><li><%= q.label %><% if (q.detail) { %> <span class="small muted">(<%= q.detail %>)</span><% } %></li><% }) %>
+        <ul class="fq-quote">
+          <% quote.forEach(function (q) { %><li><%= q.label %><% if (q.detail) { %> <span class="fq-sub">(<%= q.detail %>)</span><% } %></li><% }) %>
         </ul>
       <% } else { %>
-        <p class="muted">Intet – alt i forespørgslen har en kendt pris.</p>
+        <p class="fq-none">Intet – alt i forespørgslen har en kendt pris.</p>
       <% } %>
-    </section>
-
-    <section class="admin-card" aria-labelledby="note-titel">
-      <h2 id="note-titel">Intern note</h2>
-      <form method="post" action="<%= base %>/note">
-        <input type="hidden" name="_csrf" value="<%= csrf %>">
-        <div class="field"><label for="internal_note">Kun til jer – vises ikke for kunden</label><textarea id="internal_note" name="internal_note"><%= inq.internal_note %></textarea></div>
-        <button class="btn btn-ghost btn-small" type="submit">Gem note</button>
-      </form>
     </section>
   </div>
 
   <div>
     <% if (can.offer) { %>
-    <section class="admin-card" aria-labelledby="tilbud-titel">
+    <section class="admin-card fqa-card" aria-labelledby="tilbud-titel">
       <h2 id="tilbud-titel">Tilbud og booking</h2>
       <form method="post" action="<%= base %>/tilbud" novalidate>
         <input type="hidden" name="_csrf" value="<%= csrf %>">
         <fieldset class="fieldset">
-          <legend>Priser i tilbuddet (hele kroner)</legend>
+          <legend>Priser i tilbuddet (hele kroner inkl. moms)</legend>
           <div class="row-2">
             <div class="field <%= errors.delivery_price ? 'has-error' : '' %>"><label for="delivery_price">Levering</label><input type="text" inputmode="numeric" id="delivery_price" name="delivery_price" value="<%= val('delivery_price', inq.delivery_price) %>" autocomplete="off"<%- invalid('delivery_price') %>><%- include('../partials/err', { name: 'delivery_price' }) %></div>
             <div class="field <%= errors.setup_price ? 'has-error' : '' %>"><label for="setup_price">Opsætning</label><input type="text" inputmode="numeric" id="setup_price" name="setup_price" value="<%= val('setup_price', inq.setup_price) %>" autocomplete="off"<%- invalid('setup_price') %>><%- include('../partials/err', { name: 'setup_price' }) %></div>
@@ -143,7 +143,7 @@
             <div class="field <%= errors.final_total ? 'has-error' : '' %>"><label for="final_total">Samlet pris</label><input type="text" inputmode="numeric" id="final_total" name="final_total" value="<%= val('final_total', inq.final_total) %>" autocomplete="off"<%- invalid('final_total', 'pris-hint') %>><%- include('../partials/err', { name: 'final_total' }) %></div>
           </div>
           <p class="hint" id="pris-hint">
-            <% if (hasPriced) { %>Leje i alt er <%= kr(inq.subtotal) %> (kendte priser).<% } else { %>Der er ingen kendte priser – alt kræver tilbud.<% } %>
+            <% if (hasPriced) { %>Leje i alt er <%= inq.subtotalFrom ? 'fra ' : '' %><%= kr(inq.subtotal) %> (kendte priser).<% } else { %>Der er ingen kendte priser – alt kræver tilbud.<% } %>
             <% if (wanted.length) { %>Kunden har bedt om <%= wanted.join(', ').replace(/, ([^,]*)$/, ' og $1') %>.<% } %>
             <% if (inq.deposit_total) { %>Depositum (<%= kr(inq.deposit_total) %>) står særskilt.<% } %>
             Lad et felt stå tomt, hvis det ikke er med.
@@ -154,40 +154,48 @@
           <textarea id="customer_note" name="customer_note" rows="4" maxlength="3000" aria-describedby="besked-hint"><%= val('customer_note', inq.customer_note) %></textarea>
           <p class="hint" id="besked-hint">Står i tilbuddet og i bekræftelsen. Fx sæsonaftalens pris pr. måned, eller hvornår I leverer.</p>
         </div>
-        <div class="stack">
-          <button class="btn btn-primary btn-block" type="submit"><%= inq.status === 'tilbud' ? 'Send tilbud igen' : 'Send tilbud' %></button>
-          <p class="hint">Kunden får tilbuddet på mail (<%= inq.email %>). Status bliver »Tilbud sendt«. Intet er aftalt, før kunden har svaret ja.</p>
-        </div>
+        <button class="btn btn-primary btn-block" type="submit"><%= inq.status === 'tilbud' ? 'Send tilbud igen' : 'Send tilbud' %></button>
+        <p class="hint">
+          <% if (mailOff) { %>Testtilstand: tilbuddet gemmes, og status bliver »Tilbud sendt« – men der sendes ingen mail til kunden.
+          <% } else { %>Kunden får tilbuddet på mail (<%= inq.email %>). Status bliver »Tilbud sendt«.<% } %>
+          Intet er aftalt, før kunden har svaret ja.
+        </p>
 
-        <h3>Kunden har sagt ja</h3>
-        <% if (needsDates) { %>
-          <p class="note note-warning">Sæt lejeperioden, før bookingen kan bekræftes. Uden datoer kan pynten ikke reserveres.</p>
-        <% } %>
-        <input type="hidden" name="send_mail" value="0">
-        <label class="check"><input type="checkbox" name="send_mail" value="1" checked><span>Send bekræftelsen på mail til kunden</span></label>
-        <div class="stack">
+        <div class="fqa-part">
+          <h3>Kunden har sagt ja</h3>
+          <% if (needsDates) { %>
+            <p class="note note-warning">Sæt lejeperioden, før bookingen kan bekræftes. Uden datoer kan pynten ikke reserveres.</p>
+          <% } %>
+          <input type="hidden" name="send_mail" value="0">
+          <label class="check"><input type="checkbox" name="send_mail" value="1" checked><span>Send bekræftelsen på mail til kunden</span></label>
           <button class="btn btn-ghost btn-block" type="submit" formaction="<%= base %>/status" name="status" value="bekraeftet">Kunden har sagt ja – bekræft booking</button>
-          <p class="hint">Bekræftelsen bruger priserne og beskeden ovenfor.<% if (!onlyAgreement) { %> Lageret tjekkes, og pynten reserveres i perioden.<% } %></p>
+          <p class="hint">
+            Bekræftelsen bruger priserne og beskeden ovenfor.
+            <% if (!onlyAgreement) { %>Lageret tjekkes, og pynten reserveres i perioden.<% } else { %>Et forslag til virksomhed reserverer ikke noget på lageret.<% } %>
+            <%# Bekræftelsen er den endelige aftale: uden pris eller besked står der ikke, hvad det, der kræver tilbud, koster. %>
+            <% if (quote.length) { %>Noget kræver tilbud: skriv prisen eller en besked ovenfor, før I bekræfter – bekræftelsen er den endelige aftale.<% } %>
+            <% if (mailOff) { %>Testtilstand: der sendes ingen mail til kunden.<% } %>
+          </p>
         </div>
       </form>
     </section>
     <% } else if (agreed.length || inq.customer_note) { %>
-    <section class="admin-card" aria-labelledby="aftale-titel">
+    <section class="admin-card fqa-card" aria-labelledby="aftale-titel">
       <h2 id="aftale-titel"><%= inq.status === 'annulleret' ? 'Seneste tilbud' : 'Aftalt pris og besked' %></h2>
       <% if (agreed.length) { %>
       <dl class="kv">
-        <% agreed.forEach(function (p) { %><dt><%= p[0] %></dt><dd><%= kr(p[1]) %></dd><% }) %>
+        <% agreed.forEach(function (p) { %><dt><%= p[0] %></dt><dd class="fqa-nowrap"><%= kr(p[1]) %></dd><% }) %>
       </dl>
       <% } %>
       <% if (inq.customer_note) { %>
         <h3>Besked til kunden</h3>
-        <p style="white-space:pre-line"><%= inq.customer_note %></p>
+        <p class="fqa-text"><%= inq.customer_note %></p>
       <% } %>
     </section>
     <% } %>
 
     <% if (can.period) { %>
-    <section class="admin-card" aria-labelledby="periode-titel">
+    <section class="admin-card fqa-card" aria-labelledby="periode-titel">
       <h2 id="periode-titel"><%= hasDates ? 'Ret lejeperiode' : 'Sæt lejeperiode' %></h2>
       <form method="post" action="<%= base %>/periode" novalidate>
         <input type="hidden" name="_csrf" value="<%= csrf %>">
@@ -195,41 +203,50 @@
           <div class="field <%= errors.start_date ? 'has-error' : '' %>"><label for="start_date">Første dag</label><input type="date" id="start_date" name="start_date" value="<%= val('start_date', inq.start_date) %>"<%- invalid('start_date') %>><%- include('../partials/err', { name: 'start_date' }) %></div>
           <div class="field <%= errors.end_date ? 'has-error' : '' %>"><label for="end_date">Sidste dag</label><input type="date" id="end_date" name="end_date" value="<%= val('end_date', inq.end_date) %>"<%- invalid('end_date', 'periode-hint') %>><%- include('../partials/err', { name: 'end_date' }) %></div>
         </div>
-        <div class="stack">
-          <p class="hint" id="periode-hint">
-            I må gerne fravige fristerne på hjemmesiden. Prisen genberegnes for linjer med en fast pris; de øvrige røres ikke.
-            <% if (inq.status === 'bekraeftet') { %>Ledigheden tjekkes i den nye periode. Er der ikke nok ledige, bliver perioden ikke ændret.<% } %>
-          </p>
-          <button class="btn btn-ghost" type="submit"><%= hasDates ? 'Ret lejeperiode' : 'Sæt lejeperiode' %></button>
-        </div>
+        <button class="btn btn-ghost" type="submit"><%= hasDates ? 'Ret lejeperiode' : 'Sæt lejeperiode' %></button>
+        <p class="hint" id="periode-hint">
+          I må gerne fravige fristerne på hjemmesiden. Prisen genberegnes for linjer med en fast pris; de øvrige røres ikke.
+          <% if (inq.status === 'bekraeftet') { %>Ledigheden tjekkes i den nye periode. Er der ikke nok ledige, bliver perioden ikke ændret.<% } %>
+        </p>
       </form>
     </section>
     <% } %>
 
     <% if (can.finish || can.cancel || can.reopen) { %>
-    <section class="admin-card" aria-labelledby="afslut-titel">
+    <section class="admin-card fqa-card" aria-labelledby="afslut-titel">
       <h2 id="afslut-titel"><%= can.reopen ? 'Åbn igen' : can.finish ? 'Afslut eller annullér' : 'Annullér' %></h2>
-      <form method="post" action="<%= base %>/status">
+      <form method="post" action="<%= base %>/status" novalidate>
         <input type="hidden" name="_csrf" value="<%= csrf %>">
         <div class="field"><label for="note">Note til historikken <span class="muted">(valgfri)</span></label><input type="text" id="note" name="note" maxlength="500"></div>
-        <div class="stack">
-        <div class="form-actions">
-          <% if (can.finish) { %><button class="btn btn-primary" type="submit" name="status" value="afsluttet">Afslut bookingen</button><% } %>
-          <% if (can.cancel) { %><button class="btn btn-danger" type="submit" name="status" value="annulleret"><%= inq.status === 'bekraeftet' ? 'Annullér bookingen' : 'Annullér forespørgslen' %></button><% } %>
+        <div class="fqa-actions">
+          <% if (can.finish) { %><button class="btn btn-primary" type="submit" name="status" value="afsluttet">Afslut <%= thing %></button><% } %>
+          <% if (can.cancel) { %><button class="btn btn-danger" type="submit" name="status" value="annulleret"><%= inq.status === 'bekraeftet' ? 'Annullér ' + thing : 'Annullér forespørgslen' %></button><% } %>
           <% if (can.reopen) { %>
             <input type="hidden" name="send_mail" value="0">
-            <button class="btn btn-ghost" type="submit" name="status" value="<%= can.reopen %>"><%= can.reopen === 'modtaget' ? 'Genåbn forespørgslen' : 'Åbn bookingen igen' %></button>
+            <button class="btn btn-ghost" type="submit" name="status" value="<%= can.reopen %>"><%= can.reopen === 'modtaget' ? 'Genåbn forespørgslen' : 'Åbn ' + thing + ' igen' %></button>
           <% } %>
         </div>
         <p class="hint">
-          <% if (can.finish) { %>Afslut, når pynten er afleveret. En annulleret booking frigiver pynten igen.<% } else if (can.cancel) { %>En annulleret forespørgsel kan åbnes igen.<% } else if (can.reopen === 'modtaget') { %>Forespørgslen får status »Modtaget« igen. Der sendes ingen mail.<% } else { %>Bookingen får status »Bekræftet« igen. Der sendes ingen mail.<% } %>
+          <% if (can.finish && onlyAgreement) { %>Afslut, når aftalen er ophørt. En aftale uden varer reserverer ikke noget på lageret.
+          <% } else if (can.finish) { %>Afslut, når pynten er afleveret. En annulleret booking frigiver pynten igen.
+          <% } else if (can.cancel) { %>En annulleret forespørgsel kan åbnes igen.
+          <% } else if (can.reopen === 'modtaget') { %>Forespørgslen får status »Modtaget« igen. Der sendes ingen mail.
+          <% } else { %>Status bliver »Bekræftet« igen. Der sendes ingen mail.<% } %>
         </p>
-        </div>
       </form>
     </section>
     <% } %>
 
-    <section class="admin-card" aria-labelledby="historik-titel">
+    <section class="admin-card fqa-card" aria-labelledby="note-titel">
+      <h2 id="note-titel">Intern note</h2>
+      <form method="post" action="<%= base %>/note" novalidate>
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <div class="field"><label for="internal_note">Kun til jer – vises ikke for kunden</label><textarea id="internal_note" name="internal_note"><%= inq.internal_note %></textarea></div>
+        <button class="btn btn-ghost btn-small" type="submit">Gem note</button>
+      </form>
+    </section>
+
+    <section class="admin-card fqa-card" aria-labelledby="historik-titel">
       <h2 id="historik-titel">Historik</h2>
       <ul class="log"><% inq.log.forEach(function (l) { %><li><strong><%= STATUSES[l.status] || l.status %></strong> · <%= timestamp(l.created_at) %><% if (l.note) { %><br><span class="muted"><%= l.note %></span><% } %></li><% }) %></ul>
     </section>

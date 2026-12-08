@@ -7,9 +7,12 @@
 //     postcode, fulfilment: 'afhentning'|'levering', address, city,
 //     wantsSetup, wantsTakedown, guests, tables,
 //     finder: null | { occasion, place },
+//     pkgTables: det antal borde, pakkesiden selv har sat (så det kan ryge ud sammen med pakken),
+//     token: engangsnøglen til afsendelsen (sættes på oversigten, se sendToken),
 //     agreement: null | { place, areas, seasons: [...] } }
 //
 // Siden afgør aldrig selv, om noget kan bookes. Her samles oplysningerne, og det vises, hvad der kræver et tilbud.
+const crypto = require('node:crypto');
 const catalog = require('./catalog');
 const { getProduct, getPackage, priceFor, hasPrice } = catalog;
 const { rentalDays, parseDate, today, addDays, longDate, period: periodText, plural, kr } = require('./format');
@@ -147,6 +150,23 @@ function removeItem(cart, kind, id) {
   cart.items = cart.items.filter((i) => !(i.kind === kind && i.id === id));
 }
 
+// Pakkefinderens valg og det antal borde, pakkesiden satte, hører til pakken. Er den sidste pakke ude af forespørgslen,
+// ryger de med – ellers ville de følge en helt anden forespørgsel. Et antal borde, kunden selv har skrevet, bliver stående.
+// Kaldes, efter at formularens felter er lagt i kurven: feltet »Antal borde« sendes med, også når en linje fjernes.
+function tidyPackageChoices(cart) {
+  if (cart.items.some((i) => i.kind === 'package')) return cart;
+  cart.finder = null;
+  if (cart.pkgTables != null && cart.tables === cart.pkgTables) cart.tables = null;
+  delete cart.pkgTables;
+  return cart;
+}
+
+// Engangsnøglen til afsendelsen: den samme forespørgsel kan kun gemmes én gang, også når der trykkes to gange på »Send forespørgsel«.
+function sendToken(cart) {
+  if (!/^[A-Za-z0-9_-]{16}$/.test(text(cart.token))) cart.token = crypto.randomBytes(12).toString('base64url');
+  return cart.token;
+}
+
 // ---------- Datoer ----------
 
 function rules(db) {
@@ -187,7 +207,7 @@ function validateDates(db, input = {}) {
   else if (start < first) errors.start = `Lejen kan tidligst starte ${longDate(first)}.`;
   if (!rawEnd) errors.end = 'Vælg den dag, du afleverer pynten igen.';
   else if (!end) errors.end = 'Datoen er ikke gyldig. Vælg sidste dag i kalenderen.';
-  else if (start && end < start) errors.end = 'Slutdatoen skal ligge efter startdatoen.';
+  else if (start && end < start) errors.end = 'Sidste dag kan ikke ligge før første dag.';
   else if (start && rentalDays(start, end) > maxDays) errors.end = `En lejeperiode kan højst vare ${maxDays} dage. Kontakt os for længere leje.`;
   const ok = !Object.keys(errors).length;
   return { errors, value: { start, end }, days: ok ? rentalDays(start, end) : 0 };
@@ -204,7 +224,7 @@ function validateDelivery(input = {}, { hasLines = true, hasAgreement = false } 
   const postcode = text(input.postcode).trim().slice(0, 10);
   const address = clip(input.address, LIMITS.address);
   const city = clip(input.city, LIMITS.city);
-  if (!postcode) errors.postcode = 'Skriv dit postnummer.';
+  if (!postcode) errors.postcode = onlyAgreement ? 'Skriv jeres postnummer.' : 'Skriv dit postnummer.';
   else if (!/^\d{4}$/.test(postcode)) errors.postcode = 'Skriv et postnummer med 4 cifre.';
   const value = { postcode, address, city };
   if (!onlyAgreement) {
@@ -350,6 +370,15 @@ function parseAgreement(input = {}) {
   return { errors, value: { place, areas: AREA_LABELS[areas] ? areas : 0, seasons } };
 }
 
+// Det seneste forsøg på et forslag, som ikke kunne gemmes (POST /forespoergsel/aftale lægger det i sessionen).
+// Hentes én gang af siden med formularen: { value: { place, areas, seasons }, errors: { place?, areas?, seasons? } } – eller null.
+function takeAgreementDraft(req) {
+  const draft = req.session && req.session.agreementDraft;
+  if (!draft || typeof draft !== 'object') return null;
+  delete req.session.agreementDraft;
+  return parseAgreement({ place: draft.place, areas: String(draft.areas || ''), seasons: [].concat(draft.seasons || []) });
+}
+
 // »Forår, sommer, efterår og jul«
 function seasonList(seasons) {
   const names = seasons.map((s) => catalog.SEASONS[s]).filter(Boolean).map((n, i) => (i === 0 ? n : n.toLowerCase()));
@@ -396,10 +425,15 @@ function quoteList({ delivery = false, setup = false, takedown = false, agreemen
 function resolveCart(db, cart) {
   const { start, end, days } = cartPeriod(cart);
   const lines = [];
+  const dropped = [];
   for (const it of cart.items) {
     const isPackage = it.kind === 'package';
     const item = isPackage ? getPackage(db, { id: it.id }) : getProduct(db, { id: it.id });
-    if (!item) continue; // varen er fjernet eller skjult siden sidst
+    if (!item) { // varen er fjernet eller skjult siden sidst – navnet slås op, så kunden kan få at vide, hvad der mangler
+      const gone = db.get(`SELECT name FROM ${isPackage ? 'packages' : 'products'} WHERE id = :id`, { id: it.id });
+      dropped.push({ kind: it.kind, id: it.id, name: gone ? gone.name : '' });
+      continue;
+    }
     const priced = hasPrice(item);
     const unitPrice = priced ? priceFor(item, days) : 0;
     lines.push({
@@ -429,7 +463,7 @@ function resolveCart(db, cart) {
   const delivery = hasLines && cart.fulfilment === 'levering';
   const priced = lines.filter((l) => !l.needsQuote);
   return {
-    lines, agreement, hasLines,
+    lines, agreement, hasLines, dropped,
     onlyAgreement: !hasLines && !!agreement, // så tiltales kunden »I«
     start, end, days,
     subtotal: priced.reduce((s, l) => s + l.linePrice, 0),
@@ -463,6 +497,21 @@ function markBusy(resolved, conflicts) {
   const busy = new Set(conflicts.map((c) => c.productId));
   for (const l of resolved.lines) l.busy = l.components.some((c) => busy.has(c.product_id)) ? BUSY_NOTE : '';
   return resolved;
+}
+
+// Beskeden, når noget er taget ud af forespørgslen, fordi det ikke længere kan lejes. `your` er »din« eller »jeres«.
+//   »Oplyst rensdyr« kan ikke lejes lige nu og er taget ud af din forespørgsel.
+function droppedNote(dropped, your = 'din') {
+  if (!dropped || !dropped.length) return '';
+  const names = dropped.map((d) => d.name).filter(Boolean).map((n) => `»${n}«`);
+  // Uden navn (varen er slettet) – eller så mange, at beskeden ville blive for lang til cookien: så siges det med et tal.
+  if (names.length !== dropped.length || names.length > 3) {
+    return dropped.length === 1
+      ? `En vare kan ikke lejes længere og er taget ud af ${your} forespørgsel.`
+      : `${dropped.length} varer kan ikke lejes længere og er taget ud af ${your} forespørgsel.`;
+  }
+  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} og ${names[names.length - 1]}`;
+  return `${list} kan ikke lejes lige nu og er taget ud af ${your} forespørgsel.`;
 }
 
 // ---------- Oversigten (trin 2 – og samme form som kvitteringens, se summaryFromInquiry i inquiries.js) ----------
@@ -528,7 +577,7 @@ function summaryFromCart(cart, resolved, { settings = {} } = {}) {
 function totalsOf(resolved) {
   return {
     hasLines: resolved.hasLines, hasPriced: resolved.hasPriced, onlyAgreement: resolved.onlyAgreement,
-    subtotal: resolved.subtotal, from: resolved.subtotalFrom, days: resolved.days,
+    subtotal: resolved.subtotal, from: resolved.subtotalFrom, days: resolved.days, undated: resolved.hasLines && !resolved.days,
     depositTotal: resolved.depositTotal, pickup: resolved.pickup, quote: resolved.quote,
   };
 }
@@ -537,9 +586,10 @@ module.exports = {
   MAX_QTY, MAX_LINES, LINES_FULL, LIMITS, BUSY_NOTE, AGREEMENT_FULFILMENT, AREA_LABELS,
   clip, clampQty,
   getCart, saveCart, emptyCart, isEmpty, cartCount, hasItem, hasRoom, addItem, ensureItem, setQty, removeItem,
+  tidyPackageChoices, sendToken, droppedNote,
   rules, earliestStart, cartPeriod, validateDates, validateDelivery, validateStep1, cartInput, mergeInput, validatePeriod,
   tablesFrom, parseFinder, finderContext,
-  parseAgreement, agreementLine, seasonList,
+  parseAgreement, takeAgreementDraft, agreementLine, seasonList,
   quoteList, resolveCart, cartConflicts, markBusy,
   facts, contentsText, summaryFromCart, totalsOf,
 };

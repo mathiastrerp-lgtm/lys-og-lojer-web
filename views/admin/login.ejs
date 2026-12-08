@@ -5,7 +5,7 @@
     <p class="notice">Administrationen er ikke sat op endnu. Sæt miljøvariablen <code>ADMIN_PASSWORD</code> på serveren, og genstart siden.</p>
   <% } else { %>
     <% if (error) { %><div class="flash flash-error" role="alert"><%= error %></div><% } %>
-    <form method="post">
+    <form method="post" novalidate>
       <input type="hidden" name="_csrf" value="<%= csrf %>">
       <div class="field"><label for="password">Adgangskode</label><input type="password" id="password" name="password" autocomplete="current-password" required autofocus></div>
       <button class="btn btn-primary btn-block" type="submit">Log ind</button>

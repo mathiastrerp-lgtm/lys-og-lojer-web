@@ -34,13 +34,17 @@
         <li><a href="/praktisk-info" <%- path === '/praktisk-info' ? 'aria-current="page"' : '' %>>Praktisk info</a></li>
       </ul>
     </nav>
-    <%# Søgefeltet kan forudfyldes med res.render(side, { searchQuery: '…' }) %>
-    <form class="site-search" role="search" method="get" action="/soeg" novalidate>
-      <label class="visually-hidden" for="soeg-felt">Søg</label>
-      <input type="search" id="soeg-felt" name="q" value="<%= locals.searchQuery || '' %>" placeholder="Søg, fx fotobaggrund" autocomplete="off" enterkeyhint="search">
-      <button type="submit"><%- include('icon-search') %><span class="visually-hidden">Søg</span></button>
-    </form>
-    <a class="cart-link" href="/forespoergsel" <%- path.startsWith('/forespoergsel') ? 'aria-current="page"' : '' %>><%- include('icon-cart') %><span class="cart-label">Min forespørgsel</span><% if (cartCount) { %><span class="visually-hidden">, </span><span class="badge"><%= cartCount %></span><span class="visually-hidden"> valgt</span><% } %></a>
+    <%# Elementerne står i den rækkefølge, de ses i alle bredder – stilarket flytter dem ikke – så tabulatoren følger det, man ser.
+        Søgning og »Min forespørgsel« følges ad: i rækken under logoet på mobil, til højre i samme række på større skærme. %>
+    <div class="header-tools">
+      <%# Søgefeltet kan forudfyldes med res.render(side, { searchQuery: '…' }) %>
+      <form class="site-search" role="search" method="get" action="/soeg" novalidate>
+        <label class="visually-hidden" for="soeg-felt">Søg</label>
+        <input type="search" id="soeg-felt" name="q" value="<%= locals.searchQuery || '' %>" placeholder="Søg, fx fotobaggrund" autocomplete="off" enterkeyhint="search">
+        <button type="submit"><%- include('icon-search') %><span class="visually-hidden">Søg</span></button>
+      </form>
+      <a class="cart-link" href="/forespoergsel" <%- path.startsWith('/forespoergsel') ? 'aria-current="page"' : '' %>><%- include('icon-cart') %><span class="cart-label">Min forespørgsel</span><% if (cartCount) { %><span class="visually-hidden">, </span><span class="badge"><%= cartCount %></span><span class="visually-hidden"> valgt</span><% } %></a>
+    </div>
   </div>
 </header>
 <main id="indhold">

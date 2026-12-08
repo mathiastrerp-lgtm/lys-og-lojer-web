@@ -7,31 +7,36 @@
   <% }) %>
 </nav>
 <% if (!list.length) { %>
-  <div class="admin-card"><p>Ingen forespørgsler her endnu.</p></div>
+  <div class="admin-card"><p><%= status ? 'Ingen forespørgsler med denne status.' : 'Ingen forespørgsler her endnu.' %></p></div>
 <% } else { %>
-<div class="table-scroll" role="region" aria-label="Forespørgsler" tabindex="0">
-  <table class="table">
-    <thead><tr><th scope="col">Nummer</th><th scope="col">Status</th><th scope="col">Kunde</th><th scope="col">Hvornår</th><th scope="col">Indhold</th><th scope="col">Hent/lever</th><th scope="col" class="num">Leje</th><th scope="col">Modtaget</th></tr></thead>
-    <tbody>
+<%# En tabel på store skærme; på små skærme bliver hver række til et kort (se .fqa-list i forespoergsel.css). Rollerne står her, så tabellen også læses som en tabel dér. %>
+<div class="table-scroll fqa-list" role="region" aria-label="Forespørgsler" tabindex="0">
+  <table class="table" role="table">
+    <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Forespørgsel</th><th role="columnheader" scope="col">Kunde</th><th role="columnheader" scope="col">Hvornår</th><th role="columnheader" scope="col">Indhold</th><th role="columnheader" scope="col">Hent/lever</th><th role="columnheader" scope="col" class="num">Leje</th><th role="columnheader" scope="col">Modtaget</th></tr></thead>
+    <tbody role="rowgroup">
       <% list.forEach(function (i) {
         // Kendte priser findes kun, når mindst én varelinje har en fast pris. Ellers vises »Kræver tilbud« – aldrig »0 kr.«
-        const priced = i.items.some(function (it) { return it.kind !== 'agreement' && !it.needs_quote; });
+        const rental = i.items.filter(function (it) { return it.kind !== 'agreement'; });
+        const priced = rental.some(function (it) { return !it.needs_quote; });
         const dated = i.start_date && i.end_date && i.days > 0;
         const extras = [i.wants_setup ? 'opsætning' : '', i.wants_takedown ? 'nedtagning' : ''].filter(Boolean);
       %>
-        <tr>
-          <td><a href="/admin/forespoergsler/<%= i.id %>"><strong><%= i.ref %></strong></a></td>
-          <td><span class="status status-<%= i.status %>"><%= i.statusLabel %></span></td>
-          <td><%= i.name %><% if (i.company) { %><br><span class="small"><%= i.company %></span><% } %><br><span class="small muted"><%= i.phone %></span></td>
-          <td>
-            <% if (dated) { %><%= shortDate(i.start_date) %> – <%= shortDate(i.end_date) %><br><span class="small muted"><%= plural(i.days, 'dag', 'dage') %></span>
-            <% } else if (i.when_text) { %><span class="small"><%= i.when_text %></span><br><span class="small muted">Ingen dato endnu</span>
-            <% } else { %><span class="small muted">Ingen dato endnu</span><% } %>
-          </td>
-          <td class="small"><%= i.items.map(function (it) { return (it.kind === 'agreement' ? '' : it.quantity + ' × ') + it.name; }).join(', ') %></td>
-          <td><%= i.fulfilment === 'levering' ? 'Levering' : i.fulfilment === 'aftale' ? 'Indgår i forslaget' : 'Afhentning' %><% if (extras.length) { %><br><span class="small muted">+ <%= extras.join(' og ') %></span><% } %></td>
-          <td class="num"><% if (priced) { %><%= kr(i.subtotal) %><% } else { %><span class="mark-quote">Kræver tilbud</span><% } %></td>
-          <td class="small"><%= timestamp(i.created_at) %></td>
+        <tr role="row">
+          <td role="cell" class="fqa-list-head"><a class="fqa-ref" href="/admin/forespoergsler/<%= i.id %>"><%= i.ref %></a> <span class="status status-<%= i.status %>"><%= i.statusLabel %></span></td>
+          <td role="cell" data-label="Kunde"><div><%= i.name %><% if (i.company) { %><br><span class="small"><%= i.company %></span><% } %><br><span class="small muted fqa-nowrap"><%= i.phone %></span></div></td>
+          <td role="cell" data-label="Hvornår"><div>
+            <% if (dated) { %><span class="fqa-nowrap"><%= shortDate(i.start_date) %> – <%= shortDate(i.end_date) %></span><br><span class="small muted"><%= plural(i.days, 'dag', 'dage') %></span>
+            <% } else if (rental.length) { %>
+              <% if (i.when_text) { %><span class="small"><%= i.when_text %></span><br><% } %><span class="small muted">Ingen dato endnu</span>
+            <% } else { %>
+              <%# Et forslag til virksomhed har ingen lejeperiode – kun det, kunden har skrevet om, hvornår de vil i gang. %>
+              <span class="small"><%= i.when_text || '–' %></span>
+            <% } %>
+          </div></td>
+          <td role="cell" data-label="Indhold" class="small"><div><%= i.items.map(function (it) { return (it.kind === 'agreement' ? '' : it.quantity + ' × ') + it.name; }).join(', ') %></div></td>
+          <td role="cell" data-label="Hent/lever"><div><%= i.fulfilment === 'levering' ? 'Levering' : i.fulfilment === 'aftale' ? 'Indgår i forslaget' : 'Afhentning' %><% if (extras.length) { %><br><span class="small muted">+ <%= extras.join(' og ') %></span><% } %></div></td>
+          <td role="cell" data-label="Leje" class="num"><div><% if (priced) { %><span class="fqa-nowrap"><%= i.subtotalFrom ? 'fra ' : '' %><%= kr(i.subtotal) %></span><% } else { %><span class="mark-quote">Kræver tilbud</span><% } %></div></td>
+          <td role="cell" data-label="Modtaget" class="small"><div><%= timestamp(i.created_at) %></div></td>
         </tr>
       <% }) %>
     </tbody>
