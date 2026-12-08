@@ -322,7 +322,7 @@ function loadDocs(db) {
   for (const pk of packages) {
     docs.push({
       type: 'package', name: pk.name, url: pk.url, summary: pk.summary || pk.situation || '',
-      image: imageOf(pk.image, pk.name), price: pk.priceText, hasPrice: pk.hasPrice, item: pk,
+      image: imageOf(pk.image, pk.name), price: pk.priceText, hasPrice: pk.hasPrice, period: pk.hasPrice ? pk.periodLabel : '', item: pk,
       fields: [
         field('name', pk.name),
         field('keywords', pk.keywords),
@@ -336,7 +336,7 @@ function loadDocs(db) {
   for (const p of products) {
     docs.push({
       type: 'product', name: p.name, url: p.url, summary: p.summary || '',
-      image: imageOf(p.image, p.name), price: p.priceText, hasPrice: p.hasPrice, item: p,
+      image: imageOf(p.image, p.name), price: p.priceText, hasPrice: p.hasPrice, period: p.hasPrice ? p.periodLabel : '', item: p,
       fields: [
         field('name', p.name),
         field('keywords', p.keywords),
@@ -506,6 +506,7 @@ function toResult(entry, parsed, priceNote) {
     image: doc.image,
     price,
     priceDetail,
+    period: doc.period || '',
     priceNote: doc.hasPrice ? priceNote : '',
     summary: doc.summary,
     note,
@@ -535,12 +536,13 @@ function limitOf(value) {
 }
 
 // Søger i pakker, produkter, guides og de faste sider.
-//   search(db, q, { limit, settings }) → { query, tables, total, results: [{ type, name, url, image, price, priceDetail, priceNote, summary, note, score }] }
+//   search(db, q, { limit, settings }) → { query, tables, total, results: [{ type, name, url, image, price, priceDetail, period, priceNote, summary, note, score }] }
 // type er 'package' | 'product' | 'guide' | 'page'. price er færdig tekst (»895 kr.« eller »Pris efter aftale«), og priceNote er
 // prismærket ved et beløb (tomt for sider og guides – og hvor der ikke er et beløb). image er { url, alt, inspiration } eller null.
 // note er fx »Dækker 8 borde«; de pakker har også ?borde=N på linket. Skal pakken have bord-tilvalget for at dække antallet,
 // er price den samlede pris (»1.215 kr. i alt«) og priceDetail opdelingen (»995 kr. for pakken + 220 kr. for tilvalget«);
-// ellers er priceDetail tom. total er antallet før limit. Bedste resultat står først.
+// ellers er priceDetail tom. period er lejeperioden ved et beløb (»for op til 7 dage« eller »Lejeperiode efter aftale«) –
+// tom uden beløb. total er antallet før limit. Bedste resultat står først.
 function search(db, q, options) {
   const { limit, settings } = options || {};
   const parsed = parseQuery(q);

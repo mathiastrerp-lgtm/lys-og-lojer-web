@@ -227,7 +227,8 @@ describe('søgning med demo-indholdet (seed v3)', () => {
     assert.equal(found.total, found.results.length);
     for (const r of found.results) {
       // priceDetail er ny i bølge B's rettelser: opdelingen »995 kr. for pakken + 220 kr. for tilvalget« (ellers tom).
-      assert.deepEqual(Object.keys(r).sort(), ['image', 'name', 'note', 'price', 'priceDetail', 'priceNote', 'score', 'summary', 'type', 'url']);
+      // period er også ny: lejeperioden ved prisen (»for op til 7 dage« eller »Lejeperiode efter aftale«; tom uden beløb).
+      assert.deepEqual(Object.keys(r).sort(), ['image', 'name', 'note', 'period', 'price', 'priceDetail', 'priceNote', 'score', 'summary', 'type', 'url']);
       assert.ok(['package', 'product', 'guide', 'page'].includes(r.type));
       assert.ok(r.url.startsWith('/'));
       assert.ok(r.score > 0);
@@ -535,6 +536,17 @@ describe('søgning med demo-indholdet (seed v3)', () => {
     assert.equal(r.priceNote, 'Eksempelpris inkl. moms');
   });
 
+  test('lejeperioden står ved prisen – også »Lejeperiode efter aftale« for 0 dage – og aldrig uden et beløb', () => {
+    const p = (q, url) => hit(find(q), url);
+    assert.deepEqual([p('fotobaggrund', '/pynt/fotobaggrund').price, p('fotobaggrund', '/pynt/fotobaggrund').period], ['895 kr.', 'Lejeperiode efter aftale']);
+    assert.deepEqual([p('festpakke med fotobaggrund', '/opsaetninger/festpakke-fotobaggrund').price, p('festpakke med fotobaggrund', '/opsaetninger/festpakke-fotobaggrund').period], ['1.795 kr.', 'Lejeperiode efter aftale']);
+    assert.equal(p('bryllup i haven', '/opsaetninger/havefesten').period, 'for op til 7 dage');
+    assert.equal(p('pynt til 10 borde', '/opsaetninger/lille-festpakke?borde=10').period, 'Lejeperiode efter aftale');
+    assert.equal(p('styling', '/pynt/styling-af-festen').period, '');
+    assert.equal(p('levering', '/praktisk-info#levering').period, '');
+    assert.equal(find('konfirmationsborde').results[0].period, '');
+  });
+
   test('billedet følger med – med beskrivelse og inspirationsmærke', () => {
     const foto = find('fotobaggrund').results[0];
     assert.equal(foto.image.url, '/img/seed/fotobaggrund.svg');
@@ -711,12 +723,16 @@ describe('søgesiden /soeg', () => {
     const html = (await agent.get(`/soeg?q=${encodeURIComponent('pynt til 10 borde')}`).expect(200)).text;
     const lille = tekst(rowFor(html, '/opsaetninger/lille-festpakke?borde=10'));
     assert.match(lille, /1\.215 kr\. i alt/);
-    assert.match(lille, /995 kr\. for pakken \+ 220 kr\. for tilvalget/);
+    assert.match(lille, /995 kr\. for pakken \+ 220 kr\. for tilvalget · Lejeperiode efter aftale/);
+    // Uden tilvalg står perioden lige efter beløbet.
+    const fotoHtml = (await agent.get('/soeg?q=fotobaggrund').expect(200)).text;
+    assert.match(tekst(rowFor(fotoHtml, '/pynt/fotobaggrund')), /895 kr\. Lejeperiode efter aftale/);
     assert.doesNotMatch(lille.replace('995 kr. for pakken', ''), /995 kr\./, 'grundprisen står ikke alene');
     assert.match(tekst(rowFor(html, '/opsaetninger/festpakke-fotobaggrund?borde=10')), /2\.015 kr\. i alt/);
     const json = await forslag(agent, 'pynt til 10 borde');
     const fl = json.find((r) => r.url === '/opsaetninger/lille-festpakke?borde=10');
     assert.equal(fl.price, '1.215 kr. i alt');
+    assert.equal(fl.period, 'Lejeperiode efter aftale');
     assert.equal(fl.priceNote, 'Eksempelpris inkl. moms');
     // Pakkefinderen siger det samme for samme pakke og samme antal borde.
     const fest = tekst((await agent.get('/fest?anledning=konfirmation&borde=10').expect(200)).text);
@@ -870,6 +886,7 @@ describe('søgeforslag /soeg/forslag', () => {
       type: 'product',
       typeLabel: 'Lej enkeltvis',
       price: '895 kr.',
+      period: 'Lejeperiode efter aftale',
       priceNote: 'Eksempelpris inkl. moms',
       image: '/img/seed/fotobaggrund.svg',
       inspiration: true,
@@ -880,6 +897,7 @@ describe('søgeforslag /soeg/forslag', () => {
       type: 'package',
       typeLabel: 'Pakke',
       price: '1.795 kr.',
+      period: 'Lejeperiode efter aftale',
       priceNote: 'Eksempelpris inkl. moms',
       image: '/img/seed/festpakke-fotobaggrund.svg',
       inspiration: true,
@@ -887,17 +905,17 @@ describe('søgeforslag /soeg/forslag', () => {
     const guide = res.body.results.find((r) => r.type === 'guide');
     assert.deepEqual(guide, {
       name: 'Sådan placerer du en fotobaggrund', url: '/inspiration/placer-fotobaggrunden', type: 'guide', typeLabel: 'Guide',
-      price: '', priceNote: '', image: '/img/seed/fotobaggrund.svg', inspiration: true,
+      price: '', period: '', priceNote: '', image: '/img/seed/fotobaggrund.svg', inspiration: true,
     });
 
     // Højst seks – også når meget passer.
     const mange = await forslag(agent, 'pynt');
     assert.equal(mange.length, 6);
     // inspiration er ny i bølge B's rettelser: om billedet skal have mærket »Inspiration«.
-    for (const r of mange) assert.deepEqual(Object.keys(r), ['name', 'url', 'type', 'typeLabel', 'price', 'priceNote', 'image', 'inspiration']);
+    for (const r of mange) assert.deepEqual(Object.keys(r), ['name', 'url', 'type', 'typeLabel', 'price', 'period', 'priceNote', 'image', 'inspiration']);
     // En fast side har intet billede og ingen pris.
     const side = (await forslag(agent, 'levering'))[0];
-    assert.deepEqual(side, { name: 'Praktisk info', url: '/praktisk-info#levering', type: 'page', typeLabel: 'Side', price: '', priceNote: '', image: null, inspiration: false });
+    assert.deepEqual(side, { name: 'Praktisk info', url: '/praktisk-info#levering', type: 'page', typeLabel: 'Side', price: '', period: '', priceNote: '', image: null, inspiration: false });
     // Antal borde følger med i linket.
     assert.equal((await forslag(agent, 'pynt til otte borde'))[0].url, '/opsaetninger/lille-festpakke?borde=8');
   });
@@ -1198,6 +1216,7 @@ describe('søgeforslagene i en rigtig browser (public/js/search.js)', () => {
     await page.locator('#soegeforslag-0 a[href="/opsaetninger/lille-festpakke?borde=10"]').waitFor();
     const lille = page.locator('#soegeforslag-0 a[href="/opsaetninger/lille-festpakke?borde=10"]');
     assert.equal(await lille.locator('.search-option-price').textContent(), '1.215 kr. i alt');
+    assert.equal(await lille.locator('.search-option-period').textContent(), 'Lejeperiode efter aftale');
     assert.equal(await lille.locator('.price-note').textContent(), 'Eksempelpris inkl. moms');
     const maerke = lille.locator('.search-option-img .mark-inspiration');
     assert.equal(await maerke.textContent(), 'Inspiration');

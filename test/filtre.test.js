@@ -742,6 +742,26 @@ describe('filtrerede sider og søgemaskinerne', () => {
 // ---------- Listernes opbygning ----------
 
 describe('listernes opbygning', () => {
+  test('hver pris på kortene står med sin lejeperiode – også »Lejeperiode efter aftale«, når pakken eller varen har 0 dage', async () => {
+    const { agent } = setup();
+    // Kortets pris: beløbet og perioden lige efter det.
+    const prisPaa = (html, href) => {
+      const kort = html.split('<article').find((a) => a.includes(`href="${href}"`));
+      assert.ok(kort, href);
+      return textOf(cut(kort, '<p class="price">', '</p>'));
+    };
+    const pakker = mainOf(await get(agent, '/opsaetninger'));
+    assert.equal(prisPaa(pakker, '/opsaetninger/festpakke-fotobaggrund'), '1.795 kr. Lejeperiode efter aftale');
+    assert.equal(prisPaa(pakker, '/opsaetninger/havefesten'), '995 kr. for op til 7 dage');
+    const pynt = mainOf(await get(agent, '/pynt'));
+    assert.equal(prisPaa(pynt, '/pynt/fotobaggrund'), '895 kr. Lejeperiode efter aftale');
+    assert.equal(prisPaa(pynt, '/pynt/styling-af-festen'), 'Pris efter aftale');
+    // Pakkerne under en vare (»Se den i en færdig opsætning«) bruger det samme kort.
+    const vare = await get(agent, '/pynt/fotobaggrund');
+    assert.ok(vare.includes('1.795 kr.'));
+    assert.equal(prisPaa(vare, '/opsaetninger/festpakke-fotobaggrund'), '1.795 kr. Lejeperiode efter aftale');
+  });
+
   test('budget står først, derefter gruppe (med anledninger) og til sidst inde eller ude', async () => {
     const { agent } = setup();
     for (const url of ['/pynt?gruppe=hoejtider', '/opsaetninger?gruppe=hoejtider']) {

@@ -124,6 +124,7 @@
 .search-option-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: .9rem; line-height: 1.3; color: var(--muted); }
 .search-option-type { font-weight: 700; }
 .search-option-price { font-weight: 800; color: var(--ink); }
+.search-option-period { color: var(--muted); }
 .search-option-meta .price-note { font-size: .76rem; }
 .search-option-meta .price-note-example { padding: 1px 6px; }
 /* Sidste række: »Se alle resultater«. */

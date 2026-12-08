@@ -208,6 +208,7 @@
       var meta = element('span', 'search-option-meta');
       if (r.typeLabel) meta.appendChild(element('span', 'search-option-type', String(r.typeLabel)));
       if (r.price) meta.appendChild(element('span', 'search-option-price', String(r.price)));
+      if (r.price && r.period) meta.appendChild(element('span', 'search-option-period', String(r.period)));
       if (r.priceNote) {
         var maerke = String(r.priceNote);
         meta.appendChild(element('span', 'price-note' + (maerke.indexOf('Eksempelpris') === 0 ? ' price-note-example' : ''), maerke));

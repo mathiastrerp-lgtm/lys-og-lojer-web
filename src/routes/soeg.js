@@ -71,6 +71,8 @@ module.exports = function soegRoutes() {
         type: hit.type,
         typeLabel: TYPE_LABELS[hit.type],
         price: hit.price,
+        // Lejeperioden ved beløbet (»for op til 7 dage« eller »Lejeperiode efter aftale«) – tom uden beløb.
+        period: hit.period,
         priceNote: hit.priceNote,
         image: hit.image ? hit.image.url : null,
         // Billedet er en tegning eller et lånt billede: forslaget viser mærket »Inspiration« som resten af siden.

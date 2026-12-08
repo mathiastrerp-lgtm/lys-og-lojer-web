@@ -11,7 +11,8 @@
     <% if (p.summary && !compact) { %><p class="card-text"><%= p.summary %></p><% } %>
     <% if (locals.cardNote) { %><p class="card-meta"><%= cardNote %></p><% } %>
     <div class="price-row">
-      <p class="price"><span class="amount"><%= p.priceText %></span><% if (p.hasPrice && p.included_days > 0) { %> <span class="period"><%= p.periodLabel %></span><% } %></p>
+      <%# Et beløb står altid med sin lejeperiode: »for op til 7 dage« eller »Lejeperiode efter aftale« (0 dage). %>
+      <p class="price"><span class="amount"><%= p.priceText %></span><% if (p.hasPrice) { %> <span class="period"><%= p.periodLabel %></span><% } %></p>
       <% if (p.hasPrice && !compact) { %><%- include('price-note', { block: false }) %><% } %>
     </div>
   </div>
