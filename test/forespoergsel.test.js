@@ -1041,7 +1041,7 @@ describe('oversigt, afsendelse og kvittering', () => {
   test('en vare uden pris gemmes med needs_quote = 1 og vises som »Pris efter aftale« – aldrig som 0 kr.', async () => {
     const ctx = await start();
     const { agent, db } = ctx;
-    const styling = productId(db, 'opsaetning-af-pynt');
+    const opsaetning = productId(db, 'opsaetning-af-pynt');
     await addProduct(ctx, 'opsaetning-af-pynt');
     await addProduct(ctx, 'skilt-paa-staffeli');
 
@@ -1058,7 +1058,7 @@ describe('oversigt, afsendelse og kvittering', () => {
 
     assert.deepEqual(
       items(db).map((l) => [l.kind, l.ref_id, l.quantity, l.unit_price, l.line_price, l.deposit, l.needs_quote]),
-      [['product', styling, 1, 0, 0, 0, 1], ['product', productId(db, 'skilt-paa-staffeli'), 1, 295, 295, 0, 0]],
+      [['product', opsaetning, 1, 0, 0, 0, 1], ['product', productId(db, 'skilt-paa-staffeli'), 1, 295, 295, 0, 0]],
     );
     assert.equal(row(db).subtotal, 295);
     const thanks = await agent.get('/forespoergsel/tak').expect(200);
@@ -1397,16 +1397,16 @@ describe('uden dato er prisen en »fra«-pris hele vejen', () => {
       assert.match(html, /<div class="fq-sumline-price">fra 790 kr\.<\/div>/);
       assert.match(html, /<span class="fq-sub">fra 395 kr\. pr\. stk\.<\/span>/);
       assert.match(html, /<div class="fq-sumline-price">395 kr\.<\/div>/);
-      assert.ok(html.includes(`>${AABEN}</span></th><td data-fq-subtotal>fra 1.685 kr.</td>`));
+      assert.ok(html.includes(`>${AABEN}</span></th><td data-fq-subtotal>fra 1.185 kr.</td>`));
     }
-    assert.deepEqual([row(ctx.db).subtotal, row(ctx.db).days], [1685, 0]);
+    assert.deepEqual([row(ctx.db).subtotal, row(ctx.db).days], [1185, 0]);
 
     const [kvittering, team] = ctx.sent;
     for (const mail of [kvittering, team]) {
       assert.match(mail.text, /\n- 2 × Oplyst rensdyr: fra 790 kr\.\n {2}fra 395 kr\. pr\. stk\.\n/);
       assert.match(mail.text, /\n- 1 × Plantekummer med sommerblomster \(sæt af 2\): 395 kr\.\n/);
-      assert.ok(mail.text.includes(`\nLeje i alt (${AABEN.charAt(0).toLowerCase()}${AABEN.slice(1)}): fra 1.685 kr.\n`));
-      assert.match(mail.html, />fra 1\.685 kr\.</);
+      assert.ok(mail.text.includes(`\nLeje i alt (${AABEN.charAt(0).toLowerCase()}${AABEN.slice(1)}): fra 1.185 kr.\n`));
+      assert.match(mail.html, />fra 1\.185 kr\.</);
     }
   });
 
@@ -1444,43 +1444,42 @@ describe('»Jeg kender ikke datoen endnu« gælder også på pakkesiden', () => 
     const later = await step1(ctx, { ...AFHENTNING, action: 'update', date_mode: 'senere', when_text: 'Til sommer' }).expect(302); // … og fortryder
     assert.deepEqual([sessionOf(later).data.cart.dateMode, sessionOf(later).data.cart.start], ['senere', '2027-05-07']); // datoerne ligger der stadig
 
-    const page = (await ctx.agent.get('/opsaetninger/havefesten').expect(200)).text;
+    const page = (await ctx.agent.get('/opsaetninger/paaskehaven').expect(200)).text;
     assert.doesNotMatch(page, /<input type="hidden" name="start"/); // pakkesiden sender ingen periode med
     assert.match(page, /id="fra" name="fra" value=""/);
     assert.doesNotMatch(page, /for 3 dage/);
 
     // Pakken lægges i, som siden sender den – uden datoer
-    const added = await form(ctx.agent, '/forespoergsel/opsaetning', { _csrf: ctx._csrf, id: packageId(ctx.db, 'havefesten') }).expect(302);
+    const added = await form(ctx.agent, '/forespoergsel/opsaetning', { _csrf: ctx._csrf, id: packageId(ctx.db, 'paaskehaven') }).expect(302);
     assert.equal(sessionOf(added).data.cart.dateMode, 'senere');
     const cart = (await ctx.agent.get('/forespoergsel').expect(200)).text;
     assert.match(cart, /id="date_mode-senere" name="date_mode" value="senere" checked/);
-    assert.match(cart, /<span data-fq-line-price>fra 995 kr\.<\/span>/);
+    assert.match(cart, /<span data-fq-line-price>fra 525 kr\.<\/span>/);
 
     // Vælger kunden selv en periode på pakkesiden, gælder den
-    const chosen = (await ctx.agent.get('/opsaetninger/havefesten?fra=2027-06-04&til=2027-06-06').expect(200)).text;
-    assert.match(chosen, /<input type="hidden" name="start" value="2027-06-04"><input type="hidden" name="end" value="2027-06-06">/);
+    const chosen = (await ctx.agent.get('/opsaetninger/paaskehaven?fra=2027-03-19&til=2027-03-21').expect(200)).text;
+    assert.match(chosen, /<input type="hidden" name="start" value="2027-03-19"><input type="hidden" name="end" value="2027-03-21">/);
   });
 });
 
 describe('pakkens valg følger pakken', () => {
   const FINDER = { finder_occasion: 'erhverv', finder_place: 'inde' };
-  // Som browseren sender formularen i trin 1, når der trykkes »Fjern«: alle felter er med.
-  const fjern = (ctx, pk, tables) => step1(ctx, { action: `remove:package:${pk}`, date_mode: 'dato', start: '', end: '', when_text: '', postcode: '', guests: '', tables });
+  // Som browseren sender formularen i trin 1, når der trykkes »Fjern«: alle felter er med (gæster og borde står ikke længere i trin 1).
+  const fjern = (ctx, pk) => step1(ctx, { action: `remove:package:${pk}`, date_mode: 'dato', start: '', end: '', when_text: '', postcode: '' });
 
   test('pakkefinderens valg og pakkens antal borde ryger ud sammen med pakken – og følger ikke en anden forespørgsel', async () => {
     const ctx = await start();
     const pk = packageId(ctx.db, 'lille-bordpakke');
     const added = await form(ctx.agent, '/forespoergsel/opsaetning', { _csrf: ctx._csrf, id: pk, ...FINDER }).expect(302);
     assert.deepEqual([sessionOf(added).data.cart.finder, sessionOf(added).data.cart.tables], [{ occasion: 'erhverv', place: 'inde' }, 8]);
-    assert.match((await ctx.agent.get('/forespoergsel')).text, /id="tables" name="tables" value="8"/);
 
-    const removed = await fjern(ctx, pk, '8').expect(302);
+    const removed = await fjern(ctx, pk).expect(302);
     const cart = sessionOf(removed).data.cart;
     assert.deepEqual([cart.items, cart.finder, cart.tables, cart.pkgTables], [[], null, null, undefined]);
 
     // Dagen efter: en helt anden vare
-    await addProduct(ctx, 'plantekummer-sommer');
-    assert.match((await ctx.agent.get('/forespoergsel')).text, /id="tables" name="tables" value=""/);
+    const other = await addProduct(ctx, 'plantekummer-sommer');
+    assert.equal(sessionOf(other).data.cart.tables, null);
     await step1(ctx, { action: 'continue', date_mode: 'senere', when_text: 'Uge 50', postcode: '4000', fulfilment: 'afhentning', guests: '', tables: '' }).expect(302);
     await send(ctx).expect(302);
     assert.deepEqual([row(ctx.db).context, row(ctx.db).tables], ['', null]);

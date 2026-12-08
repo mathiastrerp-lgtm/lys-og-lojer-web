@@ -17,15 +17,38 @@ const LIST = '/admin/inspiration';
 const NEW = '/admin/inspiration/ny';
 const SEED_DIR = path.join(__dirname, '..', 'public', 'img', 'seed');
 
-// De tre guides fra demo-indholdet (designbeskrivelsens afsnit 4.4).
-const BORDE = 'otte-konfirmationsborde';
+// De to guides fra demo-indholdet (designbeskrivelsens afsnit 4.4) – og en tredje, som testene selv lægger ind,
+// fordi ingen af demo-guiderne hører til et produkt.
+const PAASKE = 'paaskepynt-hjemme-butik-kontor';
+const PAASKE_TITEL = 'Sådan pynter du op til påske – hjemme, i butikken og på kontoret';
 const CAFE = 'cafeindgang-fire-saesoner';
-const FOTO = 'placer-fotobaggrunden';
+const HARE = 'stil-paaskeharen-op';
+
+// Guiden til et produkt: påskeharen, med produktets tegning som billede og fem trin. Den står sidst (rækkefølge 3).
+function hareGuide(db) {
+  db.run(
+    `INSERT INTO guides (slug, title, summary, image_url, image_alt, steps, package_id, product_id, active, sort)
+     VALUES (:slug, 'Sådan stiller du påskeharen op', 'Fem råd til en påskehare, der står godt og kan ses fra vejen.',
+             '/img/seed/paaskehare.svg', 'Påskehare i forhaven ved siden af en person', :steps, NULL, :product, 1, 3)`,
+    {
+      slug: HARE,
+      product: db.get("SELECT id FROM products WHERE slug = 'paaskehare-120-cm'").id,
+      steps: [
+        'Find et sted, der kan ses fra vejen\nHaren er 120 cm høj og ses bedst på plænen eller ved indgangen.',
+        'Stil den på fast grund\nPå græs fastgøres haren med de medfølgende jordspyd.',
+        'Gå udenom pladsen til æggene\nKæmpe påskeæg foran haren giver et samlet udtryk.',
+        'Tjek vejret\nHaren tåler regn, men skal ikke stå i læ for blæsten.',
+        'Aflever den igen efter påske\nSå skal pynten ikke opbevares.',
+      ].join('\n\n'),
+    },
+  );
+}
 
 // ---------- Hjælpere ----------
 
 async function adminSetup() {
   const ctx = setup();
+  hareGuide(ctx.db);
   const _csrf = await csrfOf(ctx.agent, '/admin/login');
   await ctx.agent.post('/admin/login').type('form').send({ _csrf, password: 'hemmelig' }).expect(302);
   ctx.uploadDir = ctx.app.locals.uploadDir;
@@ -209,7 +232,8 @@ describe('admin: inspiration – adgang', () => {
   test('uden log ind sender alle sider til log ind, og intet kan gemmes eller slettes', async () => {
     const ctx = setup();
     const { app, db } = ctx;
-    const id = guideBySlug(db, BORDE).id;
+    hareGuide(db);
+    const id = guideBySlug(db, PAASKE).id;
     const before = allGuides(db);
     const anon = () => request(app);
 
@@ -257,18 +281,18 @@ describe('admin: inspiration – listen', () => {
     const rows = listRows(res.text);
     assert.equal(rows.length, 3);
     const expected = [
-      [BORDE, 'Sådan pynter du otte konfirmationsborde', '/img/seed/konfirmation-borde.svg', `Pakke: ${packageRow(db, 'lille-festpakke').name}`, '1'],
-      [CAFE, 'Sådan får caféens indgang fire udtryk på et år', '/img/seed/erhverv-indgang-foraar.svg', `Pakke: ${packageRow(db, 'cafe-indgang-foraar').name}`, '2'],
-      [FOTO, 'Sådan placerer du en fotobaggrund', '/img/seed/fotobaggrund.svg', `Produkt: ${productRow(db, 'fotobaggrund').name}`, '3'],
+      [PAASKE, PAASKE_TITEL, '/img/seed/paaske-indgang.svg', `Pakke: ${packageRow(db, 'paaskehaven').name}`, '0', '4'],
+      [CAFE, 'Sådan får caféens indgang fire udtryk på et år', '/img/seed/erhverv-indgang-foraar.svg', `Pakke: ${packageRow(db, 'cafe-indgang-foraar').name}`, '2', '5'],
+      [HARE, 'Sådan stiller du påskeharen op', '/img/seed/paaskehare.svg', `Produkt: ${productRow(db, 'paaskehare-120-cm').name}`, '3', '5'],
     ];
-    expected.forEach(([slug, title, image, linked, sort], n) => {
+    expected.forEach(([slug, title, image, linked, sort, steps], n) => {
       const row = rows[n];
       const id = guideBySlug(db, slug).id;
       assert.ok(row.includes(`<img class="thumb" src="${image}" alt="">`), `${slug}: billedet`);
       assert.match(row, new RegExp(`<a href="/admin/inspiration/${id}"><strong>${escapeRe(title)}</strong></a>`));
       assert.ok(plain(row).includes(`/inspiration/${slug}`), `${slug}: adressen`);
       assert.equal(cellOf(row, 'Hører til'), linked);
-      assert.equal(cellOf(row, 'Trin'), '5');
+      assert.equal(cellOf(row, 'Trin'), steps);
       assert.equal(cellOf(row, 'Rækkefølge'), sort);
       assert.equal(cellOf(row, 'Synlig'), 'Ja');
       assert.ok(hrefs(row).includes(`/inspiration/${slug}`), `${slug}: linket til hjemmesiden`);
@@ -279,27 +303,27 @@ describe('admin: inspiration – listen', () => {
 
   test('følger rækkefølgen, og en skjult guide står som »Skjult« uden link til hjemmesiden', async () => {
     const { agent, db } = await adminSetup();
-    db.run("UPDATE guides SET sort = -5 WHERE slug = :slug", { slug: FOTO });
+    db.run("UPDATE guides SET sort = -5 WHERE slug = :slug", { slug: HARE });
     db.run("UPDATE guides SET active = 0 WHERE slug = :slug", { slug: CAFE });
     const res = await agent.get(LIST).expect(200);
     const rows = listRows(res.text);
     assert.deepEqual(rows.map((r) => (r.match(/href="\/admin\/inspiration\/(\d+)"/) || [])[1]).map(Number),
-      [FOTO, BORDE, CAFE].map((slug) => guideBySlug(db, slug).id));
+      [HARE, PAASKE, CAFE].map((slug) => guideBySlug(db, slug).id));
     const hidden = rowFor(res.text, guideBySlug(db, CAFE).id);
     assert.equal(cellOf(hidden, 'Synlig'), 'Skjult');
     assert.equal(cellOf(hidden, 'Hjemmeside'), 'Vises ikke');
     assert.ok(!hrefs(hidden).includes(`/inspiration/${CAFE}`));
-    assert.ok(hrefs(rowFor(res.text, guideBySlug(db, BORDE).id)).includes(`/inspiration/${BORDE}`));
+    assert.ok(hrefs(rowFor(res.text, guideBySlug(db, PAASKE).id)).includes(`/inspiration/${PAASKE}`));
   });
 
   test('en skjult pakke eller et skjult produkt står med »(skjult)« – og en guide uden noget siger det', async () => {
     const { agent, db } = await adminSetup();
-    db.run("UPDATE packages SET active = 0 WHERE slug = 'lille-festpakke'");
-    db.run("UPDATE products SET active = 0 WHERE slug = 'fotobaggrund'");
+    db.run("UPDATE packages SET active = 0 WHERE slug = 'paaskehaven'");
+    db.run("UPDATE products SET active = 0 WHERE slug = 'paaskehare-120-cm'");
     db.run('UPDATE guides SET package_id = NULL WHERE slug = :slug', { slug: CAFE });
     const res = await agent.get(LIST).expect(200);
-    assert.equal(cellOf(rowFor(res.text, guideBySlug(db, BORDE).id), 'Hører til'), `Pakke: ${packageRow(db, 'lille-festpakke').name} (skjult)`);
-    assert.equal(cellOf(rowFor(res.text, guideBySlug(db, FOTO).id), 'Hører til'), `Produkt: ${productRow(db, 'fotobaggrund').name} (skjult)`);
+    assert.equal(cellOf(rowFor(res.text, guideBySlug(db, PAASKE).id), 'Hører til'), `Pakke: ${packageRow(db, 'paaskehaven').name} (skjult)`);
+    assert.equal(cellOf(rowFor(res.text, guideBySlug(db, HARE).id), 'Hører til'), `Produkt: ${productRow(db, 'paaskehare-120-cm').name} (skjult)`);
     assert.equal(cellOf(rowFor(res.text, guideBySlug(db, CAFE).id), 'Hører til'), 'Ingen pakke eller produkt');
   });
 
@@ -319,7 +343,7 @@ describe('admin: inspiration – listen', () => {
 describe('admin: inspiration – formularen', () => {
   test('har alle felterne med en etiket, novalidate og filupload', async () => {
     const { agent, db } = await adminSetup();
-    for (const url of [NEW, editUrl(db, BORDE)]) {
+    for (const url of [NEW, editUrl(db, PAASKE)]) {
       const res = await agent.get(url).expect(200);
       assert.equal(count(res.text, /<h1[\s>]/g), 1, url);
       const form = formHtml(res.text, url);
@@ -357,7 +381,7 @@ describe('admin: inspiration – formularen', () => {
 
   test('viser de gemte værdier – og hvordan teksten er delt i trin', async () => {
     const { agent, db } = await adminSetup();
-    const guide = guideBySlug(db, BORDE);
+    const guide = guideBySlug(db, PAASKE);
     const url = `/admin/inspiration/${guide.id}`;
     const res = await agent.get(url).expect(200);
     const fields = formFields(res.text, url);
@@ -365,22 +389,22 @@ describe('admin: inspiration – formularen', () => {
     assert.equal(valueOf(fields, 'summary'), guide.summary);
     assert.equal(valueOf(fields, 'steps'), guide.steps);
     assert.equal(valueOf(fields, 'image_alt'), guide.image_alt);
-    assert.equal(valueOf(fields, 'slug'), BORDE);
-    assert.equal(valueOf(fields, 'sort'), '1');
+    assert.equal(valueOf(fields, 'slug'), PAASKE);
+    assert.equal(valueOf(fields, 'sort'), '0');
     assert.equal(valueOf(fields, 'active'), '1');
-    assert.equal(valueOf(fields, 'package_id'), String(packageRow(db, 'lille-festpakke').id));
+    assert.equal(valueOf(fields, 'package_id'), String(packageRow(db, 'paaskehaven').id));
     assert.equal(valueOf(fields, 'product_id'), '');
     const main = mainOf(res.text);
-    assert.ok(main.includes('src="/img/seed/konfirmation-borde.svg"'));
-    assert.ok(hrefs(main).includes(`/inspiration/${BORDE}`), 'et link til guiden på hjemmesiden');
+    assert.ok(main.includes('src="/img/seed/paaske-indgang.svg"'));
+    assert.ok(hrefs(main).includes(`/inspiration/${PAASKE}`), 'et link til guiden på hjemmesiden');
     const read = cut(main, '<div class="insp-admin-read">', '</div>');
-    assert.match(plain(read), /\(5 trin\)/);
+    assert.match(plain(read), /\(4 trin\)/);
     assert.deepEqual([...read.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => plain(m[1])), catalog.parseSteps(guide.steps).map((s) => s.heading));
   });
 
   test('skjulte pakker og produkter kan vælges og står med »(skjult)«', async () => {
     const { agent, db } = await adminSetup();
-    db.run("UPDATE packages SET active = 0 WHERE slug = 'havefesten'");
+    db.run("UPDATE packages SET active = 0 WHERE slug = 'sommerfest-lille-have'");
     db.run("UPDATE products SET active = 0 WHERE slug = 'lysbuer'");
     const res = await agent.get(NEW).expect(200);
     const options = (id) => [...cut(res.text, `<select id="${id}"`, '</select>').matchAll(/<option value="(\d*)"[^>]*>([\s\S]*?)<\/option>/g)].map((m) => [m[1], unescape(m[2]).trim()]);
@@ -390,7 +414,7 @@ describe('admin: inspiration – formularen', () => {
     assert.deepEqual(products[0], ['', 'Ingen']);
     assert.equal(packages.length - 1, db.get('SELECT COUNT(*) AS n FROM packages').n, 'alle pakker – også de skjulte');
     assert.equal(products.length - 1, db.get('SELECT COUNT(*) AS n FROM products').n, 'alle produkter – også de skjulte');
-    const hiddenPackage = packageRow(db, 'havefesten');
+    const hiddenPackage = packageRow(db, 'sommerfest-lille-have');
     const hiddenProduct = productRow(db, 'lysbuer');
     assert.deepEqual(packages.find(([id]) => id === String(hiddenPackage.id)), [String(hiddenPackage.id), `${hiddenPackage.name} (skjult)`]);
     assert.deepEqual(products.find(([id]) => id === String(hiddenProduct.id)), [String(hiddenProduct.id), `${hiddenProduct.name} (skjult)`]);
@@ -488,18 +512,18 @@ describe('admin: inspiration – opret', () => {
     await agent.get(`/inspiration/${second.slug}`).expect(200);
 
     // En adresse, der er skrevet selv og tilhører en anden guide
-    const third = await create(ctx, { title: 'En helt anden guide', slug: BORDE });
-    assert.equal(third.slug, `${BORDE}-2`);
-    assert.equal(guideBySlug(db, BORDE).title, 'Sådan pynter du otte konfirmationsborde', 'den første guide beholder sin adresse');
-    const own = await agent.get(`/inspiration/${BORDE}-2`).expect(200);
+    const third = await create(ctx, { title: 'En helt anden guide', slug: PAASKE });
+    assert.equal(third.slug, `${PAASKE}-2`);
+    assert.equal(guideBySlug(db, PAASKE).title, PAASKE_TITEL, 'den første guide beholder sin adresse');
+    const own = await agent.get(`/inspiration/${PAASKE}-2`).expect(200);
     assert.match(mainOf(own.text), /<h1>En helt anden guide<\/h1>/);
-    const seed = await agent.get(`/inspiration/${BORDE}`).expect(200);
-    assert.match(mainOf(seed.text), /<h1>Sådan pynter du otte konfirmationsborde<\/h1>/);
+    const seed = await agent.get(`/inspiration/${PAASKE}`).expect(200);
+    assert.ok(mainOf(seed.text).includes(`<h1>${PAASKE_TITEL}</h1>`));
 
     // Også når en eksisterende guide rettes til en adresse, der er optaget
-    const edited = await saved(ctx, `/admin/inspiration/${third.id}`, { slug: FOTO });
-    assert.equal(guideById(db, third.id).slug, `${FOTO}-2`);
-    assert.match(plain((await agent.get(edited.headers.location).expect(200)).text), new RegExp(`Adressen /inspiration/${FOTO} var optaget`));
+    const edited = await saved(ctx, `/admin/inspiration/${third.id}`, { slug: HARE });
+    assert.equal(guideById(db, third.id).slug, `${HARE}-2`);
+    assert.match(plain((await agent.get(edited.headers.location).expect(200)).text), new RegExp(`Adressen /inspiration/${HARE} var optaget`));
   });
 
   test('en lang adresse med et tal efter: at gemme guiden igen uændret beholder adressen – uden beskeden om, at den var optaget', async () => {
@@ -566,52 +590,52 @@ describe('admin: inspiration – ret', () => {
   test('titel, intro, trin og rækkefølge kan rettes og ses på hjemmesiden', async () => {
     const ctx = await adminSetup();
     const { agent, db } = ctx;
-    const url = editUrl(db, FOTO);
+    const url = editUrl(db, HARE);
     const res = await saved(ctx, url, {
       title: 'Sådan står fotovæggen bedst', summary: 'To ting at tjekke, før du stiller den op.',
       steps: 'Mål væggen\nDer skal være 2,5 meter fri væg.\n\nTjek lyset\nUndgå modlys fra vinduer.', sort: '-3',
     });
     assert.equal(res.headers.location, url);
-    const row = guideBySlug(db, FOTO);
+    const row = guideBySlug(db, HARE);
     assert.equal(row.title, 'Sådan står fotovæggen bedst');
     assert.equal(row.sort, -3);
     assert.match((await agent.get(url).expect(200)).text, /<div class="flash flash-success" role="status">Guiden er gemt\.<\/div>/);
     // Adressen følger ikke titlen, når guiden findes: links udefra skal blive ved med at virke
-    const page = await agent.get(`/inspiration/${FOTO}`).expect(200);
+    const page = await agent.get(`/inspiration/${HARE}`).expect(200);
     const main = mainOf(page.text);
     assert.match(main, /<h1>Sådan står fotovæggen bedst<\/h1>/);
     assert.ok(plain(main).includes('To ting at tjekke, før du stiller den op.'));
     assert.deepEqual(publicSteps(main).map((s) => s.heading), ['Mål væggen', 'Tjek lyset']);
     // Rækkefølgen: guiden står nu først – på /inspiration og på forsiden
     const order = (html) => hrefs(mainOf(html)).filter((h) => /^\/inspiration\/[a-z]/.test(h));
-    assert.equal(order((await agent.get('/inspiration').expect(200)).text)[0], `/inspiration/${FOTO}`);
-    assert.equal(order((await agent.get('/').expect(200)).text)[0], `/inspiration/${FOTO}`);
+    assert.equal(order((await agent.get('/inspiration').expect(200)).text)[0], `/inspiration/${HARE}`);
+    assert.equal(order((await agent.get('/').expect(200)).text)[0], `/inspiration/${HARE}`);
   });
 
   test('en ændret adresse: den gamle svarer 404, og den nye 200', async () => {
     const ctx = await adminSetup();
     const { agent, db } = ctx;
-    const guide = guideBySlug(db, BORDE);
-    await agent.get(`/inspiration/${BORDE}`).expect(200);
-    const res = await saved(ctx, `/admin/inspiration/${guide.id}`, { slug: 'pynt-otte-borde' });
+    const guide = guideBySlug(db, PAASKE);
+    await agent.get(`/inspiration/${PAASKE}`).expect(200);
+    const res = await saved(ctx, `/admin/inspiration/${guide.id}`, { slug: 'paaskepynt' });
     // Det siges med det samme, at den gamle adresse ikke virker længere (kvitteringen vises på den næste side, der hentes)
     const after = await agent.get(res.headers.location).expect(200);
-    assert.match(plain(after.text), /Guiden er gemt\. Adressen er nu \/inspiration\/pynt-otte-borde – den gamle adresse virker ikke længere\./);
-    assert.equal(guideById(db, guide.id).slug, 'pynt-otte-borde');
-    await agent.get(`/inspiration/${BORDE}`).expect(404);
-    const page = await agent.get('/inspiration/pynt-otte-borde').expect(200);
-    assert.match(mainOf(page.text), /<h1>Sådan pynter du otte konfirmationsborde<\/h1>/);
+    assert.match(plain(after.text), /Guiden er gemt\. Adressen er nu \/inspiration\/paaskepynt – den gamle adresse virker ikke længere\./);
+    assert.equal(guideById(db, guide.id).slug, 'paaskepynt');
+    await agent.get(`/inspiration/${PAASKE}`).expect(404);
+    const page = await agent.get('/inspiration/paaskepynt').expect(200);
+    assert.ok(mainOf(page.text).includes(`<h1>${PAASKE_TITEL}</h1>`));
     // Alle links til guiden følger med: listen, forsiden og administrationen
     for (const url of ['/inspiration', '/', LIST]) {
       const links = hrefs((await agent.get(url).expect(200)).text);
-      assert.ok(links.includes('/inspiration/pynt-otte-borde'), url);
-      assert.ok(!links.includes(`/inspiration/${BORDE}`), url);
+      assert.ok(links.includes('/inspiration/paaskepynt'), url);
+      assert.ok(!links.includes(`/inspiration/${PAASKE}`), url);
     }
     // Et tomt felt laver adressen ud fra titlen igen
     await saved(ctx, `/admin/inspiration/${guide.id}`, { slug: '' });
-    assert.equal(guideById(db, guide.id).slug, 'saadan-pynter-du-otte-konfirmationsborde');
-    await agent.get('/inspiration/pynt-otte-borde').expect(404);
-    await agent.get('/inspiration/saadan-pynter-du-otte-konfirmationsborde').expect(200);
+    assert.equal(guideById(db, guide.id).slug, 'saadan-pynter-du-op-til-paaske-hjemme-i-butikken-og-paa-kontoret');
+    await agent.get('/inspiration/paaskepynt').expect(404);
+    await agent.get('/inspiration/saadan-pynter-du-op-til-paaske-hjemme-i-butikken-og-paa-kontoret').expect(200);
   });
 
   test('en skjult guide er væk fra listen, forsiden og søgningen – og kan vises igen', async () => {
@@ -659,36 +683,36 @@ describe('admin: inspiration – ret', () => {
   test('pakke eller produkt kan vælges, skiftes og fjernes – og ses under »Det skal du bruge«', async () => {
     const ctx = await adminSetup();
     const { agent, db } = ctx;
-    const url = editUrl(db, FOTO);
-    const address = `/inspiration/${FOTO}`;
+    const url = editUrl(db, HARE);
+    const address = `/inspiration/${HARE}`;
     const need = async () => {
       const main = mainOf((await agent.get(address).expect(200)).text);
       return main.includes('id="det-skal-du-bruge"') ? cut(main, '<section class="panel insp-need" id="det-skal-du-bruge"', '</section>') : null;
     };
-    assert.ok(hrefs(await need()).includes('/pynt/fotobaggrund'));
+    assert.ok(hrefs(await need()).includes('/pynt/paaskehare-120-cm'));
 
-    // Skift fra produktet til en pakke
-    const pkg = packageRow(db, 'lille-festpakke');
+    // Skift fra produktet til en pakke (en pakke uden påskeharen, så produktets link forsvinder)
+    const pkg = packageRow(db, 'julehuset');
     await saved(ctx, url, { package_id: pkg.id, product_id: '' });
-    let row = guideBySlug(db, FOTO);
+    let row = guideBySlug(db, HARE);
     assert.equal(row.package_id, pkg.id);
     assert.equal(row.product_id, null);
     let shown = await need();
-    assert.ok(hrefs(shown).includes('/opsaetninger/lille-festpakke'));
-    assert.ok(!hrefs(shown).includes('/pynt/fotobaggrund'));
+    assert.ok(hrefs(shown).includes('/opsaetninger/julehuset'));
+    assert.ok(!hrefs(shown).includes('/pynt/paaskehare-120-cm'));
     assert.equal(valueOf(formFields((await agent.get(url).expect(200)).text, url), 'package_id'), String(pkg.id));
 
     // Og til et andet produkt
-    const product = productRow(db, 'velkomstskilt');
+    const product = productRow(db, 'kaempe-paaskeaeg');
     await saved(ctx, url, { package_id: '', product_id: product.id });
-    row = guideBySlug(db, FOTO);
+    row = guideBySlug(db, HARE);
     assert.equal(row.package_id, null);
     assert.equal(row.product_id, product.id);
-    assert.ok(hrefs(await need()).includes('/pynt/velkomstskilt'));
+    assert.ok(hrefs(await need()).includes('/pynt/kaempe-paaskeaeg'));
 
     // »Ingen« begge steder: guiden vises uden afsnittet
     await saved(ctx, url, { package_id: '', product_id: '' });
-    row = guideBySlug(db, FOTO);
+    row = guideBySlug(db, HARE);
     assert.equal(row.package_id, null);
     assert.equal(row.product_id, null);
     assert.equal(await need(), null);
@@ -701,7 +725,7 @@ describe('admin: inspiration – fejl i formularen', () => {
   test('titlen skal udfyldes: fejlen står ved feltet, feltet får fokus, og det skrevne bliver stående', async () => {
     const ctx = await adminSetup();
     const { db } = ctx;
-    const pkg = packageRow(db, 'havefesten');
+    const pkg = packageRow(db, 'sommerfest-lille-have');
     const res = await rejected(ctx, NEW, {
       title: '   ', summary: 'En intro, der skal blive stående.', steps: 'Første trin\nMed tekst.\n\nAndet trin', slug: 'min-adresse',
       image_alt: 'En beskrivelse', image_inspiration: '1', package_id: pkg.id, sort: '12', active: null,
@@ -769,9 +793,9 @@ describe('admin: inspiration – fejl i formularen', () => {
   test('både pakke og produkt giver en fejl på dansk – og begge valg bliver stående', async () => {
     const ctx = await adminSetup();
     const { db } = ctx;
-    const url = editUrl(db, BORDE);
-    const before = guideBySlug(db, BORDE);
-    const product = productRow(db, 'fotobaggrund');
+    const url = editUrl(db, PAASKE);
+    const before = guideBySlug(db, PAASKE);
+    const product = productRow(db, 'paaskehare-120-cm');
     const res = await rejected(ctx, url, { product_id: product.id });
     assert.equal(errorText(res.text, 'link'), 'Vælg enten en pakke eller et produkt – ikke begge.');
     for (const id of ['package_id', 'product_id']) {
@@ -786,7 +810,7 @@ describe('admin: inspiration – fejl i formularen', () => {
     const fields = formFields(res.text, url);
     assert.equal(valueOf(fields, 'package_id'), String(before.package_id));
     assert.equal(valueOf(fields, 'product_id'), String(product.id));
-    assert.deepEqual(guideBySlug(db, BORDE), before, 'intet er gemt');
+    assert.deepEqual(guideBySlug(db, PAASKE), before, 'intet er gemt');
     // Det samme gælder en ny guide
     await rejected(ctx, NEW, { title: 'Begge dele', steps: STEPS, package_id: before.package_id, product_id: product.id });
     assert.equal(guideCount(db), 3);
@@ -795,8 +819,8 @@ describe('admin: inspiration – fejl i formularen', () => {
   test('en pakke eller et produkt, der ikke findes længere, kan ikke gemmes på guiden', async () => {
     const ctx = await adminSetup();
     const { db } = ctx;
-    const url = editUrl(db, FOTO);
-    const before = guideBySlug(db, FOTO);
+    const url = editUrl(db, HARE);
+    const before = guideBySlug(db, HARE);
     let res = await rejected(ctx, url, { package_id: '99999', product_id: '' });
     assertFieldError(res.text, 'package_id', 'package_id', 'Pakken findes ikke længere. Vælg en anden – eller »Ingen«.');
     res = await rejected(ctx, url, { product_id: '99999' });
@@ -804,7 +828,7 @@ describe('admin: inspiration – fejl i formularen', () => {
     for (const skaev of ['abc', '1 OR 1=1', '-1', '1.5']) {
       await rejected(ctx, url, { package_id: skaev, product_id: '' });
     }
-    assert.deepEqual(guideBySlug(db, FOTO), before);
+    assert.deepEqual(guideBySlug(db, HARE), before);
   });
 
   test('for lange tekster afvises med antallet af tegn – og klippes ikke bare af', async () => {
@@ -915,26 +939,26 @@ describe('admin: inspiration – billede', () => {
   test('tegningens beskrivelse hører til tegningen: et eget billede skal have sin egen', async () => {
     const ctx = await adminSetup();
     const { db } = ctx;
-    const before = guideBySlug(db, BORDE);
+    const before = guideBySlug(db, PAASKE);
     const url = `/admin/inspiration/${before.id}`;
     const res = await rejected(ctx, url, {}, [['image', 'eget-foto.png']]);
     assertFieldError(res.text, 'image_alt', 'image_alt', 'Beskrivelsen hører til tegningen. Skriv, hvad dit eget billede viser.');
-    assert.deepEqual(guideBySlug(db, BORDE), before);
+    assert.deepEqual(guideBySlug(db, PAASKE), before);
     await settle();
     assert.deepEqual(uploads(ctx), []);
 
     await saved(ctx, url, { image_alt: 'Vores foto af otte pyntede borde i forsamlingshuset' }, [['image', 'eget-foto.png']]);
-    const after = guideBySlug(db, BORDE);
+    const after = guideBySlug(db, PAASKE);
     assert.match(after.image_url, /^\/uploads\//);
     assert.equal(after.image_alt, 'Vores foto af otte pyntede borde i forsamlingshuset');
     // Vores eget foto er ikke inspiration, og tegningen ligger der stadig (andre sider bruger den)
     assert.deepEqual(marked(db), []);
-    const figure = figureOf(await publicPage(ctx, BORDE));
+    const figure = figureOf(await publicPage(ctx, PAASKE));
     assert.ok(figure.includes(`src="${after.image_url}"`));
     assert.ok(!/Inspiration/.test(plain(figure)));
     await settle();
-    assert.ok(fs.existsSync(path.join(SEED_DIR, 'konfirmation-borde.svg')), 'tegningen må aldrig slettes');
-    await ctx.agent.get('/img/seed/konfirmation-borde.svg').expect(200);
+    assert.ok(fs.existsSync(path.join(SEED_DIR, 'paaske-indgang.svg')), 'tegningen må aldrig slettes');
+    await ctx.agent.get('/img/seed/paaske-indgang.svg').expect(200);
   });
 
   test('et nyt billede erstatter det gamle, og den gamle fil slettes – sammen med dens mærke', async () => {
@@ -987,12 +1011,12 @@ describe('admin: inspiration – billede', () => {
     assert.ok(!formHtml((await agent.get(url).expect(200)).text, url).includes('name="remove_image"'));
 
     // En tegning kan også tages af guiden – men filen bliver liggende
-    const seedUrl = editUrl(db, FOTO);
+    const seedUrl = editUrl(db, HARE);
     await saved(ctx, seedUrl, { remove_image: '1' });
-    assert.equal(guideBySlug(db, FOTO).image_url, '');
+    assert.equal(guideBySlug(db, HARE).image_url, '');
     await settle();
-    assert.ok(fs.existsSync(path.join(SEED_DIR, 'fotobaggrund.svg')));
-    assert.equal(figureOf(await publicPage(ctx, FOTO)), null);
+    assert.ok(fs.existsSync(path.join(SEED_DIR, 'paaskehare.svg')));
+    assert.equal(figureOf(await publicPage(ctx, HARE)), null);
 
     // Vælges et nyt billede samtidig med »Fjern«, er det det nye, der gælder
     const both = await create(ctx, { title: 'Fjern og nyt', image_alt: 'Gammelt' }, [['image', 'gammelt.png']]);
@@ -1065,13 +1089,13 @@ describe('admin: inspiration – billede', () => {
   test('på en guide med billede: billedet og beskrivelsen er urørte, når filen ikke er et billede', async () => {
     const ctx = await adminSetup();
     const { db } = ctx;
-    const url = editUrl(db, BORDE);
-    const before = guideBySlug(db, BORDE);
+    const url = editUrl(db, PAASKE);
+    const before = guideBySlug(db, PAASKE);
     const res = await rejected(ctx, url, { image_alt: 'Vores eget foto: otte runde borde i Roskilde Kongrescenter' }, [['image', 'IMG_0412.HEIC', 'image/heic']]);
     assertFieldError(res.text, 'image', 'files', WRONG_TYPE);
-    assert.deepEqual(guideBySlug(db, BORDE), before);
+    assert.deepEqual(guideBySlug(db, PAASKE), before);
     // Den offentlige side beskriver stadig tegningen – ikke et foto, der aldrig blev lagt op
-    const side = (await ctx.agent.get(`/inspiration/${BORDE}`).expect(200)).text;
+    const side = (await ctx.agent.get(`/inspiration/${PAASKE}`).expect(200)).text;
     assert.doesNotMatch(side, /Vores eget foto/);
   });
 
@@ -1112,7 +1136,7 @@ describe('admin: inspiration – billede', () => {
 describe('admin: inspiration – slet', () => {
   test('der spørges først – på en side, der virker uden JavaScript', async () => {
     const { agent, db } = await adminSetup();
-    const guide = guideBySlug(db, BORDE);
+    const guide = guideBySlug(db, PAASKE);
     const url = `/admin/inspiration/${guide.id}`;
     // Fra formularen går et almindeligt link til spørgsmålet – der er ingen knap, der sletter med det samme
     const form = await agent.get(url).expect(200);
@@ -1124,9 +1148,9 @@ describe('admin: inspiration – slet', () => {
     assert.match(res.text, /<title>Slet guide – Administration – Pyntvognen<\/title>/);
     assert.equal(count(res.text, /<h1[\s>]/g), 1);
     assert.match(main, /<h1>Vil du slette guiden\?<\/h1>/);
-    assert.ok(plain(main).includes('Sådan pynter du otte konfirmationsborde'));
+    assert.ok(plain(main).includes(PAASKE_TITEL));
     assert.match(plain(main), /Guiden forsvinder fra hjemmesiden og kan ikke hentes frem igen\./);
-    assert.ok(plain(main).includes(`Pakken »${packageRow(db, 'lille-festpakke').name}« bliver ikke slettet.`));
+    assert.ok(plain(main).includes(`Pakken »${packageRow(db, 'paaskehaven').name}« bliver ikke slettet.`));
     assert.ok(!/billede slettes/.test(plain(main)), 'en tegning slettes ikke – så det loves heller ikke');
     // Ja er en formular med POST og token; nej er et link tilbage
     const confirm = formHtml(main, `${url}/slet`);
@@ -1156,7 +1180,7 @@ describe('admin: inspiration – slet', () => {
   test('»Ja, slet guiden« sletter guiden – pakken, produktet og tegningen består', async () => {
     const ctx = await adminSetup();
     const { agent, db } = ctx;
-    const guide = guideBySlug(db, BORDE);
+    const guide = guideBySlug(db, PAASKE);
     const url = `/admin/inspiration/${guide.id}/slet`;
     const page = await agent.get(url).expect(200);
     const res = await agent.post(url).type('form').send(new URLSearchParams(formFields(page.text, url)).toString());
@@ -1165,16 +1189,16 @@ describe('admin: inspiration – slet', () => {
     assert.equal(guideById(db, guide.id), undefined);
     assert.equal(guideCount(db), 2);
     const list = await agent.get(LIST).expect(200);
-    assert.match(list.text, /<div class="flash flash-success" role="status">Guiden »Sådan pynter du otte konfirmationsborde« er slettet\.<\/div>/);
+    assert.ok(list.text.includes(`<div class="flash flash-success" role="status">Guiden »${PAASKE_TITEL}« er slettet.</div>`));
     assert.equal(listRows(list.text).length, 2);
     // Væk fra hjemmesiden
-    await agent.get(`/inspiration/${BORDE}`).expect(404);
-    for (const place of ['/inspiration', '/']) assert.ok(!(await agent.get(place).expect(200)).text.includes(`/inspiration/${BORDE}`), place);
+    await agent.get(`/inspiration/${PAASKE}`).expect(404);
+    for (const place of ['/inspiration', '/']) assert.ok(!(await agent.get(place).expect(200)).text.includes(`/inspiration/${PAASKE}`), place);
     // Pakken findes stadig, og tegningen ligger der stadig
-    assert.ok(packageRow(db, 'lille-festpakke'));
-    await agent.get('/opsaetninger/lille-festpakke').expect(200);
+    assert.ok(packageRow(db, 'paaskehaven'));
+    await agent.get('/opsaetninger/paaskehaven').expect(200);
     await settle();
-    assert.ok(fs.existsSync(path.join(SEED_DIR, 'konfirmation-borde.svg')), 'tegningen må aldrig slettes');
+    assert.ok(fs.existsSync(path.join(SEED_DIR, 'paaske-indgang.svg')), 'tegningen må aldrig slettes');
     // Formularen og spørgsmålet findes ikke længere
     await agent.get(`/admin/inspiration/${guide.id}`).expect(404);
     await agent.get(url).expect(404);
@@ -1185,7 +1209,7 @@ describe('admin: inspiration – slet', () => {
   test('guidens eget billede slettes fra disken sammen med guiden – og dets mærke ryddes væk', async () => {
     const ctx = await adminSetup();
     const { agent, db } = ctx;
-    const product = productRow(db, 'velkomstskilt');
+    const product = productRow(db, 'kaempe-paaskeaeg');
     const guide = await create(ctx, { image_alt: 'Et billede', image_inspiration: '1', product_id: product.id }, [['image', 'et.png']]);
     const other = await create(ctx, { title: 'En anden guide', image_alt: 'Et andet billede', image_inspiration: '1' }, [['image', 'andet.png']]);
     assert.equal(marked(db).length, 2);
@@ -1199,7 +1223,7 @@ describe('admin: inspiration – slet', () => {
     await settle();
     assert.deepEqual(uploads(ctx), [path.basename(other.image_url)], 'den anden guides billede ligger der stadig');
     await agent.get(guide.image_url).expect(404);
-    assert.ok(productRow(db, 'velkomstskilt'));
+    assert.ok(productRow(db, 'kaempe-paaskeaeg'));
   });
 });
 
@@ -1216,7 +1240,7 @@ describe('admin: inspiration – når guidens opsætning slettes', () => {
     const list = (await agent.get('/admin/pakker').expect(200)).text;
     assert.match(plain(list), /Opsætningen er slettet\. Tidligere forespørgsler med den er ikke berørt\. Guiden »Sådan får caféens indgang fire udtryk på et år« var knyttet til den og står nu uden opsætning – vælg en ny under Inspiration\./);
     // En opsætning uden guide giver den sædvanlige besked
-    const other = packageRow(db, 'havefesten');
+    const other = packageRow(db, 'sommerfest-lille-have');
     await agent.post(`/admin/pakker/${other.id}/slet`).type('form').send({ _csrf: await csrfOf(agent, `/admin/pakker/${other.id}`) }).expect(302);
     assert.doesNotMatch(plain((await agent.get('/admin/pakker').expect(200)).text), /Guiden/);
   });
@@ -1226,7 +1250,7 @@ describe('admin: inspiration – formularer uden gyldigt token', () => {
   test('gem og slet afvises med 403, intet ændres, og ingen filer bliver liggende', async () => {
     const ctx = await adminSetup();
     const { agent, db } = ctx;
-    const guide = guideBySlug(db, BORDE);
+    const guide = guideBySlug(db, PAASKE);
     const before = allGuides(db);
     for (const url of [NEW, `/admin/inspiration/${guide.id}`]) {
       const page = await agent.get(url).expect(200);
@@ -1292,7 +1316,7 @@ describe('admin: inspiration – guiden til en pakke eller et produkt (catalog.g
   test('en guide, der er knyttet til en pakke, findes kun som pakkens guide, når den er synlig', async () => {
     const ctx = await adminSetup();
     const { db } = ctx;
-    const pkg = packageRow(db, 'havefesten');
+    const pkg = packageRow(db, 'sommerfest-lille-have');
     assert.equal(catalog.guideFor(db, { packageId: pkg.id }), null, 'pakken har ingen guide endnu');
 
     const guide = await create(ctx, { title: 'Sådan hænger du lyskæden op i haven', package_id: pkg.id });
@@ -1310,7 +1334,7 @@ describe('admin: inspiration – guiden til en pakke eller et produkt (catalog.g
     await saved(ctx, url, { active: '1' });
     assert.equal(catalog.guideFor(db, { packageId: pkg.id }).id, guide.id);
     // Flyttet til et produkt: pakken har ingen guide, men det har produktet
-    const product = productRow(db, 'velkomstskilt');
+    const product = productRow(db, 'kaempe-paaskeaeg');
     await saved(ctx, url, { package_id: '', product_id: product.id });
     assert.equal(catalog.guideFor(db, { packageId: pkg.id }), null);
     assert.equal(catalog.guideFor(db, { productId: product.id }).id, guide.id);
@@ -1324,8 +1348,8 @@ describe('admin: inspiration – guiden til en pakke eller et produkt (catalog.g
   test('har en pakke flere guides, er det den første synlige i rækkefølgen, der er pakkens guide', async () => {
     const ctx = await adminSetup();
     const { db } = ctx;
-    const pkg = packageRow(db, 'lille-festpakke');
-    const seed = guideBySlug(db, BORDE);
+    const pkg = packageRow(db, 'paaskehaven');
+    const seed = guideBySlug(db, PAASKE);
     assert.equal(catalog.guideFor(db, { packageId: pkg.id }).id, seed.id);
     const first = await create(ctx, { title: 'En guide, der skal stå først', package_id: pkg.id, sort: '-10' });
     assert.equal(catalog.guideFor(db, { packageId: pkg.id }).id, first.id);
@@ -1348,7 +1372,7 @@ describe('admin: inspiration – siderne som helhed', () => {
     const pages = [
       [LIST, (await agent.get(LIST).expect(200)).text],
       [NEW, (await agent.get(NEW).expect(200)).text],
-      ['formularen med en tegning', (await agent.get(editUrl(db, BORDE)).expect(200)).text],
+      ['formularen med en tegning', (await agent.get(editUrl(db, PAASKE)).expect(200)).text],
       ['formularen med eget billede (skjult guide)', (await agent.get(`/admin/inspiration/${guide.id}`).expect(200)).text],
       ['spørgsmålet før sletning', (await agent.get(`/admin/inspiration/${guide.id}/slet`).expect(200)).text],
       ['formularen med fejl', error.text],
@@ -1375,7 +1399,7 @@ describe('admin: inspiration – siderne som helhed', () => {
 
   test('hvert felt i formularen har sit eget navn for skærmlæsere', async () => {
     const { agent, db } = await adminSetup();
-    for (const url of [NEW, editUrl(db, BORDE)]) {
+    for (const url of [NEW, editUrl(db, PAASKE)]) {
       const html = (await agent.get(url).expect(200)).text;
       const form = formHtml(html, url);
       const names = [];
@@ -1397,9 +1421,9 @@ describe('admin: inspiration – siderne som helhed', () => {
     const ctx = await adminSetup();
     const { db } = ctx;
     // Et produkt-id i pakkefeltet er kun gyldigt, hvis der findes en pakke med det id – og så er det pakken, der gemmes
-    const product = productRow(db, 'fotobaggrund');
+    const product = productRow(db, 'paaskehare-120-cm');
     const guide = await create(ctx, { product_id: product.id });
-    assert.equal(guide.product_id, productId(db, 'fotobaggrund'));
+    assert.equal(guide.product_id, productId(db, 'paaskehare-120-cm'));
     assert.equal(guide.package_id, null);
   });
 });

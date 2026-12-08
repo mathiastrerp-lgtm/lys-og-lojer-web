@@ -573,58 +573,67 @@ describe('grupper og anledninger', () => {
 describe('pakkens felter og tilvalg', () => {
   test('borde, søgeord og billedbeskrivelse', () => {
     const db = freshDb();
-    const lille = pkg(db, 'lille-festpakke');
-    assert.equal(lille.tables, 8);
-    assert.match(lille.keywords, /konfirmationspakke/);
-    assert.match(lille.keywords, /pynt til 8 borde/);
-    assert.equal(lille.imageAlt, 'Otte dækkede borde i et festlokale set lidt oppefra, en borddekoration på hvert bord og et velkomstskilt ved døren');
-    assert.deepEqual(lille.image, { url: '/img/seed/konfirmation-borde.svg', alt: lille.imageAlt, inspiration: true });
-    assert.equal(pkg(db, 'bryllupspakke').tables, 10);
+    // Ingen af demo-indholdets opsætninger pynter borde
+    for (const pk of catalog.listPackages(db)) assert.equal(pk.tables, 0, pk.slug);
+    assert.match(pkg(db, 'paaskehaven').keywords, /påskepynt/);
+    assert.match(product(db, 'paaskehare-120-cm').keywords, /kanin/);
+
+    medBordpakke(db);
+    const borde = pkg(db, 'bordlanterner-otte-borde');
+    assert.equal(borde.tables, 8);
+    assert.match(borde.keywords, /pynt til 8 borde/);
+    assert.equal(borde.imageAlt, 'Otte borde på en terrasse med en lanterne på hvert bord og et skilt ved indgangen');
+    assert.deepEqual(borde.image, { url: '/img/seed/fest-hero.svg', alt: borde.imageAlt, inspiration: true });
     assert.equal(pkg(db, 'cafe-indgang-foraar').tables, 0);
-    assert.match(product(db, 'fotobaggrund').keywords, /fotovæg/);
 
     // Uden billedbeskrivelse bruges navnet; uden billede bruges første dels billede
-    db.run("UPDATE packages SET image_alt = '' WHERE slug = 'lille-festpakke'");
-    assert.equal(pkg(db, 'lille-festpakke').imageAlt, 'Lille festpakke til otte borde');
-    assert.equal(pkg(db, 'lille-festpakke').image.alt, 'Lille festpakke til otte borde');
-    db.run("UPDATE packages SET image_url = '' WHERE slug = 'lille-festpakke'");
-    const uden = pkg(db, 'lille-festpakke');
+    db.run("UPDATE packages SET image_alt = '' WHERE slug = 'bordlanterner-otte-borde'");
+    assert.equal(pkg(db, 'bordlanterner-otte-borde').imageAlt, 'Bordlanterner til otte borde');
+    assert.equal(pkg(db, 'bordlanterner-otte-borde').image.alt, 'Bordlanterner til otte borde');
+    db.run("UPDATE packages SET image_url = '' WHERE slug = 'bordlanterner-otte-borde'");
+    const uden = pkg(db, 'bordlanterner-otte-borde');
     assert.equal(uden.image.url, uden.items[0].image.url);
     assert.equal(uden.imageAlt, uden.items[0].image.alt);
   });
 
   test('indholdet har antal i pakken og lagerantal hver for sig', () => {
     const db = freshDb();
-    const lille = pkg(db, 'lille-festpakke');
-    const dele = Object.fromEntries(lille.items.map((i) => [i.slug, i]));
-    assert.deepEqual(sorted(Object.keys(dele)), ['borddekoration', 'velkomstskilt']);
-    assert.equal(dele.borddekoration.quantity, 8);
-    assert.equal(dele.borddekoration.stock, 30);
-    assert.equal(dele.velkomstskilt.quantity, 1);
-    assert.equal(dele.velkomstskilt.stock, 4);
-    assert.equal(dele.borddekoration.url, '/pynt/borddekoration');
-    assert.equal(dele.borddekoration.image.inspiration, true);
+    medBordpakke(db);
+    const dele = Object.fromEntries(pkg(db, 'bordlanterner-otte-borde').items.map((i) => [i.slug, i]));
+    assert.deepEqual(sorted(Object.keys(dele)), ['bordlanterner', 'skilt-paa-staffeli']);
+    assert.equal(dele.bordlanterner.quantity, 8);
+    assert.equal(dele.bordlanterner.stock, 30);
+    assert.equal(dele['skilt-paa-staffeli'].quantity, 1);
+    assert.equal(dele['skilt-paa-staffeli'].stock, 4);
+    assert.equal(dele.bordlanterner.url, '/pynt/bordlanterner');
+    assert.equal(dele.bordlanterner.image.inspiration, true);
+
+    // Det samme for demo-indholdet: én julemand i firmaets indgang, to på lager
+    const firma = Object.fromEntries(pkg(db, 'firmaets-indgang').items.map((i) => [i.slug, i]));
+    assert.equal(firma['julemand-180-cm'].quantity, 1);
+    assert.equal(firma['julemand-180-cm'].stock, 2);
   });
 
   test('tilvalg har unitQty, addsTables og maxCount – og produktets lagerantal er urørt', () => {
     const db = freshDb();
-    const lille = pkg(db, 'lille-festpakke');
-    assert.deepEqual(slugs(lille.addons), ['borddekoration', 'lyskaede-20-m']);
-    const [borde, kaede] = lille.addons;
-    assert.equal(borde.addonLabel, 'To ekstra borddekorationer');
-    assert.equal(borde.unitQty, 2);
-    assert.equal(borde.addsTables, 2);
-    assert.equal(borde.maxCount, 4);
-    assert.equal(borde.quantity, 30, 'kolonnen package_addons.quantity må ikke overskrive lagerantallet');
-    assert.equal(borde.stock, 30);
+    medBordpakke(db);
+    const borde = pkg(db, 'bordlanterner-otte-borde');
+    assert.deepEqual(slugs(borde.addons), ['bordlanterner', 'lyskaede-20-m']);
+    const [lanterner, kaede] = borde.addons;
+    assert.equal(lanterner.addonLabel, 'To ekstra bordlanterner');
+    assert.equal(lanterner.unitQty, 2);
+    assert.equal(lanterner.addsTables, 2);
+    assert.equal(lanterner.maxCount, 4);
+    assert.equal(lanterner.quantity, 30, 'kolonnen package_addons.quantity må ikke overskrive lagerantallet');
+    assert.equal(lanterner.stock, 30);
     // Produktfelterne, siderne skal bruge
-    assert.equal(borde.id, idOf(db, 'products', 'borddekoration'));
-    assert.equal(borde.name, 'Borddekoration til ét bord');
-    assert.equal(borde.price, 110);
-    assert.equal(borde.hasPrice, true);
-    assert.equal(borde.url, '/pynt/borddekoration');
-    assert.equal(borde.image.url, '/img/seed/borddekoration.svg');
-    assert.ok(borde.summary);
+    assert.equal(lanterner.id, idOf(db, 'products', 'bordlanterner'));
+    assert.equal(lanterner.name, 'Bordlanterner til ét bord');
+    assert.equal(lanterner.price, 110);
+    assert.equal(lanterner.hasPrice, true);
+    assert.equal(lanterner.url, '/pynt/bordlanterner');
+    assert.equal(lanterner.image.url, '/img/seed/bordlys.svg');
+    assert.ok(lanterner.summary);
 
     assert.equal(kaede.addonLabel, 'Tilføj lyskæde over bordene');
     assert.equal(kaede.unitQty, 1);
@@ -632,26 +641,35 @@ describe('pakkens felter og tilvalg', () => {
     assert.equal(kaede.maxCount, 1);
     assert.equal(kaede.quantity, 10);
 
-    assert.equal(lille.tableAddon.slug, 'borddekoration');
-    assert.equal(pkg(db, 'bryllupspakke').tableAddon.maxCount, 5);
-    assert.deepEqual(slugs(pkg(db, 'bryllupspakke').addons), ['borddekoration', 'fotobaggrund', 'lysbuer']);
+    assert.equal(borde.tableAddon.slug, 'bordlanterner');
+    assert.equal(borde.tableAddon.maxCount, 4);
+    // Demo-indholdets tilvalg giver ingen ekstra borde
+    const have = pkg(db, 'sommerfest-lille-have');
+    assert.deepEqual(slugs(have.addons), ['lyskaede-20-m', 'lysbuer', 'bordlys-led']);
+    assert.deepEqual(have.addons.map((a) => a.addsTables), [0, 0, 0]);
+    assert.equal(have.tableAddon, null);
     assert.equal(pkg(db, 'cafe-indgang-jul').tableAddon, null);
     assert.equal(pkg(db, 'cafe-indgang-foraar').addons.length, 0);
 
     // Uden egen tekst laves en ud fra produktets navn
     db.run("UPDATE package_addons SET label = '' WHERE product_id = :id", { id: kaede.id });
-    assert.equal(pkg(db, 'lille-festpakke').addons[1].addonLabel, 'Tilføj lyskæde 20 m med store pærer');
+    assert.equal(pkg(db, 'bordlanterner-otte-borde').addons[1].addonLabel, 'Tilføj lyskæde 20 m med store pærer');
+    assert.equal(pkg(db, 'sommerfest-lille-have').addons[0].addonLabel, 'Tilføj lyskæde 20 m med store pærer');
   });
 
   test('merprisen for et tilvalg er antal × unitQty × produktets pris for perioden', () => {
     const db = freshDb();
-    const [borde, kaede] = pkg(db, 'lille-festpakke').addons;
-    assert.equal(catalog.addonPrice(borde), 220); // 1 × 2 × 110
-    assert.equal(catalog.addonPrice(borde, 3), 660);
-    assert.equal(catalog.addonPrice(borde, 0), 0);
+    medBordpakke(db);
+    const [lanterner, kaede] = pkg(db, 'bordlanterner-otte-borde').addons;
+    assert.equal(catalog.addonPrice(lanterner), 220); // 1 × 2 × 110
+    assert.equal(catalog.addonPrice(lanterner, 3), 660);
+    assert.equal(catalog.addonPrice(lanterner, 0), 0);
     assert.equal(catalog.addonPrice(kaede, 1, 10), 225 + 3 * 15); // 7 dage inkluderet, 15 kr. pr. ekstra dag
-    db.run("UPDATE products SET price = 0 WHERE slug = 'borddekoration'");
-    const udenPris = pkg(db, 'lille-festpakke').addons[0];
+    // Påsketræet til påskehaven: 14 dage inkluderet og ingen pris pr. ekstra dag
+    const [trae] = pkg(db, 'paaskehaven').addons;
+    assert.equal(catalog.addonPrice(trae, 1, 30), 165);
+    db.run("UPDATE products SET price = 0 WHERE slug = 'bordlanterner'");
+    const udenPris = pkg(db, 'bordlanterner-otte-borde').addons[0];
     assert.equal(udenPris.hasPrice, false);
     assert.equal(udenPris.priceText, 'Pris efter aftale');
     assert.equal(catalog.addonPrice(udenPris, 2), 0);
@@ -659,10 +677,13 @@ describe('pakkens felter og tilvalg', () => {
 
   test('skjulte produkter er ikke tilvalg', () => {
     const db = freshDb();
-    db.run("UPDATE products SET active = 0 WHERE slug = 'borddekoration'");
-    const lille = pkg(db, 'lille-festpakke');
-    assert.deepEqual(slugs(lille.addons), ['lyskaede-20-m']);
-    assert.equal(lille.tableAddon, null);
+    medBordpakke(db);
+    db.run("UPDATE products SET active = 0 WHERE slug = 'bordlanterner'");
+    const borde = pkg(db, 'bordlanterner-otte-borde');
+    assert.deepEqual(slugs(borde.addons), ['lyskaede-20-m']);
+    assert.equal(borde.tableAddon, null);
+    db.run("UPDATE products SET active = 0 WHERE slug = 'paasketrae'");
+    assert.deepEqual(pkg(db, 'paaskehaven').addons, []);
   });
 });
 
@@ -679,22 +700,26 @@ describe('filtre på produkter', () => {
 
   test('anledning og gruppe', () => {
     const db = freshDb();
-    assert.deepEqual(sorted(slugs(catalog.listProducts(db, { occasion: 'konfirmation' }))),
-      ['bordlys-led', 'borddekoration', 'bryllupsbue', 'fotobaggrund', 'styling-af-festen', 'velkomstskilt'].sort());
-    // Gruppen »fest« = anledningerne »fest« og »konfirmation«
-    assert.deepEqual(sorted(slugs(catalog.listProducts(db, { group: 'fest' }))),
-      ['bordlys-led', 'borddekoration', 'bryllupsbue', 'fotobaggrund', 'lysbuer', 'lyskaede-20-m', 'styling-af-festen', 'velkomstskilt'].sort());
+    assert.deepEqual(sorted(slugs(catalog.listProducts(db, { occasion: 'paaske' }))),
+      ['doerkrans-foraar', 'kaempe-paaskeaeg', 'paaskehare-120-cm', 'paasketrae', 'plantekummer-foraar']);
+    // Gruppen »have« = anledningen »sommer«
+    assert.deepEqual(sorted(slugs(catalog.listProducts(db, { group: 'have' }))),
+      ['blomsterguirlande', 'bordlys-led', 'lysbuer', 'lyskaede-20-m', 'plantekummer-sommer']);
     assert.deepEqual(sorted(slugs(catalog.listProducts(db, { group: 'erhverv' }))), [
       'blomsterguirlande', 'doerkrans-efteraar', 'doerkrans-foraar', 'grantraeer-i-krukker', 'julekrans-med-lys', 'julemand-180-cm',
       'juletrae-med-lys', 'lysende-gaveaesker', 'plantekummer-efteraar', 'plantekummer-foraar', 'plantekummer-sommer',
     ]);
-    assert.equal(catalog.listProducts(db, { group: 'bryllup' }).length, 9);
+    // Højtider = påske, halloween og jul: alt undtagen det, der kun hører til haven
+    assert.equal(catalog.listProducts(db, { group: 'hoejtider' }).length, 18);
     // Gruppe og anledning kan kombineres
     assert.deepEqual(sorted(slugs(catalog.listProducts(db, { group: 'erhverv', occasion: 'jul' }))),
       ['grantraeer-i-krukker', 'julekrans-med-lys', 'julemand-180-cm', 'juletrae-med-lys', 'lysende-gaveaesker']);
     assert.deepEqual(catalog.listProducts(db, { occasion: 'findes-ikke' }), []);
+    // De fjernede anledninger findes ikke længere
+    assert.deepEqual(catalog.listProducts(db, { occasion: 'konfirmation' }), []);
     // En ukendt gruppe er ikke et filter
     assert.equal(catalog.listProducts(db, { group: 'findes-ikke' }).length, ALLE_PRODUKTER);
+    assert.equal(catalog.listProducts(db, { group: 'bryllup' }).length, ALLE_PRODUKTER);
   });
 
   test('placering', () => {
@@ -703,9 +728,10 @@ describe('filtre på produkter', () => {
     const inde = catalog.listProducts(db, { placement: 'indendoers' });
     assert.ok(ude.every((p) => p.placement !== 'indendoers'));
     assert.ok(inde.every((p) => p.placement !== 'udendoers'));
-    assert.ok(slugs(inde).includes('fotobaggrund') && !slugs(ude).includes('fotobaggrund'));
+    assert.ok(slugs(inde).includes('paasketrae') && !slugs(ude).includes('paasketrae'));
     assert.ok(slugs(ude).includes('lysbuer') && !slugs(inde).includes('lysbuer'));
-    assert.ok(slugs(ude).includes('borddekoration') && slugs(inde).includes('borddekoration'));
+    assert.ok(slugs(ude).includes('lyskaede-20-m') && slugs(inde).includes('lyskaede-20-m'));
+    assert.equal(ude.length + inde.length - catalog.listProducts(db).filter((p) => p.placement === 'begge').length, ALLE_PRODUKTER);
     assert.deepEqual(sorted(slugs(catalog.listProducts(db, { group: 'erhverv', placement: 'indendoers' }))),
       ['blomsterguirlande', 'julemand-180-cm', 'juletrae-med-lys', 'lysende-gaveaesker']);
   });
@@ -748,52 +774,64 @@ describe('filtre på produkter', () => {
   test('hvert budgetvalg giver varerne i intervallet, målt på grundprisen', () => {
     const db = freshDb();
     const antal = (budget) => catalog.listProducts(db, { budget }).length;
-    assert.equal(antal('u250'), 12);
-    assert.equal(antal('250-500'), 10);
-    assert.equal(antal('500-1000'), 3);
-    assert.equal(antal('o1000'), 1);
-    assert.deepEqual(sorted(slugs(catalog.listProducts(db, { budget: '500-1000' }))), ['fotobaggrund', 'juletrae-med-lys', 'lysbuer']);
-    assert.deepEqual(slugs(catalog.listProducts(db, { budget: 'o1000' })), ['bryllupsbue']);
+    assert.equal(antal('u250'), 11);
+    assert.equal(antal('250-500'), 9);
+    assert.equal(antal('500-1000'), 2);
+    assert.equal(antal('o1000'), 0);
+    assert.deepEqual(sorted(slugs(catalog.listProducts(db, { budget: '500-1000' }))), ['juletrae-med-lys', 'lysbuer']);
     for (const b of catalog.PRODUCT_BUDGETS) {
       for (const p of catalog.listProducts(db, { budget: b.key })) {
         assert.ok(p.price > b.min && (b.max === null || p.price <= b.max), `${p.slug} i ${b.key}`);
       }
     }
-    // Hver vare med pris ligger i præcis ét interval
-    assert.equal(antal('u250') + antal('250-500') + antal('500-1000') + antal('o1000'), ALLE_PRODUKTER - 1);
+    // Hver vare med pris ligger i præcis ét interval – og alle demo-indholdets varer har en pris
+    assert.equal(antal('u250') + antal('250-500') + antal('500-1000') + antal('o1000'), ALLE_PRODUKTER);
+    // 1.000 kr. er »500–1.000 kr.«, 1.001 kr. er »Over 1.000 kr.«
+    db.run("UPDATE products SET price = 1000 WHERE slug = 'lysbuer'");
+    assert.ok(slugs(catalog.listProducts(db, { budget: '500-1000' })).includes('lysbuer'));
+    db.run("UPDATE products SET price = 1001 WHERE slug = 'lysbuer'");
+    assert.deepEqual(slugs(catalog.listProducts(db, { budget: 'o1000' })), ['lysbuer']);
     // Et ukendt budgetvalg er ikke et filter
     assert.equal(antal('findes-ikke'), ALLE_PRODUKTER);
   });
 
   test('varer med »Pris efter aftale« vises kun uden budgetfilter', () => {
     const db = freshDb();
-    assert.ok(slugs(catalog.listProducts(db)).includes('styling-af-festen'));
-    assert.ok(slugs(catalog.listProducts(db, { group: 'fest' })).includes('styling-af-festen'));
-    for (const b of catalog.PRODUCT_BUDGETS) {
-      assert.ok(!slugs(catalog.listProducts(db, { budget: b.key })).includes('styling-af-festen'), b.key);
+    medYdelse(db);
+    db.run("UPDATE products SET price = 0 WHERE slug = 'paaskehare-120-cm'");
+    for (const slug of ['opsaetning-af-pynt', 'paaskehare-120-cm']) {
+      assert.ok(slugs(catalog.listProducts(db)).includes(slug), slug);
+      for (const b of catalog.PRODUCT_BUDGETS) {
+        assert.ok(!slugs(catalog.listProducts(db, { budget: b.key })).includes(slug), `${slug} i ${b.key}`);
+      }
     }
+    assert.ok(slugs(catalog.listProducts(db, { group: 'erhverv' })).includes('opsaetning-af-pynt'));
+    assert.ok(slugs(catalog.listProducts(db, { occasion: 'paaske' })).includes('paaskehare-120-cm'));
   });
 
   test('filtrene kan kombineres', () => {
     const db = freshDb();
-    assert.deepEqual(slugs(catalog.listProducts(db, { group: 'bryllup', budget: 'o1000' })), ['bryllupsbue']);
+    assert.deepEqual(slugs(catalog.listProducts(db, { group: 'have', budget: '500-1000' })), ['lysbuer']);
     assert.deepEqual(sorted(slugs(catalog.listProducts(db, { group: 'erhverv', budget: '250-500', placement: 'indendoers' }))), ['julemand-180-cm']);
     assert.deepEqual(catalog.listProducts(db, { group: 'erhverv', budget: 'o1000' }), []);
-    assert.deepEqual(sorted(slugs(catalog.listProducts(db, { occasion: 'konfirmation', budget: 'u250', featured: true }))), ['bordlys-led']);
+    assert.deepEqual(sorted(slugs(catalog.listProducts(db, { occasion: 'paaske', budget: 'u250' }))), ['doerkrans-foraar', 'paasketrae']);
+    assert.deepEqual(sorted(slugs(catalog.listProducts(db, { occasion: 'jul', budget: '250-500', featured: true }))), ['julemand-180-cm', 'oplyst-rensdyr']);
   });
 
   test('productBudgetChoices giver kun de budgetvalg, der har resultater med de øvrige valg', () => {
     const db = freshDb();
     const alle = catalog.productBudgetChoices(db);
-    assert.deepEqual(alle.map((b) => [b.key, b.count]), [['u250', 12], ['250-500', 10], ['500-1000', 3], ['o1000', 1]]);
+    // Intet koster over 1.000 kr.
+    assert.deepEqual(alle.map((b) => [b.key, b.count]), [['u250', 11], ['250-500', 9], ['500-1000', 2]]);
     assert.equal(alle[0].label, 'Op til 250 kr.');
-    // Erhverv har intet over 1.000 kr.
     assert.deepEqual(catalog.productBudgetChoices(db, { group: 'erhverv' }).map((b) => [b.key, b.count]), [['u250', 5], ['250-500', 5], ['500-1000', 1]]);
-    assert.deepEqual(catalog.productBudgetChoices(db, { group: 'erhverv', placement: 'indendoers' }).map((b) => b.key), ['u250', '250-500', '500-1000']);
+    assert.deepEqual(catalog.productBudgetChoices(db, { group: 'erhverv', placement: 'indendoers' }).map((b) => [b.key, b.count]), [['u250', 2], ['250-500', 1], ['500-1000', 1]]);
     assert.deepEqual(catalog.productBudgetChoices(db, { occasion: 'paaske', placement: 'indendoers' }).map((b) => b.key), ['u250']);
     // Det valgte budget selv tæller ikke med som »øvrige valg«
     assert.deepEqual(catalog.productBudgetChoices(db, { group: 'erhverv', budget: 'u250' }).map((b) => b.key), ['u250', '250-500', '500-1000']);
     assert.deepEqual(catalog.productBudgetChoices(db, { occasion: 'findes-ikke' }), []);
+    db.run("UPDATE products SET price = 1195 WHERE slug = 'lysbuer'");
+    assert.deepEqual(catalog.productBudgetChoices(db).map((b) => [b.key, b.count]), [['u250', 11], ['250-500', 9], ['500-1000', 1], ['o1000', 1]]);
     // Listen selv ændres ikke
     assert.equal(catalog.PRODUCT_BUDGETS[0].count, undefined);
   });

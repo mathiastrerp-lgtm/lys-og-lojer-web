@@ -90,6 +90,17 @@ const currentIn = (html, row) => chips(html, row).filter((c) => c.current).map((
 
 const get = async (agent, url) => (await agent.get(url).expect(200)).text;
 
+// En ydelse uden pris, lejeperiode og mål (»Pris efter aftale«) – demo-indholdet har ingen længere, så testene opretter den.
+function opsaetningAfPynt(db, occasions = ['jul', 'erhverv']) {
+  db.run(`INSERT INTO products (slug, name, summary, placement, price, included_days, extra_day_price, deposit, dimensions, setup, quantity, sort, active)
+    VALUES ('opsaetning-af-pynt', 'Opsætning af pynt', 'Vi sætter pynten op og tager den ned igen.', 'begge', 0, 0, 0, 0, '', 'ingen', 5, 50, 1)`);
+  const id = db.get("SELECT id FROM products WHERE slug = 'opsaetning-af-pynt'").id;
+  for (const slug of occasions) {
+    db.run('INSERT INTO product_occasions (product_id, occasion_id) SELECT :id, id FROM occasions WHERE slug = :slug', { id, slug });
+  }
+  return id;
+}
+
 // Demo-indholdet (afsnit 4 – og de varer, der var der i forvejen).
 const ALLE_VARER = 22;
 const ALLE_PAKKER = [
@@ -205,11 +216,11 @@ describe('/pynt – hvert filter for sig', () => {
 describe('/pynt – filtrene kombineret', () => {
   test('gruppe + budget + placering: kun det, der opfylder det hele', async () => {
     const { agent } = setup();
-    const html = await get(agent, '/pynt?gruppe=bryllup&budget=u250&placering=udendoers');
-    assert.deepEqual(sorted(shown(html)), ['blomsterguirlande', 'borddekoration', 'bordlys-led', 'lyskaede-20-m']);
-    assert.equal(statusOf(html), '4 varer passer til: Op til 250 kr. · Bryllup · Udendørs');
+    const html = await get(agent, '/pynt?gruppe=have&budget=u250&placering=udendoers');
+    assert.deepEqual(sorted(shown(html)), ['blomsterguirlande', 'bordlys-led', 'lyskaede-20-m']);
+    assert.equal(statusOf(html), '3 varer passer til: Op til 250 kr. · Have og sommer · Udendørs');
     assert.deepEqual(currentIn(html, 'budget'), ['Op til 250 kr.']);
-    assert.deepEqual(currentIn(html, 'gruppe'), ['Bryllup']);
+    assert.deepEqual(currentIn(html, 'gruppe'), ['Have og sommer']);
     assert.deepEqual(currentIn(html, 'sted'), ['Udendørs']);
   });
 
@@ -224,7 +235,7 @@ describe('/pynt – filtrene kombineret', () => {
     const { agent } = setup();
     const html = await get(agent, '/pynt?gruppe=hoejtider&placering=udendoers');
     assert.equal(chip(html, 'budget', 'Op til 250 kr.').href, '/pynt?budget=u250&gruppe=hoejtider&placering=udendoers');
-    assert.equal(chip(html, 'gruppe', 'Erhverv').href, '/pynt?gruppe=erhverv&placering=udendoers');
+    assert.equal(chip(html, 'gruppe', 'Butik og erhverv').href, '/pynt?gruppe=erhverv&placering=udendoers');
     assert.equal(chip(html, 'gruppe', 'Alle').href, '/pynt?placering=udendoers');
     assert.equal(chip(html, 'anledning', 'Jul').href, '/pynt?anledning=jul&placering=udendoers');
     assert.equal(chip(html, 'sted', 'Indendørs').href, '/pynt?gruppe=hoejtider&placering=indendoers');
@@ -246,7 +257,7 @@ describe('/pynt – filtrene kombineret', () => {
       const nulstil = links(resultsOf(html)).find((l) => l.text === 'Nulstil filtre');
       assert.ok(nulstil.raw.endsWith('#filtre'));
     }
-    const tom = links(resultsOf(await get(agent, '/opsaetninger?gruppe=fest&budget=1000-2500&sted=ude')));
+    const tom = links(resultsOf(await get(agent, '/opsaetninger?gruppe=have&budget=1000-2500&sted=ude')));
     for (const l of tom.filter((x) => x.text.startsWith('Fjern »') || x.text === 'Nulstil filtre')) assert.ok(l.raw.endsWith('#filtre'), l.raw);
     // Andre links på siden har ikke ankeret.
     assert.ok(!tom.find((l) => l.text === 'Spørg os').raw.includes('#'));
@@ -290,15 +301,15 @@ describe('/pynt – filtrene kombineret', () => {
 describe('budget', () => {
   test('grænserne: nedre grænse er ikke med, øvre er med (varer)', async () => {
     const { agent, db } = setup();
-    db.run("UPDATE products SET price = 250 WHERE slug = 'velkomstskilt'");
+    db.run("UPDATE products SET price = 250 WHERE slug = 'paaskehare-120-cm'");
     db.run("UPDATE products SET price = 500 WHERE slug = 'juletrae-med-lys'");
-    db.run("UPDATE products SET price = 1000 WHERE slug = 'bryllupsbue'");
+    db.run("UPDATE products SET price = 1000 WHERE slug = 'lysbuer'");
     const u250 = shown(await get(agent, '/pynt?budget=u250'));
     const m250 = shown(await get(agent, '/pynt?budget=250-500'));
     const m500 = shown(await get(agent, '/pynt?budget=500-1000'));
-    assert.ok(u250.includes('velkomstskilt') && !m250.includes('velkomstskilt'), '250 kr. hører til »Op til 250 kr.«');
+    assert.ok(u250.includes('paaskehare-120-cm') && !m250.includes('paaskehare-120-cm'), '250 kr. hører til »Op til 250 kr.«');
     assert.ok(m250.includes('juletrae-med-lys') && !m500.includes('juletrae-med-lys'), '500 kr. hører til »250–500 kr.«');
-    assert.ok(m500.includes('bryllupsbue'), '1.000 kr. hører til »500–1.000 kr.«');
+    assert.ok(m500.includes('lysbuer'), '1.000 kr. hører til »500–1.000 kr.«');
     // Nu koster intet over 1.000 kr.: valget vises ikke, og adressen giver ingen resultater.
     const html = await get(agent, '/pynt');
     assert.deepEqual(labels(chips(html, 'budget')), ['Alle', 'Op til 250 kr.', '250–500 kr.', '500–1.000 kr.']);
@@ -307,23 +318,23 @@ describe('budget', () => {
 
   test('grænserne: 1.000 kr. hører til »Op til 1.000 kr.«, og 2.500 kr. til »1.000–2.500 kr.« (pakker)', async () => {
     const { agent, db } = setup();
-    db.run("UPDATE packages SET price = 1000 WHERE slug = 'lille-festpakke'");
-    db.run("UPDATE packages SET price = 2500 WHERE slug = 'bryllupspakke'");
-    db.run("UPDATE packages SET price = 1001 WHERE slug = 'havefesten'");
+    db.run("UPDATE packages SET price = 1000 WHERE slug = 'cafe-indgang-foraar'");
+    db.run("UPDATE packages SET price = 2500 WHERE slug = 'julehuset'");
+    db.run("UPDATE packages SET price = 1001 WHERE slug = 'firmaets-indgang'");
     const u1000 = shown(await get(agent, '/opsaetninger?budget=u1000'));
     const mellem = shown(await get(agent, '/opsaetninger?budget=1000-2500'));
-    assert.ok(u1000.includes('lille-festpakke') && !mellem.includes('lille-festpakke'));
-    assert.ok(mellem.includes('bryllupspakke'));
-    assert.ok(mellem.includes('havefesten') && !u1000.includes('havefesten'));
+    assert.ok(u1000.includes('cafe-indgang-foraar') && !mellem.includes('cafe-indgang-foraar'));
+    assert.ok(mellem.includes('julehuset'));
+    assert.ok(mellem.includes('firmaets-indgang') && !u1000.includes('firmaets-indgang'));
     assert.deepEqual(shown(await get(agent, '/opsaetninger?budget=o2500')), []);
-    db.run("UPDATE packages SET price = 2501 WHERE slug = 'bryllupspakke'");
-    assert.deepEqual(shown(await get(agent, '/opsaetninger?budget=o2500')), ['bryllupspakke']);
-    assert.ok(!shown(await get(agent, '/opsaetninger?budget=1000-2500')).includes('bryllupspakke'));
+    db.run("UPDATE packages SET price = 2501 WHERE slug = 'julehuset'");
+    assert.deepEqual(shown(await get(agent, '/opsaetninger?budget=o2500')), ['julehuset']);
+    assert.ok(!shown(await get(agent, '/opsaetninger?budget=1000-2500')).includes('julehuset'));
   });
 
   test('et budgetvalg, der ikke ville give resultater med de øvrige valg, vises ikke', async () => {
     const { agent } = setup();
-    // Påskepynten koster 145–325 kr.
+    // Påskepynten koster 145–395 kr.
     const paaske = await get(agent, '/pynt?anledning=paaske');
     assert.deepEqual(labels(chips(paaske, 'budget')), ['Alle', 'Op til 250 kr.', '250–500 kr.']);
     // Indendørs påskepynt er kun påsketræet til 165 kr.
@@ -333,8 +344,10 @@ describe('budget', () => {
     assert.deepEqual(labels(chips(pakker, 'budget')), ['Alle', 'Op til 1.000 kr.', '1.000–2.500 kr.']);
     // Erhvervspakkerne koster alle under 1.000 kr.
     assert.deepEqual(labels(chips(await get(agent, '/opsaetninger?gruppe=erhverv'), 'budget')), ['Alle', 'Op til 1.000 kr.']);
-    // De to bryllupspakker ligger i hvert sit interval.
-    assert.deepEqual(labels(chips(await get(agent, '/opsaetninger?gruppe=bryllup'), 'budget')), ['Alle', 'Op til 1.000 kr.', '1.000–2.500 kr.']);
+    // Højtidspakkerne ligger i begge intervaller: »Jul i forhaven« koster over 1.000 kr., de andre under.
+    assert.deepEqual(labels(chips(await get(agent, '/opsaetninger?gruppe=hoejtider'), 'budget')), ['Alle', 'Op til 1.000 kr.', '1.000–2.500 kr.']);
+    // De to pakker til halloween koster begge under 1.000 kr.
+    assert.deepEqual(labels(chips(await get(agent, '/opsaetninger?anledning=halloween'), 'budget')), ['Alle', 'Op til 1.000 kr.']);
   });
 
   test('det valgte budget står der altid, så det kan slås fra – også når det ikke giver noget', async () => {
@@ -347,15 +360,16 @@ describe('budget', () => {
   });
 
   test('en vare med »Pris efter aftale« vises kun uden budgetfilter', async () => {
-    const { agent } = setup();
-    const alle = await get(agent, '/pynt?gruppe=fest');
-    assert.ok(shown(alle).includes('styling-af-festen'));
-    const card = cardFor(alle, 'styling-af-festen');
+    const { agent, db } = setup();
+    opsaetningAfPynt(db);
+    const alle = await get(agent, '/pynt?gruppe=erhverv');
+    assert.ok(shown(alle).includes('opsaetning-af-pynt'));
+    const card = cardFor(alle, 'opsaetning-af-pynt');
     assert.match(card, /Pris efter aftale/);
     assert.doesNotMatch(card, /price-note|inkl\. moms/);
     for (const budget of ['u250', '250-500', '500-1000', 'o1000']) {
-      assert.ok(!shown(await get(agent, `/pynt?budget=${budget}`)).includes('styling-af-festen'), budget);
-      assert.ok(!shown(await get(agent, `/pynt?gruppe=fest&budget=${budget}`)).includes('styling-af-festen'), budget);
+      assert.ok(!shown(await get(agent, `/pynt?budget=${budget}`)).includes('opsaetning-af-pynt'), budget);
+      assert.ok(!shown(await get(agent, `/pynt?gruppe=erhverv&budget=${budget}`)).includes('opsaetning-af-pynt'), budget);
     }
   });
 
