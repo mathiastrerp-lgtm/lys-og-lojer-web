@@ -3,7 +3,7 @@
   const contents = function (b) { return b.items.map(function (it) { return (it.kind === 'agreement' ? '' : it.quantity + ' × ') + it.name; }).join(', '); };
   const handover = function (b) {
     if (b.fulfilment === 'levering') return 'Levering: ' + [b.address, [b.postcode, b.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
-    return b.fulfilment === 'aftale' ? 'Levering og opsætning indgår i forslaget' : 'Afhentning';
+    return b.fulfilment === 'aftale' ? 'Levering og opsætning aftales i forslaget' : 'Afhentning';
   };
 %>
 <h1>Reservationer og ledighed</h1>

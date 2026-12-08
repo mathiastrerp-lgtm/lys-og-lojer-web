@@ -22,8 +22,8 @@
 .insp-cards-1 { grid-template-columns: minmax(0, 1fr); max-width: 400px; }
 /* Linjen nederst på kortet (»5 trin«) står i bunden, så den flugter fra kort til kort. */
 .insp-cards .card-meta { margin-top: auto; padding-top: 8px; font-size: .88rem; color: var(--muted); }
-/* Et langt ord i en titel deles frem for at blive skåret af ved kortets kant. */
-.insp-cards .card-title { overflow-wrap: anywhere; }
+/* Et langt ord eller en adresse i titel og resumé deles frem for at blive skåret af ved kortets kant (også på forsiden). */
+.insp-cards .card-title, .card-guide .card-title, .card-guide .card-text { overflow-wrap: anywhere; }
 
 .insp-empty { padding: 36px 24px; }
 .insp-empty .lead { margin-bottom: .4em; color: var(--ink); }

@@ -913,7 +913,7 @@ describe('mails om et forslag til en virksomhed', () => {
     const oplysninger = [
       'Hvornår: Gerne fra foråret',
       'Postnummer: 4000',
-      'Levering og opsætning indgår i forslaget',
+      'Levering og opsætning aftales i forslaget',
       'Adresse: Stændertorvet 1, 4000 Roskilde',
     ];
     const kvittering = bySubject(ctx.sent, /^Vi har modtaget jeres forespørgsel \(LL-2026-0001\)$/);
@@ -951,7 +951,7 @@ describe('mails om et forslag til en virksomhed', () => {
     for (const stykke of [
       'Vi har modtaget jeres forespørgsel Hej Mette',
       'Det har I sendt Sæsonaftale med 4 årlige skift Forslag til virksomhed · Café eller restaurant · 2 områder · Forår, sommer, efterår og jul Kræver tilbud',
-      'Hvornår Gerne fra foråret Postnummer 4000 Levering og opsætning indgår i forslaget Adresse Stændertorvet 1, 4000 Roskilde',
+      'Hvornår Gerne fra foråret Postnummer 4000 Levering og opsætning aftales i forslaget Adresse Stændertorvet 1, 4000 Roskilde',
       'Kendte priser Ingen endnu. I får prisen i tilbuddet. Det kræver et tilbud Sæsonaftale med 4 årlige skift (Forslag til virksomhed)',
       'Vi sender et tilbud. Intet er aftalt, før I har sagt ja.',
       'Jeres besked til os: Vi har to indgange. Har I spørgsmål, så svar på denne mail.',

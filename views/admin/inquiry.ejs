@@ -75,7 +75,7 @@
         <% if (inq.fulfilment === 'levering') { %>
           <dt>Levering til</dt><dd><%= place %></dd>
         <% } else if (inq.fulfilment === 'aftale') { %>
-          <dt>Levering</dt><dd>Levering og opsætning indgår i forslaget</dd>
+          <dt>Levering</dt><dd>Levering og opsætning aftales i forslaget</dd>
           <% if (inq.address || inq.city) { %><dt>Adresse</dt><dd><%= place %></dd><% } %>
         <% } else { %>
           <dt>Afhentning</dt><dd>Kunden henter selv</dd>

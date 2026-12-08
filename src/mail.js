@@ -99,7 +99,7 @@ function testModeNote(status) {
 const OPEN_PERIOD = 'Lejeperioden er ikke fastlagt endnu – den endelige pris står i tilbuddet';
 
 // Oversigten i en mail følger de samme regler som siderne (summaryFromInquiry i inquiries.js):
-// uden dato vises »Hvornår: <tekst>« og aldrig »0 dage«, fulfilment »aftale« vises som »Levering og opsætning indgår i forslaget«,
+// uden dato vises »Hvornår: <tekst>« og aldrig »0 dage«, fulfilment »aftale« vises som »Levering og opsætning aftales i forslaget«,
 // og en linje, der kræver tilbud, får aldrig et beløb.
 //   kind = 'receipt' (kvittering til kunden) | 'team' (besked til teamet) | 'offer' (tilbud) | 'confirmed' (bekræftelse)
 function mailView(inquiry, settings, kind) {

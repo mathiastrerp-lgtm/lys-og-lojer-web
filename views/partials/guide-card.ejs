@@ -3,7 +3,7 @@
     cardRow: true (lavt kort med billedet til venstre – til »Flere guides« under en guide; stilen står i inspiration.css).
     Har siden en altOnce (forsiden), er billedet kun beskrevet første gang, filen vises – en gentagelse er ren pynt med alt="". %>
 <% const H = locals.cardHeading === 'h2' ? 'h2' : 'h3'; %>
-<article class="card card-guide<%= locals.cardRow ? ' insp-card-row' : '' %><%= g.image ? '' : ' card-noimg' %>">
+<article class="card card-guide<%= locals.cardRow ? ' insp-card-row' : '' %>">
   <%# En guide uden billede får ingen tom billedflade – kortet er så kun tekst. %>
   <% if (g.image) { %><div class="card-img"><img src="<%= g.image.url %>" alt="<%= locals.altOnce ? altOnce(g.image.url, g.image.alt) : g.image.alt %>" loading="lazy" width="600" height="450"><%- include('inspiration-mark', { image: g.image }) %></div><% } %>
   <div class="card-body">

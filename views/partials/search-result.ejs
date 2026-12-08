@@ -11,10 +11,13 @@
     <% if (hit.summary) { %><p class="find-text"><%= hit.summary %></p><% } %>
     <% if (hit.note) { %><p class="find-note"><span class="mark mark-soft"><%= hit.note %></span></p><% } %>
     <% if (hit.price) { %>
+    <%# Med bord-tilvalget er prisen fx »1.215 kr. i alt«: beløbet står stort, »i alt« eller »for pakken« småt efter det. %>
+    <% const _pris = /^(.+? kr\.) (.+)$/.exec(hit.price); %>
     <div class="price-row">
-      <p class="price"><span class="amount"><%= hit.price %></span></p>
+      <p class="price"><% if (_pris) { %><span class="amount"><%= _pris[1] %></span> <span class="period"><%= _pris[2] %></span><% } else { %><span class="amount"><%= hit.price %></span><% } %></p>
       <% if (hit.priceNote) { %><%- include('price-note', { block: false }) %><% } %>
     </div>
+    <% if (hit.priceDetail) { %><p class="find-sum"><%= hit.priceDetail %></p><% } %>
     <% } %>
   </div>
 </li>

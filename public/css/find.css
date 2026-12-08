@@ -40,6 +40,8 @@
 .find-note .mark { white-space: normal; }
 .find-result .price-row { margin-top: auto; padding-top: 6px; }
 .find-result .price .amount { font-size: 1.2rem; }
+/* Opdelingen under en samlet pris med bord-tilvalget (»995 kr. for pakken + 220 kr. for tilvalget«). */
+.find-sum { margin: 0; font-size: .88rem; color: var(--muted); }
 /* Fokus vises på hele rækken. */
 @supports selector(:has(a)) {
   .find-result:has(.find-title a:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }

@@ -226,7 +226,8 @@ describe('søgning med demo-indholdet (seed v3)', () => {
     assert.equal(found.tables, null);
     assert.equal(found.total, found.results.length);
     for (const r of found.results) {
-      assert.deepEqual(Object.keys(r).sort(), ['image', 'name', 'note', 'price', 'priceNote', 'score', 'summary', 'type', 'url']);
+      // priceDetail er ny i bølge B's rettelser: opdelingen »995 kr. for pakken + 220 kr. for tilvalget« (ellers tom).
+      assert.deepEqual(Object.keys(r).sort(), ['image', 'name', 'note', 'price', 'priceDetail', 'priceNote', 'score', 'summary', 'type', 'url']);
       assert.ok(['package', 'product', 'guide', 'page'].includes(r.type));
       assert.ok(r.url.startsWith('/'));
       assert.ok(r.score > 0);
@@ -491,6 +492,39 @@ describe('søgning med demo-indholdet (seed v3)', () => {
     assert.equal(search(egen, 'styling').results[0].priceNote, '');
   });
 
+  test('»Med tilvalg«: prisen er den samlede pris med bord-tilvalget – den samme som i pakkefinderen (fitPackage)', () => {
+    const { kr } = require('../src/format');
+    const { fitPackage } = require('../src/finder');
+    const pakker = require('../src/catalog').listPackages(db);
+    for (const slug of ['lille-festpakke', 'festpakke-fotobaggrund']) {
+      const fit = fitPackage(pakker.find((p) => p.slug === slug), 10);
+      assert.equal(fit.status, 'med-tilvalg', slug);
+      const r = hit(find('pynt til 10 borde'), `/opsaetninger/${slug}?borde=10`);
+      assert.equal(r.price, `${kr(fit.total)} i alt`, slug);
+      assert.equal(r.priceDetail, `${kr(fit.total - fit.extra)} for pakken + ${kr(fit.extra)} for tilvalget`, slug);
+      assert.equal(r.priceNote, 'Eksempelpris inkl. moms');
+    }
+    // Tallene står fast i demo-indholdet: 995 + 220 og 1.795 + 220.
+    assert.equal(hit(find('pynt til 10 borde'), '/opsaetninger/lille-festpakke?borde=10').price, '1.215 kr. i alt');
+    assert.equal(hit(find('pynt til 10 borde'), '/opsaetninger/festpakke-fotobaggrund?borde=10').price, '2.015 kr. i alt');
+    // En pakke, der dækker antallet, som den er, har sin egen pris og ingen opdeling.
+    const bryllup = hit(find('pynt til 10 borde'), '/opsaetninger/bryllupspakke?borde=10');
+    assert.deepEqual([bryllup.price, bryllup.priceDetail], ['2.495 kr.', '']);
+    // Uden antal borde: grundprisen.
+    assert.deepEqual([hit(find('lille festpakke'), '/opsaetninger/lille-festpakke').price, hit(find('lille festpakke'), '/opsaetninger/lille-festpakke').priceDetail], ['995 kr.', '']);
+  });
+
+  test('»Med tilvalg«, hvor tilvalget har »Pris efter aftale«: pakkens pris »for pakken« og tilvalget efter aftale', () => {
+    const egen = setup().db;
+    const pk = require('../src/catalog').listPackages(egen).find((p) => p.slug === 'lille-festpakke');
+    egen.run('UPDATE products SET price = 0 WHERE id = :id', { id: pk.tableAddon.id });
+    const r = hit(search(egen, 'pynt til 10 borde'), '/opsaetninger/lille-festpakke?borde=10');
+    assert.equal(r.note, 'Med tilvalg: pynt til 10 borde');
+    assert.equal(r.price, '995 kr. for pakken');
+    assert.equal(r.priceDetail, 'Tilvalget: Pris efter aftale');
+    assert.equal(r.priceNote, 'Eksempelpris inkl. moms');
+  });
+
   test('billedet følger med – med beskrivelse og inspirationsmærke', () => {
     const foto = find('fotobaggrund').results[0];
     assert.equal(foto.image.url, '/img/seed/fotobaggrund.svg');
@@ -659,6 +693,25 @@ describe('søgesiden /soeg', () => {
     assert.match(rowFor(ti, '/opsaetninger/lille-festpakke?borde=10'), /Med tilvalg: pynt til 10 borde/);
     // Linket virker: pakkesiden svarer.
     await agent.get('/opsaetninger/lille-festpakke?borde=10').expect(200);
+  });
+
+  test('»pynt til 10 borde«: søgesiden, forslagene og pakkefinderen viser den samme samlede pris', async () => {
+    const { agent } = setup();
+    const tekst = (html) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    const html = (await agent.get(`/soeg?q=${encodeURIComponent('pynt til 10 borde')}`).expect(200)).text;
+    const lille = tekst(rowFor(html, '/opsaetninger/lille-festpakke?borde=10'));
+    assert.match(lille, /1\.215 kr\. i alt/);
+    assert.match(lille, /995 kr\. for pakken \+ 220 kr\. for tilvalget/);
+    assert.doesNotMatch(lille.replace('995 kr. for pakken', ''), /995 kr\./, 'grundprisen står ikke alene');
+    assert.match(tekst(rowFor(html, '/opsaetninger/festpakke-fotobaggrund?borde=10')), /2\.015 kr\. i alt/);
+    const json = await forslag(agent, 'pynt til 10 borde');
+    const fl = json.find((r) => r.url === '/opsaetninger/lille-festpakke?borde=10');
+    assert.equal(fl.price, '1.215 kr. i alt');
+    assert.equal(fl.priceNote, 'Eksempelpris inkl. moms');
+    // Pakkefinderen siger det samme for samme pakke og samme antal borde.
+    const fest = tekst((await agent.get('/fest?anledning=konfirmation&borde=10').expect(200)).text);
+    assert.match(fest, /1\.215 kr\. i alt/);
+    assert.match(fest, /2\.015 kr\. i alt/);
   });
 
   test('prismærket følger »Priserne er godkendt« – og »Pris efter aftale« står uden mærke', async () => {

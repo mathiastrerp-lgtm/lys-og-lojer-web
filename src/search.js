@@ -12,7 +12,7 @@
 // i et almindeligt objekt (kun i Map og Set), så ord som »constructor« er helt almindelige ord.
 const catalog = require('./catalog');
 const { fitPackage } = require('./finder');
-const { plural } = require('./format');
+const { plural, kr } = require('./format');
 
 // ---------- 1. Ord ----------
 
@@ -469,13 +469,28 @@ function tableNote(fit, tables) {
   return fit.covered > tables ? `Dækker op til ${plural(fit.covered, 'bord', 'borde')}` : `Dækker ${plural(tables, 'bord', 'borde')}`;
 }
 
+// Prisen for en pakke, der kun dækker antallet af borde med bord-tilvalget: den samlede pris fra fitPackage – den samme,
+// som pakkefinderen (/fest) og pakkesiden viser. Har tilvalget »Pris efter aftale«, står pakkens pris »for pakken«.
+// Svaret er { price, priceDetail } – eller null, når grundprisen skal stå, som den er.
+function addonPrice(doc, fit) {
+  if (!fit || fit.status !== 'med-tilvalg' || !doc.hasPrice) return null;
+  if (fit.total !== null && fit.extra !== null) {
+    return { price: `${kr(fit.total)} i alt`, priceDetail: `${kr(fit.total - fit.extra)} for pakken + ${kr(fit.extra)} for tilvalget` };
+  }
+  return { price: `${doc.price} for pakken`, priceDetail: `Tilvalget: ${catalog.PRICE_ON_REQUEST}` };
+}
+
 function toResult(entry, parsed, priceNote) {
   const { doc, fit } = entry;
   let url = doc.url;
   let note = '';
+  let price = doc.price;
+  let priceDetail = '';
   if (fit) {
     url = `${doc.url}?borde=${parsed.tables}`;
     note = tableNote(fit, parsed.tables);
+    const withAddon = addonPrice(doc, fit);
+    if (withAddon) ({ price, priceDetail } = withAddon);
   }
   // En fast side med afsnit: linket går til det afsnit, søgningen rammer.
   const section = (doc.sections || []).find((s) => entry.hits.some((term) => s.keys.has(term.key)));
@@ -488,7 +503,8 @@ function toResult(entry, parsed, priceNote) {
     name: doc.name,
     url,
     image: doc.image,
-    price: doc.price,
+    price,
+    priceDetail,
     priceNote: doc.hasPrice ? priceNote : '',
     summary: doc.summary,
     note,
@@ -505,10 +521,12 @@ function limitOf(value) {
 }
 
 // Søger i pakker, produkter, guides og de faste sider.
-//   search(db, q, { limit, settings }) → { query, tables, total, results: [{ type, name, url, image, price, priceNote, summary, note, score }] }
+//   search(db, q, { limit, settings }) → { query, tables, total, results: [{ type, name, url, image, price, priceDetail, priceNote, summary, note, score }] }
 // type er 'package' | 'product' | 'guide' | 'page'. price er færdig tekst (»895 kr.« eller »Pris efter aftale«), og priceNote er
 // prismærket ved et beløb (tomt for sider og guides – og hvor der ikke er et beløb). image er { url, alt, inspiration } eller null.
-// note er fx »Dækker 8 borde«; de pakker har også ?borde=N på linket. total er antallet før limit. Bedste resultat står først.
+// note er fx »Dækker 8 borde«; de pakker har også ?borde=N på linket. Skal pakken have bord-tilvalget for at dække antallet,
+// er price den samlede pris (»1.215 kr. i alt«) og priceDetail opdelingen (»995 kr. for pakken + 220 kr. for tilvalget«);
+// ellers er priceDetail tom. total er antallet før limit. Bedste resultat står først.
 function search(db, q, options) {
   const { limit, settings } = options || {};
   const parsed = parseQuery(q);

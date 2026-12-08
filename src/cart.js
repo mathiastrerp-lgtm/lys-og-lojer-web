@@ -29,7 +29,7 @@ const MAX_GUESTS = 5000;
 const MAX_TABLES = 500;
 
 const BUSY_NOTE = 'Ser optaget ud i perioden – send alligevel, så foreslår vi et alternativ.';
-const AGREEMENT_FULFILMENT = 'Levering og opsætning indgår i forslaget';
+const AGREEMENT_FULFILMENT = 'Levering og opsætning aftales i forslaget';
 
 // ---------- Små hjælpere ----------
 

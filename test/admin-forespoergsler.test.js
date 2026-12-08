@@ -175,13 +175,13 @@ describe('siden om en forespørgsel', () => {
     assertClean(html);
   });
 
-  test('kun et forslag til en virksomhed: ingen lejeperiode, ingen beløb – og levering indgår i forslaget', async () => {
+  test('kun et forslag til en virksomhed: ingen lejeperiode, ingen beløb – og levering aftales i forslaget', async () => {
     const ctx = await adminSetup();
     const id = await forslag(ctx);
     const html = await page(ctx, id);
     includes(plain(html), [
       'Navn Mette Madsen Virksomhed Café Kornblomst Mail',
-      'Hvornår, hvor og hvordan Kundens »hvornår« Gerne fra foråret Postnummer 4000 Levering Levering og opsætning indgår i forslaget Indhold',
+      'Hvornår, hvor og hvordan Kundens »hvornår« Gerne fra foråret Postnummer 4000 Levering Levering og opsætning aftales i forslaget Indhold',
       'Indhold Sæsonaftale med 4 årlige skift Forslag til virksomhed · Café eller restaurant · 2 områder · Forår, sommer, efterår og jul Kræver tilbud Kræver tilbud Sæsonaftale med 4 årlige skift (Forslag til virksomhed)',
       'Der er ingen kendte priser – alt kræver tilbud. Lad et felt stå tomt, hvis det ikke er med.',
       'Bekræftelsen bruger priserne og beskeden ovenfor. Et forslag til virksomhed reserverer ikke noget på lageret.',
@@ -880,7 +880,7 @@ describe('reservationer og ledighed', () => {
     const text = tables(html);
     includes(text, [
       'Bekræftede bookinger i perioden Ingen bekræftede bookinger i perioden.',
-      'Bekræftede aftaler uden lejeperiode Fx en sæsonaftale. De reserverer ikke noget på lageret. Aftale Hvornår Kunde Indhold Hent/lever LL-2026-0001 Bekræftet Gerne fra foråret Mette Madsen Café Kornblomst Sæsonaftale med 4 årlige skift Levering og opsætning indgår i forslaget',
+      'Bekræftede aftaler uden lejeperiode Fx en sæsonaftale. De reserverer ikke noget på lageret. Aftale Hvornår Kunde Indhold Hent/lever LL-2026-0001 Bekræftet Gerne fra foråret Mette Madsen Café Kornblomst Sæsonaftale med 4 årlige skift Levering og opsætning aftales i forslaget',
       'Ledighed pr. produkt',
       'Fotobaggrund med blomster og lys 2 0 2',
     ]);

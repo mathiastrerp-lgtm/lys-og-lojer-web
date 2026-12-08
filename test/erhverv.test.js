@@ -1095,7 +1095,7 @@ describe('forløb 2 fra siden: en café beder om forslag til en sæsonaftale', (
     assert.equal(next.headers.location, '/forespoergsel/oversigt');
     const overview = (await agent.get('/forespoergsel/oversigt').expect(200)).text;
     assert.match(overview, /Sæsonaftale med 4 årlige skift/);
-    assert.match(overview, /Levering og opsætning indgår i forslaget/);
+    assert.match(overview, /Levering og opsætning aftales i forslaget/);
     assert.match(overview, /<dt>Hvornår<\/dt><dd>Fra 1\. marts<\/dd>/);
     assert.match(overview, /Intet er aftalt, før I har sagt ja/);
     assert.doesNotMatch(overview, /Lejeperiode|Du henter selv/);
@@ -1130,7 +1130,7 @@ describe('forløb 2 fra siden: en café beder om forslag til en sæsonaftale', (
     assert.equal(besked.to, 'kontakt@eksempel.dk');
     for (const mail of [kvittering, besked]) {
       assert.match(mail.text, /\n- Sæsonaftale med 4 årlige skift: Kræver tilbud\n {2}Forslag til virksomhed · Café eller restaurant · 2 områder · Forår, sommer, efterår og jul\n/, mail.subject);
-      assert.match(mail.text, /\nHvornår: Fra 1\. marts\nPostnummer: 4000\nLevering og opsætning indgår i forslaget\n/, mail.subject);
+      assert.match(mail.text, /\nHvornår: Fra 1\. marts\nPostnummer: 4000\nLevering og opsætning aftales i forslaget\n/, mail.subject);
       assert.match(mail.text, /Vi har to indgange\./, mail.subject);
       const html = plain(mail.html);
       assert.ok(html.includes('Sæsonaftale med 4 årlige skift'), mail.subject);

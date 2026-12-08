@@ -217,35 +217,35 @@ test('findPackages: intet passer – de nærmeste er mærket efter, hvad der er 
   const r = finder.findPackages(sortiment(), { anledning: 'bryllup', sted: 'inde', budget: 'u1000' });
   assert.deepEqual(r.results, []);
   assert.deepEqual(r.nearest.map((e) => [e.pkg.slug, e.labels]), [
-    ['bryllupspakke', ['Over dit budget']], // 2.495 kr. er ikke »lidt« over 1.000 kr.
+    ['bryllupspakke', ['Lidt over dit budget']], // afsnit 6.3 har kun dette ene budgetmærke
     ['havefesten', ['Passer til en anden placering']],
   ]);
   assert.equal(finder.LABEL_OVER_BUDGET, 'Lidt over dit budget');
-  assert.equal(finder.LABEL_WELL_OVER_BUDGET, 'Over dit budget');
+  assert.equal(finder.LABEL_WELL_OVER_BUDGET, undefined, 'mærket »Over dit budget« står ikke i afsnit 6.3');
   assert.equal(finder.LABEL_OTHER_PLACE, 'Passer til en anden placering');
 });
 
-test('findPackages: »Lidt over« siges kun om en pris, der højst er en fjerdedel over loftet', () => {
-  const pk = [1001, 1250, 1251, 2400].map((price) => katalogPakke(`p${price}`, { price }));
-  assert.deepEqual(finder.findPackages(pk.slice(0, 3), { budget: 'u1000' }).nearest.map((e) => e.labels[0]),
-    ['Lidt over dit budget', 'Lidt over dit budget', 'Over dit budget']);
-  assert.deepEqual(finder.findPackages([pk[3]], { budget: 'u1000' }).nearest[0].labels, ['Over dit budget']);
-  // Loftet på 2.500 kr.: 3.125 kr. er lige på grænsen.
+test('findPackages: »Lidt over dit budget« er det eneste budgetmærke (afsnit 6.3) – og kun når prisen er over loftet', () => {
+  const pk = [1000, 1001, 1250, 1251, 2400].map((price) => katalogPakke(`p${price}`, { price }));
+  const r = finder.findPackages(pk, { budget: 'u1000' });
+  assert.deepEqual(slugs(r.results), ['p1000'], 'loftet er med');
+  assert.deepEqual(finder.findPackages(pk.slice(1), { budget: 'u1000' }).nearest.map((e) => e.labels),
+    [['Lidt over dit budget'], ['Lidt over dit budget'], ['Lidt over dit budget']]);
   const dyre = [3125, 3126].map((price) => katalogPakke(`p${price}`, { price }));
-  assert.deepEqual(finder.findPackages(dyre, { budget: '1000-2500' }).nearest.map((e) => e.labels[0]), ['Lidt over dit budget', 'Over dit budget']);
+  assert.deepEqual(finder.findPackages(dyre, { budget: '1000-2500' }).nearest.map((e) => e.labels[0]), ['Lidt over dit budget', 'Lidt over dit budget']);
 });
 
 test('findPackages: »Lidt over dit budget« står kun, når prisen faktisk er over loftet – inkl. bord-tilvalg', () => {
   const r = finder.findPackages(sortiment(), { anledning: 'konfirmation', budget: 'u1000', borde: 10 });
   assert.deepEqual(r.nearest.map((e) => [e.pkg.slug, e.total, e.labels]), [
     ['lille-festpakke', 1215, ['Lidt over dit budget']],
-    ['festpakke-fotobaggrund', 2015, ['Over dit budget']],
+    ['festpakke-fotobaggrund', 2015, ['Lidt over dit budget']],
   ]);
   // Udendørs konfirmation til 10 borde for højst 1.000 kr.: fotobaggrunden er både for dyr og til indendørs brug.
   const ude = finder.findPackages(sortiment(), { anledning: 'konfirmation', sted: 'ude', budget: 'u1000', borde: 10 });
   assert.deepEqual(ude.nearest.map((e) => [e.pkg.slug, e.labels]), [
     ['lille-festpakke', ['Lidt over dit budget']],
-    ['festpakke-fotobaggrund', ['Over dit budget', 'Passer til en anden placering']],
+    ['festpakke-fotobaggrund', ['Lidt over dit budget', 'Passer til en anden placering']],
   ]);
   // En pakke uden pris er aldrig »over budgettet«.
   const udenPris = [katalogPakke('efter-aftale', { price: 0, placements: ['udendoers'] })];
@@ -284,12 +284,14 @@ test('findPackages: tåler alt i svarene uden at kaste', () => {
   assert.equal(finder.findPackages(sortiment(), { borde: -3 }).results.find((e) => e.pkg.slug === 'lille-festpakke').fit.status, 'daekker');
 });
 
-test('finderBudgets: tre lofter med tekster skrevet med kr()', () => {
+test('finderBudgets: to lofter og »intet loft« – teksterne skrevet med kr()', () => {
+  // »o2500« er intet loft (afsnit 6.3): alle pakker kommer med, også de billige. Teksten må ikke love, at pakkerne koster over 2.500 kr.
   assert.deepEqual(finder.finderBudgets(), [
-    { key: 'u1000', max: 1000, label: 'Op til 1.000 kr.' },
-    { key: '1000-2500', max: 2500, label: 'Op til 2.500 kr.' },
-    { key: 'o2500', max: null, label: 'Over 2.500 kr.' },
+    { key: 'u1000', max: 1000, label: 'Op til 1.000 kr.', chosen: 'Op til 1.000 kr.' },
+    { key: '1000-2500', max: 2500, label: 'Op til 2.500 kr.', chosen: 'Op til 2.500 kr.' },
+    { key: 'o2500', max: null, label: 'Intet loft', chosen: 'Budget uden loft' },
   ]);
+  for (const b of finder.finderBudgets()) assert.doesNotMatch(b.label + b.chosen, /Over 2\.500/);
   assert.equal(finder.budgetCeiling('u1000'), 1000);
   assert.equal(finder.budgetCeiling('1000-2500'), 2500);
   assert.equal(finder.budgetCeiling('o2500'), null);
@@ -417,6 +419,18 @@ test('packageQuote: ti borde forvælger ét bord-tilvalg – og merprisen er kun
   // Ni borde runder op til ét tilvalg; seksten bruger alle fire.
   assert.equal(finder.packageQuote(festpakke(), { borde: 9 }).covered, 10);
   assert.equal(finder.packageQuote(festpakke(), { borde: 16 }).total, 995 + 4 * 220);
+});
+
+test('packageQuote: depositum for et tilvalg med flere stk. pr. valg regnes pr. stk. – ikke pr. valg', () => {
+  // Hver borddekoration har 50 kr. i depositum; ét valg er 2 stk. Tre valg er 6 stk. = 300 kr. oven i pakkens eget depositum.
+  const pk = festpakke({ deposit: 100 });
+  pk.addons[0].deposit = 50;
+  const q = finder.packageQuote(pk, { counts: { 7: 3 } });
+  assert.equal(valg(q, 7).pieces, 6);
+  assert.equal(valg(q, 7).deposit, 300);
+  assert.equal(q.deposit, 100 + 300);
+  // Uden valg er der kun pakkens eget depositum.
+  assert.equal(finder.packageQuote(pk).deposit, 100);
 });
 
 test('packageQuote: flere borde, end pakken kan dække, forvælger ingenting', () => {

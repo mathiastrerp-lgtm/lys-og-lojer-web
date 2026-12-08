@@ -325,7 +325,7 @@ describe('forløb 2: en café beder om forslag til en sæsonaftale', () => {
     const next = await step1(ctx, { action: 'continue', postcode: '4000', when_text: 'Fra 1. marts' }).expect(302);
     assert.equal(next.headers.location, '/forespoergsel/oversigt');
     const overview = await agent.get('/forespoergsel/oversigt').expect(200);
-    assert.match(overview.text, /Levering og opsætning indgår i forslaget/);
+    assert.match(overview.text, /Levering og opsætning aftales i forslaget/);
     assert.match(overview.text, /<dt>Hvornår<\/dt><dd>Fra 1\. marts<\/dd>/);
     assert.match(overview.text, /Intet er aftalt, før I har sagt ja/);
     assert.doesNotMatch(overview.text, /\(valgfrit\)<\/span><\/label>\s*<input type="text" id="company"/); // virksomhed er ikke valgfri her
@@ -358,7 +358,7 @@ describe('forløb 2: en café beder om forslag til en sæsonaftale', () => {
     assert.match(thanks.text, /LL-2026-0001/);
     assert.match(thanks.text, /Sæsonaftale med 4 årlige skift/);
     assert.match(thanks.text, /Café Kornblomst/);
-    assert.match(thanks.text, /Levering og opsætning indgår i forslaget/);
+    assert.match(thanks.text, /Levering og opsætning aftales i forslaget/);
     assert.doesNotMatch(thanks.text, /0 kr\./); // aldrig et beløb ved et forslag
   });
 
@@ -516,7 +516,7 @@ describe('trin 1 spørger efter indholdet (tabellen i 8.2)', () => {
     assert.match(page, /Så kan vi se, om vi leverer hos jer\./);
     // Afhentning/levering spørges der ikke om; adresse og by er valgfri
     assert.ok(!felt(page, 'fulfilment'));
-    assert.match(page, /Levering og opsætning indgår i forslaget\./);
+    assert.match(page, /Levering og opsætning aftales i forslaget\./);
     assert.match(page, /<label for="address">Adresse <span class="fq-optional">\(valgfrit\)<\/span><\/label>/);
     assert.match(page, /<label for="city">By <span class="fq-optional">\(valgfrit\)<\/span><\/label>/);
     // Opsætning, nedtagning, gæster og borde vises ikke
@@ -832,6 +832,13 @@ describe('højst 30 linjer og en cookie under 3.500 bytes', () => {
       measure(await step1(ctx, { action: 'continue' })); // også med en besked om fejl undervejs
       assert.ok(biggest > 2000, `cookien er uventet lille: ${biggest}`);
       assert.ok(biggest < 3500, `cookien fylder ${biggest} bytes`);
+
+      // Lige efter et forslag med fejl ligger kladden og fejlbeskeden også i cookien, indtil /erhverv har vist dem.
+      // Det er en kort mellemtilstand; den skal stadig have god luft til browsernes grænse på 4.096 bytes.
+      const failed = await agent.post('/forespoergsel/aftale').type('form').send({ _csrf: ctx._csrf, areas: '3' }).expect(302);
+      const withDraft = sessionOf(failed);
+      assert.ok(withDraft.data.agreementDraft && withDraft.data.flash, 'kladde og fejlbesked ligger i cookien');
+      assert.ok(withDraft.bytes < 3700, `cookien fylder ${withDraft.bytes} bytes med kladden`);
     });
   }
 });
