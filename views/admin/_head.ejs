@@ -27,6 +27,7 @@
       <a href="/admin/forside" <%- path.startsWith('/admin/forside') || path.startsWith('/admin/anledninger') ? 'aria-current="page"' : '' %>>Forside og anledninger</a>
       <a href="/admin/inspiration" <%- path.startsWith('/admin/inspiration') ? 'aria-current="page"' : '' %>>Inspiration</a>
       <a href="/admin/erhverv" <%- path.startsWith('/admin/erhverv') ? 'aria-current="page"' : '' %>>Erhverv</a>
+      <a href="/admin/om-os" <%- path.startsWith('/admin/om-os') ? 'aria-current="page"' : '' %>>Om os</a>
       <a href="/admin/beskeder" <%- path.startsWith('/admin/beskeder') ? 'aria-current="page"' : '' %>>Beskeder<% if (unreadMessages) { %> <span class="badge"><%= unreadMessages %></span><% } %></a>
       <a href="/admin/indstillinger" <%- path.startsWith('/admin/indstillinger') ? 'aria-current="page"' : '' %>>Indstillinger</a>
     </nav>

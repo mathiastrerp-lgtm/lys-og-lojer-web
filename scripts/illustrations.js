@@ -265,7 +265,7 @@ const helpers = {
   W, H, rnd, stars, moon, snowGround, grass, bulbs, along, house, reindeer, santa, giftBox, tree, wreath,
   pumpkin, skeleton, ghost, bunny, egg, flowers, stringLights, room, person,
 };
-for (const mod of ['fest', 'erhverv']) {
+for (const mod of ['fest', 'erhverv', 'om-os']) {
   const file = path.join(__dirname, 'illustrations', `${mod}.js`);
   if (fs.existsSync(file)) Object.assign(scenes, require(file)(helpers));
 }

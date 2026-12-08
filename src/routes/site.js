@@ -112,12 +112,22 @@ module.exports = function siteRoutes() {
     });
   });
 
+  // Om os: teksterne og de to billeder fra Admin → Om os.
+  const aboutPage = (settings) => {
+    const get = (key) => text(settings[key]) || SETTING_DEFAULTS[key];
+    return {
+      heading: get('about_heading'), intro: get('about_intro'), team: get('about_team'), heading2: get('about_heading2'), text: get('about_text'),
+      image: { url: get('about_image'), alt: get('about_image_alt') },
+      teamImage: { url: get('about_team_image'), alt: get('about_team_image_alt') },
+    };
+  };
+
   r.get('/om-os', (req, res) => {
     res.render('om-os', {
       pageTitle: 'Om os',
-      // En tom tekst i indstillingerne giver standardteksten – siden skal aldrig stå tom.
-      aboutText: text(res.locals.settings.about_text) || SETTING_DEFAULTS.about_text,
-      metaDescription: 'Lys og Løjer er et lokalt firma i Roskilde, der udlejer dekorationer, styler private fester og laver sæsonudsmykning til virksomheder.',
+      // Et tomt felt i admin giver standardteksten – siden skal aldrig stå tom.
+      about: aboutPage(res.locals.settings),
+      metaDescription: 'Vi er Mathias, Kenneth og Benjamin Debes fra Roskilde. Hos Lys og Løjer kan du leje pynt til jul, påske, halloween og fest – og aflevere den igen bagefter.',
     });
   });
 

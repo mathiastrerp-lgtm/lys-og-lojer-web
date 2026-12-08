@@ -636,6 +636,8 @@ const OLD_SETTINGS = {
   delivery_note: 'Levering beregnes efter afstand. Du får prisen i vores bekræftelse, før noget er aftalt.',
   setup_note: 'Opsætning beregnes efter omfang. Du får prisen i vores bekræftelse.',
   payment_note: 'Du betaler først, når vi har bekræftet lejen. Lejen betales senest ved afhentning eller levering med MobilePay eller bankoverførsel.',
+  // Den korte Om os-tekst fra før historien om de tre; teksten står nu under »Derfor startede vi Lys og Løjer«.
+  about_text: 'Lys og Løjer er et lokalt firma i Roskilde. Vi udlejer dekorationer, styler private fester og laver sæsonudsmykning til virksomheder.\n\nDu sender en forespørgsel. Vi tjekker dato, lager og bemanding og vender tilbage med et tilbud. Først når du har sagt ja, er der en aftale.',
 };
 // Pladsholdere fra de gamle standardindstillinger. De var opdigtede og slettes, hvis de er blevet gemt.
 const PLACEHOLDER_PHONE = '12345678'; // »12 34 56 78« uden mellemrum
@@ -932,11 +934,15 @@ function removeOldClaims(db) {
 // Indstillinger: en gemt værdi ændres kun, hvis den stadig er lig den gamle standard. Undtagelsen er de
 // opdigtede pladsholdere (telefon, mail, åbningstider og adressen fra version 1), som slettes, så de nye
 // standardværdier gælder. Alt andet gemt røres ikke.
-function ensureSettings(db) {
-  if (!db.get("SELECT 1 AS x FROM settings WHERE key = 'frontpage_occasion'")) db.setSetting('frontpage_occasion', 'auto');
+function replaceOldSettings(db) {
   for (const [key, old] of Object.entries(OLD_SETTINGS)) {
     db.run('UPDATE settings SET value = :now WHERE key = :key AND value = :old', { now: SETTING_DEFAULTS[key], key, old });
   }
+}
+
+function ensureSettings(db) {
+  if (!db.get("SELECT 1 AS x FROM settings WHERE key = 'frontpage_occasion'")) db.setSetting('frontpage_occasion', 'auto');
+  replaceOldSettings(db);
   db.run("DELETE FROM settings WHERE key = 'phone' AND replace(value, ' ', '') = :v", { v: PLACEHOLDER_PHONE });
   db.run("DELETE FROM settings WHERE key = 'email' AND lower(trim(value)) = :v", { v: PLACEHOLDER_EMAIL });
   db.run("DELETE FROM settings WHERE key = 'opening_hours' AND trim(value) = :v", { v: PLACEHOLDER_HOURS });
@@ -1036,7 +1042,12 @@ function seedIfEmpty(db) {
 // så en fejl undervejs ikke efterlader databasen halvt opgraderet.
 function upgradeSeed(db) {
   const v = seedVersion(db);
-  if (v >= SEED_VERSION) return false;
+  // En gammel standardtekst, der er gemt i en database på den nyeste version (fx den korte Om os-tekst), skiftes også ud.
+  // Det rammer kun tekster, der stadig er lig den gamle standard, så det er ufarligt at gøre ved hver start.
+  if (v >= SEED_VERSION) {
+    replaceOldSettings(db);
+    return false;
+  }
   db.tx(() => {
     const ctx = context(db, v);
     if (v < 2) tilV2(ctx);

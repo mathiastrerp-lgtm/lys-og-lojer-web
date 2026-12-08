@@ -13,6 +13,7 @@ const { DatabaseSync } = require('node:sqlite');
 const { setup } = require('./helpers');
 const { createApp } = require('../src/app');
 const { openDb } = require('../src/db');
+const { SETTING_DEFAULTS: SETTINGS_NOW } = require('../src/mail');
 const { seedIfEmpty, upgradeSeed } = require('../src/seed');
 const { siteSettings, SETTING_DEFAULTS } = require('../src/mail');
 
@@ -228,7 +229,10 @@ const SETTINGS = {
   service_area: 'Roskilde og nærmeste omegn',
   prices_approved: '0',
   agreement_price: '1795', agreement_areas: '2', agreement_shifts: '4',
-  about_text: 'Lys og Løjer er et lokalt firma i Roskilde. Vi udlejer dekorationer, styler private fester og laver sæsonudsmykning til virksomheder.\n\nDu sender en forespørgsel. Vi tjekker dato, lager og bemanding og vender tilbage med et tilbud. Først når du har sagt ja, er der en aftale.',
+  about_heading: 'Vi har altid haft en svaghed for højtiderne',
+  about_heading2: 'Derfor startede vi Lys og Løjer',
+  about_image: '/img/seed/om-os-have.svg',
+  about_team_image: '/img/seed/krans.svg',
   date_change_note: 'Skriv til os så tidligt som muligt, hvis datoen ændrer sig. Er pynten ledig på den nye dato, flytter vi gerne bookingen. De præcise vilkår står i dit tilbud.',
   return_note: 'Du afleverer pynten samme sted, som du hentede den, på den sidste dag i lejeperioden. Har vi leveret, henter vi den igen efter aftale. Tør jord og sne af, og pak pynten i de kasser, den kom i.',
   delivery_note: 'Levering kræver et tilbud. Prisen afhænger af adressen.',
@@ -1350,5 +1354,19 @@ describe('opgradering fra version 1', () => {
       for (const word of ['12 34 56 78', 'hej@lysogloejer.dk', 'mest populære']) assert.ok(!res.text.includes(word), `${url} indeholder »${word}«`);
     }
     app.locals.db.close();
+  });
+});
+
+describe('Om os: den gamle korte tekst', () => {
+  const OLD_ABOUT = 'Lys og Løjer er et lokalt firma i Roskilde. Vi udlejer dekorationer, styler private fester og laver sæsonudsmykning til virksomheder.\n\nDu sender en forespørgsel. Vi tjekker dato, lager og bemanding og vender tilbage med et tilbud. Først når du har sagt ja, er der en aftale.';
+
+  test('er den gemt uændret i en database på den nyeste version, skiftes den ud ved næste start – en rettet tekst bliver', () => {
+    const { db } = setup();
+    db.setSetting('about_text', OLD_ABOUT);
+    assert.equal(upgradeSeed(db), false, 'ingen opgradering – kun den gamle tekst skiftes ud');
+    assert.equal(setting(db, 'about_text'), SETTINGS_NOW.about_text);
+    db.setSetting('about_text', 'Vores egen tekst.');
+    upgradeSeed(db);
+    assert.equal(setting(db, 'about_text'), 'Vores egen tekst.');
   });
 });

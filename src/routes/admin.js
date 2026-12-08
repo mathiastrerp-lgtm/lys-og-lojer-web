@@ -196,6 +196,7 @@ module.exports = function adminRoutes() {
   };
   require('./admin-erhverv')(r, tools);
   require('./admin-inspiration')(r, tools);
+  require('./admin-om-os')(r, tools);
 
   // ---------- Forespørgsler ----------
   // Teamets vej gennem en forespørgsel: Modtaget → »Send tilbud« → »Kunden har sagt ja – bekræft booking« → Afsluttet.
@@ -843,10 +844,9 @@ module.exports = function adminRoutes() {
       { key: 'service_area', label: 'Serviceområde', hint: 'Hvor I leverer. Vises ved levering og på Praktisk info.' },
       { key: 'cvr', label: 'CVR-nummer' },
     ] },
-    { title: 'Forside og Om os', fields: [
+    { title: 'Forside', intro: 'Teksterne og billederne på Om os retter du under »Om os« i menuen.', fields: [
       { key: 'frontpage_heading', label: 'Overskrift øverst på forsiden' },
       { key: 'tagline', label: 'Kort beskrivelse (vises på forsiden og i bunden)' },
-      { key: 'about_text', label: 'Tekst på Om os', type: 'textarea', rows: 6, hint: 'Lav en tom linje mellem afsnit.' },
     ] },
     { title: 'Priser', fields: [
       { key: 'prices_approved', label: 'Priserne er godkendt', type: 'checkbox',

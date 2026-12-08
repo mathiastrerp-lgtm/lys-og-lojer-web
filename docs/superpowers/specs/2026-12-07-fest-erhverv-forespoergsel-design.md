@@ -596,3 +596,19 @@ Beslutninger truffet undervejs. Hvor de afviger fra afsnittene ovenfor, gælder 
 - **Pakkesiden:** intet klæbende knapfelt på telefon; hovedkortet er klæbende fra 960 × 760 px. Boksen »Til N borde« står efter knappen. Låst opsætning/nedtagning er `aria-disabled` (kan nås med tastaturet) og navngiver delen. Små tilvalgsbilleder, der er tegninger, forklares med én linje under listen. En skjult del vises uden link og uden »Lej kun denne«. »Lej kun denne« lægger delen i med pakkens antal. Er `?borde=N` mere, end pakken kan dække, sendes N alligevel med.
 - **Produktsiden:** tomme fakta (»Mål: Spørg os«) udelades for alle varer. Antal 1–20 uanset lager. Fra 901 px står beskrivelsen i venstre kolonne under galleriet.
 - **Format:** en periode på én dag skrives som én dato (»7. maj 2027 (1 dag)«). Mål skrives med bredden først (»Bredde 160 cm · højde 220 cm pr. bue«). Varenavne midt i en sætning får kun første bogstav gjort småt (»bordlys med LED«).
+
+### Om os (8. december 2026)
+
+Ejerne leverede selv teksten til Om os. Den erstatter den korte standardtekst fra afsnit 10.3.
+
+- **Opbygning:** siden har tre dele.
+  1. Øverst står overskriften »Vi har altid haft en svaghed for højtiderne« ved et stemningsbillede af en pyntet have i skumringen. Billedet er en ny tegning, `om-os-have.svg`, og opbygningen genbruger forsidens hero.
+  2. Derefter kommer afsnittet om Mathias, Kenneth og Benjamin Debes ved et nærbillede af pynt. Det er `krans.svg`, indtil der uploades et foto af de tre.
+  3. Til sidst står »Derfor startede vi Lys og Løjer« og én knap, »Gå på opdagelse i pynten«, som fører til `/pynt`.
+- **Fjernet:** fliserne »Det kan vi hjælpe med« og knapperne til Kontakt og Praktisk info.
+- **Administration:** de fem tekster og de to billeder rettes under **Admin → Om os** og ikke længere under Indstillinger. Et tomt felt eller standardteksten gemmes ikke, så standarden gælder.
+- **Opgradering:** er den gamle korte tekst gemt uændret, skiftes den ud ved næste start. Det gælder også i en database, der allerede er på version 3.
+- **Menuen:** »Om os« står nu i menuen og mobilmenuen, efter »Praktisk info«. For at hele pladsholderen »Søg, fx fotobaggrund« stadig kan læses i 1.180 px bredde, også med antallet ved »Min forespørgsel«, er luften i sidehovedet strammet:
+  - menupunkterne har 4 px luft til hver side,
+  - der er 8 px mellem delene,
+  - »Min forespørgsel« har 10 px luft til hver side.

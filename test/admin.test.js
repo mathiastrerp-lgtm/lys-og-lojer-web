@@ -932,7 +932,7 @@ describe('admin: forside', () => {
 
 describe('admin: indstillinger', () => {
   const URL = '/admin/indstillinger';
-  const NYE_FELTER = ['service_area', 'response_time', 'about_text', 'date_change_note', 'return_note', 'opening_hours', 'agreement_price', 'agreement_areas', 'agreement_shifts'];
+  const NYE_FELTER = ['service_area', 'response_time', 'date_change_note', 'return_note', 'opening_hours', 'agreement_price', 'agreement_areas', 'agreement_shifts'];
   // Henter formularen, retter felterne og gemmer – som en admin ville gøre det.
   const saveSettings = async (ctx, changes = {}) => {
     const page = await ctx.agent.get(URL).expect(200);
@@ -957,7 +957,8 @@ describe('admin: indstillinger', () => {
     // Formularen viser standardværdierne, men ingen opdigtede kontaktoplysninger – heller ikke som eksempler i felterne
     const fields = formFields(page.text, URL);
     assert.equal(valueOf(fields, 'service_area'), SETTING_DEFAULTS.service_area);
-    assert.equal(valueOf(fields, 'about_text'), SETTING_DEFAULTS.about_text);
+    // Teksterne på Om os rettes på deres egen side (Admin → Om os).
+    assert.doesNotMatch(form, /name="about_/);
     assert.deepEqual(['agreement_price', 'agreement_areas', 'agreement_shifts', 'min_lead_days', 'max_days'].map((k) => valueOf(fields, k)), ['1795', '2', '4', '2', '90']);
     assert.deepEqual(['email', 'phone', 'opening_hours', 'response_time', 'cvr'].map((k) => valueOf(fields, k)), ['', '', '', '', '']);
     assert.ok(!valuesOf(fields, 'prices_approved').includes('1'), 'priserne er ikke godkendt fra start');
@@ -979,24 +980,25 @@ describe('admin: indstillinger', () => {
     const ctx = await adminSetup();
     const { db } = ctx;
     const values = {
-      service_area: 'Roskilde, Lejre og Greve', response_time: 'inden for én hverdag', about_text: 'Vi er to, der pynter op.\r\n\r\nSkriv endelig.',
-      date_change_note: 'Skriv, hvis datoen ændrer sig.', return_note: 'Aflever pynten samme sted.', opening_hours: 'Efter aftale',
+      service_area: 'Roskilde, Lejre og Greve', response_time: 'inden for én hverdag',
+      date_change_note: 'Skriv, hvis datoen ændrer sig.', return_note: 'Aflever pynten samme sted.\r\n\r\nTør sneen af.', opening_hours: 'Efter aftale',
       agreement_price: '1995', agreement_areas: '3', agreement_shifts: '2',
     };
     await saveSettings(ctx, values);
     const s = siteSettings(db);
-    for (const key of NYE_FELTER.filter((k) => k !== 'about_text')) assert.equal(s[key], values[key], key);
-    assert.equal(s.about_text, 'Vi er to, der pynter op.\n\nSkriv endelig.', 'linjeskift gemmes ens, uanset hvordan browseren sender dem');
+    for (const key of NYE_FELTER.filter((k) => k !== 'return_note')) assert.equal(s[key], values[key], key);
+    assert.equal(s.return_note, 'Aflever pynten samme sted.\n\nTør sneen af.', 'linjeskift gemmes ens, uanset hvordan browseren sender dem');
     // Formularen viser de gemte værdier
     const fields = formFields((await ctx.agent.get(URL).expect(200)).text, URL);
-    for (const key of NYE_FELTER.filter((k) => k !== 'about_text')) assert.equal(valueOf(fields, key), values[key], key);
+    for (const key of NYE_FELTER.filter((k) => k !== 'return_note')) assert.equal(valueOf(fields, key), values[key], key);
+    assert.equal(valueOf(fields, 'return_note'), 'Aflever pynten samme sted.\n\nTør sneen af.');
   });
 
   test('tomme felter gemmes tomme – standardværdien skrives ikke ind igen', async () => {
     const ctx = await adminSetup();
     const { db } = ctx;
     const TEKSTER = ['frontpage_heading', 'tagline', 'email', 'phone', 'address', 'pickup_address', 'opening_hours', 'cvr', 'payment_note', 'deposit_note',
-      'delivery_note', 'setup_note', 'service_area', 'response_time', 'about_text', 'date_change_note', 'return_note'];
+      'delivery_note', 'setup_note', 'service_area', 'response_time', 'date_change_note', 'return_note'];
     await saveSettings(ctx, Object.fromEntries(TEKSTER.map((k) => [k, '  '])));
     const s = siteSettings(db);
     for (const key of TEKSTER) {
@@ -1102,6 +1104,93 @@ describe('admin: indstillinger', () => {
 });
 
 // ---------- Skæve værdier ----------
+
+// ---------- Om os ----------
+
+describe('admin: Om os', () => {
+  const URL = '/admin/om-os';
+  const TEKSTER = ['about_heading', 'about_intro', 'about_team', 'about_heading2', 'about_text'];
+
+  test('formularen har teksterne og de to billeder med standardværdierne, og alle felter har en etiket', async () => {
+    const ctx = await adminSetup();
+    const page = await ctx.agent.get(URL).expect(200);
+    assert.deepEqual(unlabelled(page.text, URL), []);
+    assert.match(page.text, /<a href="\/admin\/om-os" aria-current="page">Om os<\/a>/);
+    const fields = formFields(page.text, URL);
+    for (const key of TEKSTER) assert.equal(valueOf(fields, key), SETTING_DEFAULTS[key], key);
+    for (const key of ['about_image', 'about_team_image']) {
+      assert.match(formHtml(page.text, URL), new RegExp(`<input type="file" id="${key}" name="${key}"`));
+      assert.equal(valueOf(fields, `${key}_alt`), SETTING_DEFAULTS[`${key}_alt`]);
+      assert.ok(page.text.includes(`src="${SETTING_DEFAULTS[key]}"`), key);
+    }
+  });
+
+  test('at gemme uden at ændre noget gemmer ingen tekster eller billeder', async () => {
+    const ctx = await adminSetup();
+    await saved(ctx, URL);
+    for (const key of [...TEKSTER, 'about_image', 'about_image_alt', 'about_team_image', 'about_team_image_alt']) assert.equal(stored(ctx.db, key), undefined, key);
+    assert.deepEqual(marked(ctx.db), []);
+  });
+
+  test('teksterne gemmes og står på siden – et tomt felt giver standardteksten igen', async () => {
+    const ctx = await adminSetup();
+    await saved(ctx, URL, { about_heading: 'Tre brandmænd og en masse pynt', about_text: 'Første afsnit.\r\n\r\nAndet afsnit.' });
+    assert.equal(stored(ctx.db, 'about_text').value, 'Første afsnit.\n\nAndet afsnit.');
+    let html = (await ctx.agent.get('/om-os').expect(200)).text;
+    assert.match(html, /<h1[^>]*>Tre brandmænd og en masse pynt<\/h1>/);
+    assert.match(html, /<p class="pre-line">Andet afsnit\.<\/p>/);
+    await saved(ctx, URL, { about_heading: '  ' });
+    assert.equal(stored(ctx.db, 'about_heading'), undefined);
+    html = (await ctx.agent.get('/om-os').expect(200)).text;
+    assert.match(html, /<h1[^>]*>Vi har altid haft en svaghed for højtiderne<\/h1>/);
+  });
+
+  test('et foto af os tre skal have sin egen beskrivelse, står uden mærket »Inspiration« og kan fjernes igen', async () => {
+    const ctx = await adminSetup();
+    const { db, agent } = ctx;
+    // Standardbeskrivelsen hører til tegningen.
+    const fejl = await save(ctx, URL, {}, [['about_team_image', 'os-tre.png']]);
+    assert.equal(fejl.status, 422);
+    assert.match(fejl.text, /Beskrivelsen hører til standardbilledet/);
+    assert.match(fejl.text, /De valgte billeder blev ikke gemt/);
+    assert.equal(stored(db, 'about_team_image'), undefined);
+
+    await saved(ctx, URL, { about_team_image_alt: 'Mathias, Kenneth og Benjamin Debes foran en pyntet hoveddør' }, [['about_team_image', 'os-tre.png']]);
+    const photo = stored(db, 'about_team_image').value;
+    assert.match(photo, /^\/uploads\//);
+    assert.ok(fs.existsSync(path.join(ctx.uploadDir, path.basename(photo))));
+    let main = (await agent.get('/om-os').expect(200)).text;
+    assert.ok(main.includes(`<img src="${photo}" alt="Mathias, Kenneth og Benjamin Debes foran en pyntet hoveddør"`));
+    assert.equal(catalog.isInspiration(db, photo), false);
+    assert.equal((main.match(/mark-inspiration/g) || []).length, 1, 'kun haven (en tegning) er mærket');
+
+    await saved(ctx, URL, { remove_about_team_image: '1' });
+    assert.equal(stored(db, 'about_team_image'), undefined);
+    assert.equal(stored(db, 'about_team_image_alt'), undefined);
+    await new Promise((done) => setTimeout(done, 50)); // filen slettes i baggrunden
+    assert.ok(!fs.existsSync(path.join(ctx.uploadDir, path.basename(photo))), 'filen er slettet');
+    main = (await agent.get('/om-os').expect(200)).text;
+    assert.ok(main.includes(`<img src="${SETTING_DEFAULTS.about_team_image}"`));
+  });
+
+  test('et lånt stemningsbillede kan mærkes som inspiration', async () => {
+    const ctx = await adminSetup();
+    const { db } = ctx;
+    await saved(ctx, URL, { about_image_alt: 'Have med lyskæder om aftenen', about_image_inspiration: '1' }, [['about_image', 'have.png']]);
+    const url = stored(db, 'about_image').value;
+    assert.equal(catalog.isInspiration(db, url), true);
+    assert.equal(valueOf(formFields((await ctx.agent.get(URL)).text, URL), 'about_image_inspiration'), '1');
+    await saved(ctx, URL, { about_image_inspiration: null });
+    assert.equal(catalog.isInspiration(db, url), false);
+  });
+
+  test('kræver login', async () => {
+    const { agent } = setup();
+    const res = await agent.get(URL);
+    assert.equal(res.status, 302);
+    assert.match(res.headers.location, /\/admin\/login/);
+  });
+});
 
 describe('admin: skæve værdier fra formularer og adresser', () => {
   test('fluebenet for vejr lover kun det, mærket på siden siger', async () => {
