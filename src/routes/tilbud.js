@@ -72,7 +72,7 @@ module.exports = function tilbudRoutes() {
       }
       if (err) return next(err);
       if (req.file && !isImageFile(req.file.path)) {
-        fs.rm(req.file.path, { force: true }, () => {});
+        fs.rmSync(req.file.path, { force: true });
         req.file = null;
         req.imageRejected = true;
       }
@@ -80,7 +80,7 @@ module.exports = function tilbudRoutes() {
     });
   };
   const dropFile = (req) => {
-    if (req.file) fs.rm(req.file.path, { force: true }, () => {});
+    if (req.file) fs.rmSync(req.file.path, { force: true });
     req.file = null;
   };
 
