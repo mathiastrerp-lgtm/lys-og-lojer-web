@@ -1,13 +1,14 @@
 <%- include('_head') %>
 <div class="section-head"><h1 style="margin:0">Produkter</h1><a class="btn btn-primary" href="/admin/produkter/ny">+ Nyt produkt</a></div>
-<div class="table-wrap"><table class="table">
-  <thead><tr><th></th><th>Navn</th><th>Anledning</th><th class="num">Pris</th><th class="num">Antal</th><th>Forside</th><th>Synlig</th></tr></thead>
+<%# En tabel på store skærme; på små skærme bliver hver række til et kort (se .table-stack i site.css) med ledeteksten fra data-label foran. %>
+<div class="table-scroll table-stack" role="region" aria-label="Produkter" tabindex="0"><table class="table">
+  <thead><tr><th><span class="visually-hidden">Billede</span></th><th>Navn</th><th>Anledning</th><th class="num">Pris</th><th class="num">Antal</th><th>Forside</th><th>Synlig</th></tr></thead>
   <tbody><% products.forEach(function (p) { %>
     <tr><td><% if (p.image) { %><img class="thumb" src="<%= p.image.url %>" alt=""><% } %></td>
       <td><a href="/admin/produkter/<%= p.id %>"><strong><%= p.name %></strong></a><br><span class="small muted"><%= p.placementLabel %><%= p.needs_power ? ' · strøm' : '' %></span></td>
-      <td class="small"><%= p.occasions.map(function (o) { return o.name; }).join(', ') %></td>
-      <td class="num" style="white-space:nowrap"><%= kr(p.price) %><br><span class="small muted"><%= p.included_days %> dage</span></td>
-      <td class="num"><%= p.quantity %></td><td><%= p.featured ? 'Ja' : '' %></td><td><%= p.active ? 'Ja' : 'Skjult' %></td></tr>
+      <td class="small" data-label="Anledning"><%= p.occasions.map(function (o) { return o.name; }).join(', ') %></td>
+      <td class="num" data-label="Pris" style="white-space:nowrap"><%= p.priceText %><br><span class="small muted"><%= p.periodLabel %></span></td>
+      <td class="num" data-label="Antal"><%= p.quantity %></td><td data-label="Forside"><%= p.featured ? 'Ja' : '' %></td><td data-label="Synlig"><%= p.active ? 'Ja' : 'Skjult' %></td></tr>
   <% }) %></tbody>
 </table></div>
 <%- include('_foot') %>

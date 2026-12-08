@@ -1,11 +1,39 @@
+<%# Besked til teamet: alt om forespørgslen – kontakt, virksomhed, hvor og hvornår, service, pakkefinderens valg, linjer, og hvad der ser optaget ud. %>
 <%- include('_layout-top') %>
-<h1 style="font-family:Georgia,serif;font-size:22px;margin:0 0 12px">Ny lejeforespørgsel <%= inquiry.ref %></h1>
-<table role="presentation" cellpadding="0" cellspacing="0" style="font-size:15px;margin-bottom:8px">
-  <tr><td style="padding:3px 16px 3px 0;font-weight:bold">Navn</td><td><%= inquiry.name %></td></tr>
-  <tr><td style="padding:3px 16px 3px 0;font-weight:bold">Mail</td><td><a href="mailto:<%= inquiry.email %>"><%= inquiry.email %></a></td></tr>
-  <tr><td style="padding:3px 16px 3px 0;font-weight:bold">Telefon</td><td><a href="tel:<%= inquiry.phone.replace(/\s/g, '') %>"><%= inquiry.phone %></a></td></tr>
+<h1 style="font-family:Georgia,serif;font-size:22px;line-height:1.25;margin:0 0 12px;color:#1f2a25">Ny forespørgsel <%= inquiry.ref %></h1>
+<h2 style="font-size:17px;margin:18px 0 4px;color:#1f2a25">Kontakt</h2>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:15px;line-height:1.45;border-collapse:collapse;margin:0 0 8px">
+  <tr><td style="padding:4px 12px 4px 0;width:38%;font-weight:bold;vertical-align:top">Navn</td><td style="padding:4px 0;vertical-align:top"><%= inquiry.name %></td></tr>
+  <% if (inquiry.company) { %><tr><td style="padding:4px 12px 4px 0;font-weight:bold;vertical-align:top">Virksomhed</td><td style="padding:4px 0;vertical-align:top"><%= inquiry.company %></td></tr><% } %>
+  <tr><td style="padding:4px 12px 4px 0;font-weight:bold;vertical-align:top">Mail</td><td style="padding:4px 0;vertical-align:top"><a href="mailto:<%= inquiry.email %>" style="color:#1f5a41"><%= inquiry.email %></a></td></tr>
+  <tr><td style="padding:4px 12px 4px 0;font-weight:bold;vertical-align:top">Telefon</td><td style="padding:4px 0;vertical-align:top"><a href="tel:<%= inquiry.phone.replace(/\s/g, '') %>" style="color:#1f5a41"><%= inquiry.phone %></a></td></tr>
 </table>
+<h2 style="font-size:17px;margin:22px 0 4px;color:#1f2a25">Forespørgslen</h2>
 <%- include('_summary') %>
-<% if (inquiry.message) { %><p><strong>Besked fra kunden:</strong><br><%= inquiry.message %></p><% } %>
-<p>Se og behandl forespørgslen i administrationen under Forespørgsler.</p>
+<% if (inquiry.context) { %><p style="margin:0 0 12px"><%= inquiry.context %></p><% } %>
+<% if (needsPower) { %><p style="margin:0 0 12px;font-size:14px;color:#46524b">Noget af pynten kræver strøm.</p><% } %>
+<% if (conflicts.length) { %>
+<div style="background:#fdecea;padding:12px 14px;border-radius:10px;margin:16px 0;color:#1f2a25">
+  <strong style="color:#b3261e">Ser optaget ud i perioden</strong>
+  <ul style="margin:6px 0 0;padding-left:20px">
+  <% conflicts.forEach(function (c) { %><li style="margin:2px 0"><%= c.name %>: ønsker <%= c.requested %>, ledige <%= c.available %> af <%= c.stock %></li><% }) %>
+  </ul>
+</div>
+<% } %>
+<h2 style="font-size:17px;margin:22px 0 4px;color:#1f2a25">Kendte priser</h2>
+<% if (view.prices.length) { %>
+<%- include('_prices') %>
+<% } else { %>
+<p style="margin:0 0 12px">Ingen – alt kræver tilbud.</p>
+<% } %>
+<h2 style="font-size:17px;margin:22px 0 4px;color:#1f2a25">Kræver tilbud</h2>
+<% if (view.quote.length) { %>
+<ul style="margin:6px 0 12px;padding-left:20px">
+<% view.quote.forEach(function (q) { %><li style="margin:2px 0"><%= q.label %><% if (q.detail) { %> <span style="font-size:13px;color:#5c675f">(<%= q.detail %>)</span><% } %></li><% }) %>
+</ul>
+<% } else { %>
+<p style="margin:0 0 12px">Intet – alt i forespørgslen har en kendt pris.</p>
+<% } %>
+<% if (inquiry.message) { %><p style="margin:16px 0 12px"><strong>Besked fra kunden:</strong><br><span style="white-space:pre-line"><%= inquiry.message %></span></p><% } %>
+<p style="margin:16px 0 0">Åbn forespørgslen i administrationen under Forespørgsler for at sende et tilbud.</p>
 <%- include('_layout-bottom') %>

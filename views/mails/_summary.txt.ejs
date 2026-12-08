@@ -1,13 +1,12 @@
-Nummer: <%- inquiry.ref %>
-Lejeperiode: <%- period(inquiry.start_date, inquiry.end_date) %> (<%- plural(inquiry.days, 'dag', 'dage') %>)
-<%- inquiry.fulfilment === 'levering' ? `Levering til: ${inquiry.address}, ${inquiry.postcode} ${inquiry.city}` : `Afhentning: ${settings.pickup_address}` %>
-Opsætning: <%- inquiry.wants_setup ? 'Ja tak' : 'Nej' %>
+<% view.lines.forEach(function (l) { -%>
+- <%- l.title %>: <%- l.price %>
+<% l.details.forEach(function (d) { -%>
+  <%- d %>
+<% }) -%>
+<% }) -%>
+<% if (view.facts.length) { -%>
 
-<% inquiry.items.forEach(function (i) { %>- <%- i.quantity %> × <%- i.name %>: <%- kr(i.line_price) %>
-<% }) %>
-Leje i alt: <%- kr(inquiry.subtotal) %>
-<% if (inquiry.fulfilment === 'levering') { %>Levering og afhentning: <%- inquiry.delivery_price != null ? kr(inquiry.delivery_price) : 'Beregnes' %>
-<% } %><% if (inquiry.wants_setup) { %>Opsætning: <%- inquiry.setup_price != null ? kr(inquiry.setup_price) : 'Beregnes' %>
-<% } %><% if (inquiry.final_total != null) { %>Samlet pris: <%- kr(inquiry.final_total) %>
-<% } %><% if (inquiry.deposit_total) { %>Depositum (fås tilbage): <%- kr(inquiry.deposit_total) %>
-<% } %>
+<% view.facts.forEach(function (f) { -%>
+<%- f.plain ? f.value : f.label + ': ' + f.value %>
+<% }) -%>
+<% } -%>

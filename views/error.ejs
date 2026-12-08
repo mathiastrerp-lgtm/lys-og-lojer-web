@@ -1,7 +1,17 @@
-<%- include('partials/header') %>
-<div class="wrap narrow" style="padding:60px 20px">
+<%- include('partials/header', { noindex: true, metaDescription: text }) %>
+<%# Fejlsiden (fx »Siden findes ikke«). Telefonnummeret nævnes kun, når det er udfyldt i admin.
+    Sidens egen tekst er også dens beskrivelse, så hver side har en. %>
+<div class="wrap narrow error-page page-end">
   <h1><%= heading %></h1>
-  <p><%= text %></p>
-  <p><a class="btn btn-primary" href="/">Til forsiden</a> <a class="btn btn-ghost" href="/kontakt">Kontakt os</a></p>
+  <p class="lead"><%= text %></p>
+  <p class="form-actions"><a class="btn btn-primary" href="/">Til forsiden</a> <a class="btn btn-ghost" href="/kontakt">Kontakt os</a></p>
+  <nav class="error-links" aria-label="Find vej videre">
+    <ul>
+      <li><a href="/opsaetninger">Se pakkerne</a></li>
+      <li><a href="/pynt">Lej enkeltvis</a></li>
+      <li><a href="/praktisk-info">Praktisk info</a></li>
+      <% if (settings.phone) { %><li><a href="tel:<%= settings.phone.replace(/\s/g, '') %>">Ring på <%= settings.phone %></a></li><% } %>
+    </ul>
+  </nav>
 </div>
 <%- include('partials/footer') %>

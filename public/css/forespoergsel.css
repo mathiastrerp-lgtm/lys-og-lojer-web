@@ -1,0 +1,211 @@
+/* Lys og Løjer – »Min forespørgsel«: trin 1, oversigt og kvittering. Fælles udtryk ligger i site.css. */
+/* Alt herinde begynder med .fq, så det ikke rammer andre sider. Farver, hjørner og fokusring er de fælles i :root (site.css):
+   paneler som .panel, valg som .choice, »Kræver tilbud« som .mark-quote, fejl som .error-summary og beskeder som .note-warning. */
+
+.fq { padding-bottom: 64px; }
+.fq [hidden] { display: none !important; }
+.fq-lead { max-width: 62ch; margin: 0 0 22px; color: var(--ink-soft); }
+.fq-intro { margin: -4px 0 14px; color: var(--muted); }
+.fq-optional { font-weight: 400; color: var(--muted); }
+.fq-sub { display: block; font-size: .92rem; font-weight: 400; color: var(--muted); }
+.fq-block { width: 100%; }
+.fq-center { text-align: center; }
+.fq-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 18px 0 0; }
+.fq-hp { position: absolute; left: -5000px; width: 1px; height: 1px; overflow: hidden; }
+
+/* ---------- Trinviser ---------- */
+.fq-steps { display: flex; gap: 8px; list-style: none; margin: 22px 0 26px; padding: 0; }
+.fq-steps li { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; padding-top: 10px; border-top: 4px solid var(--line); font-weight: 800; font-size: .95rem; color: var(--muted); }
+.fq-step-no { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--sand); color: var(--ink-soft); font-size: .9rem; }
+.fq-steps .is-current { color: var(--ink); border-color: var(--green); }
+.fq-steps .is-current .fq-step-no { background: var(--green); color: #fff; }
+.fq-steps .is-done { color: var(--green-dark); border-color: var(--green); }
+.fq-steps .is-done .fq-step-no { background: var(--green-soft); color: var(--green-dark); }
+/* Linket tilbage til trin 1 får en trykflade på 44 px uden at flytte på noget */
+.fq-steps a { display: inline-block; margin: -13px 0; padding: 13px 0; color: inherit; }
+@media (max-width: 560px) {
+  .fq-steps li { font-size: .85rem; gap: 6px; }
+  .fq-step-more { display: none; }
+}
+
+/* ---------- Opstilling ---------- */
+.fq-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
+.fq-main { display: grid; gap: 20px; min-width: 0; }
+.fq-panel { min-width: 0; padding: 20px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.fq-panel > h2, .fq-panel-head h2 { margin: 0 0 14px; font-size: 1.4rem; }
+.fq-panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.fq-panel-head a { display: inline-flex; align-items: center; justify-content: flex-end; min-width: 44px; min-height: 44px; font-weight: 700; }
+@media (min-width: 640px) { .fq-panel { padding: 26px 28px; } }
+@media (min-width: 960px) {
+  .fq-layout { grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr); gap: 28px; }
+  .fq-sticky, .fq-area-totals { position: sticky; top: 96px; max-height: calc(100vh - 112px); overflow: auto; }
+  .fq-layout-overview { grid-template-areas: "valg overblik" "kontakt overblik"; }
+  .fq-area-summary { grid-area: valg; }
+  .fq-area-totals { grid-area: overblik; }
+  .fq-area-contact { grid-area: kontakt; }
+}
+
+/* ---------- Tom forespørgsel ---------- */
+.fq-empty { padding: 36px 22px; text-align: center; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.fq-empty h2 { font-size: 1.5rem; }
+.fq-empty p { max-width: 52ch; margin-left: auto; margin-right: auto; }
+
+/* ---------- Fejl og beskeder ---------- */
+.fq-errors { margin: 0 0 20px; padding: 16px 18px 12px 22px; border-radius: var(--radius); background: var(--danger-soft); box-shadow: inset 4px 0 0 var(--danger); color: var(--ink); }
+.fq-errors h2 { margin: 0 0 4px; font: 800 1.1rem/1.35 var(--body); letter-spacing: 0; color: var(--danger); }
+.fq-errors ul { margin: 0; padding-left: 20px; }
+.fq-errors li { margin: 0; }
+/* Hvert link er en trykflade på mindst 44 px – også når fejlene står lige under hinanden */
+.fq-errors a { display: inline-flex; align-items: center; min-height: 44px; padding: 4px 0; color: var(--danger); font-weight: 700; }
+.fq-errors:focus { outline: 3px solid var(--focus); outline-offset: 2px; }
+.fq-notice { margin: 14px 0; padding: 14px 16px 14px 20px; border: 1px solid var(--gold-soft); border-radius: var(--radius); background: var(--gold-soft); box-shadow: inset 4px 0 0 var(--gold); color: var(--ink); }
+.fq-removed { margin: 0 0 20px; font-weight: 700; }
+.fq-busy { display: block; margin: 8px 0 0; padding: 8px 12px; background: var(--gold-soft); border-radius: var(--radius-sm); color: var(--ink); font-size: .92rem; font-weight: 700; }
+/* »Kræver tilbud« og »Pris efter aftale«: samme mærke som .mark-quote på resten af siden */
+.fq-tag { display: inline-flex; align-items: center; min-height: 24px; padding: 2px 9px; border: 1px solid var(--ink-soft); border-radius: 6px; background: var(--paper); color: var(--ink); font: 800 .78rem/1.3 var(--body); white-space: nowrap; }
+.fq-promise { margin: 18px 0 16px; padding: 12px 14px; background: var(--green-soft); border-radius: var(--radius); color: var(--ink); font-weight: 700; }
+
+/* ---------- Linjer i trin 1 ---------- */
+.fq-lines { list-style: none; margin: 0; padding: 0; }
+.fq-line { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 4px 14px; padding: 16px 0; border-top: 1px solid var(--line); }
+.fq-line:first-child { padding-top: 0; border-top: 0; }
+.fq-line-img { display: block; width: 72px; height: 54px; object-fit: cover; border-radius: var(--radius-sm); background: var(--sand); }
+.fq-line-icon { display: grid; place-items: center; background: var(--green-soft); color: var(--green); }
+.fq-line-body { min-width: 0; }
+.fq-line-name { margin: 0 0 2px; font: 800 1.05rem/1.3 var(--body); letter-spacing: 0; }
+.fq-line-name a { display: inline-block; margin: -12px 0; padding: 12px 0; color: inherit; text-decoration: none; }
+.fq-line-name a:hover { text-decoration: underline; }
+.fq-line-meta { margin: 0 0 2px; color: var(--muted); font-size: .92rem; }
+.fq-line-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; margin-top: 8px; }
+.fq-line-controls select { width: auto; min-height: 44px; padding: 8px 12px; }
+.fq-line-controls a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; }
+.fq-linkbtn { min-height: 44px; padding: 0 4px; background: none; border: 0; font: inherit; font-weight: 700; color: var(--green); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.fq-linkbtn:hover { color: var(--green-dark); }
+.fq-line-price { grid-column: 2; margin: 6px 0 0; font-weight: 800; }
+.fq-line-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--line); }
+.fq-more { margin: 0; }
+.fq-more a { display: inline-block; margin: -11px 0; padding: 11px 0; }
+@media (min-width: 560px) {
+  .fq-line { grid-template-columns: 96px minmax(0, 1fr) auto; }
+  .fq-line-img { width: 96px; height: 72px; }
+  .fq-line-price { grid-column: 3; grid-row: 1; margin: 0; text-align: right; white-space: nowrap; }
+}
+
+/* ---------- Valg (radio og afkrydsning) ---------- */
+.fq-group { display: grid; gap: 10px; min-width: 0; margin: 0 0 18px; padding: 0; border: 0; }
+.fq-group > legend { margin-bottom: 8px; padding: 0; font-weight: 800; }
+.fq-group .hint, .fq-group .error { margin: 0; }
+/* Samme udtryk som .choice i site.css: tydelig kant, grøn flade og kant, når valget er sat */
+.fq-choice { display: flex; align-items: flex-start; gap: 12px; min-height: 52px; padding: 14px 16px; background: var(--paper); border: 1px solid var(--line-strong); border-radius: var(--radius); cursor: pointer; }
+.fq-choice input { flex: none; width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--green); }
+.fq-choice:hover { border-color: var(--ink); }
+.fq-choice:has(input:checked) { border-color: var(--green); background: var(--green-soft); box-shadow: inset 0 0 0 1px var(--green); }
+.fq-choice:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+.fq-choice:has(input:disabled) { cursor: default; }
+.fq-choice:has(input:disabled):hover { border-color: var(--green); }
+.fq-group.has-error .fq-choice { border-color: var(--danger); }
+.fq-accept { font-weight: 600; }
+.fq-under { margin: 2px 0 8px; }
+.fq-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 16px; }
+@media (min-width: 560px) { .fq-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.fq-short input { max-width: 160px; }
+.fq-date-text { margin: 0; font-weight: 700; color: var(--green-dark); }
+.fq-date-text:empty { display: none; }
+.fq .hint { color: var(--muted); font-size: .92rem; }
+
+/* ---------- Overblik: kendte priser og det, der kræver tilbud ---------- */
+.fq-h3 { margin: 18px 0 8px; font: 800 1rem/1.3 var(--body); letter-spacing: 0; }
+.fq-totals-block > .fq-h3:first-child { margin-top: 0; }
+.fq-totals { width: 100%; border-collapse: collapse; }
+.fq-totals th, .fq-totals td { padding: 8px 0; border-top: 1px solid var(--line); text-align: left; vertical-align: top; font-weight: 600; }
+.fq-totals td { padding-left: 12px; text-align: right; white-space: nowrap; }
+.fq-total th, .fq-total td { font-size: 1.1rem; font-weight: 800; }
+/* Prismærket under en prisblok er det fælles (.price-note-block i site.css) */
+.fq .price-note-block { margin-top: 10px; }
+.fq-lines + .price-note-block { margin: 4px 0 12px; }
+.fq-sumlines + .price-note-block { margin: 2px 0 0; }
+/* Knappen »Send forespørgsel«, mens forespørgslen er på vej – dæmpet, men teksten »Sender …« kan stadig læses (kontrast over 4,5:1) */
+.fq [aria-disabled="true"] { opacity: .8; cursor: progress; }
+.fq-quote { margin: 0; padding-left: 20px; }
+.fq-quote li { margin: 3px 0; font-weight: 600; }
+.fq-quote .fq-sub { display: inline; }
+.fq-none { margin: 0; color: var(--muted); }
+
+/* ---------- Oversigt og kvittering ---------- */
+.fq-sumlines { list-style: none; margin: 0; padding: 0; }
+.fq-sumline { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+.fq-sumline:first-child { padding-top: 0; border-top: 0; }
+.fq-sumline-text { min-width: 0; }
+.fq-sumline-price { flex: none; font-weight: 800; text-align: right; white-space: nowrap; }
+.fq-facts { display: grid; gap: 8px; margin: 14px 0 0; padding: 14px 0 0; border-top: 1px solid var(--line); }
+.fq-facts > div { display: grid; grid-template-columns: minmax(104px, 34%) minmax(0, 1fr); gap: 12px; }
+.fq-facts dt { font-weight: 800; }
+.fq-facts dd { margin: 0; color: var(--ink-soft); overflow-wrap: anywhere; }
+.fq-message { white-space: pre-line; }
+.fq-panel > h2 + .fq-facts { margin-top: 0; padding-top: 0; border-top: 0; }
+.fq-panel .fq-totals-block { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.fq-aside .fq-totals-block, .fq-area-totals .fq-totals-block { margin-top: 0; padding-top: 0; border-top: 0; }
+
+.fq.fq-receipt { max-width: 800px; }
+.fq-receipt .fq-panel { margin-top: 20px; }
+.fq-thanks { padding: 4px 0 6px; text-align: center; }
+.fq-thanks h1 { font-size: clamp(1.8rem, 5vw, 2.6rem); }
+.fq-thanks .fq-lead { margin-left: auto; margin-right: auto; }
+.fq-thanks-mark { display: block; margin: 0 auto 12px; }
+.fq-thanks-mark circle { fill: var(--green-soft); }
+.fq-thanks-mark path { stroke: var(--green); }
+.fq-refline { font-size: 1.1rem; }
+.fq-ref { display: inline-block; padding: 2px 10px; background: var(--gold-soft); border-radius: var(--radius-sm); font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; }
+
+/* ---------- Administrationen: forespørgsler, reservationer og beskeder ---------- */
+/* Hentes også af administrationens sider (views/admin/_head.ejs). Alt herfra begynder med .fqa. */
+.fqa-nowrap { white-space: nowrap; }
+.fqa-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 0 18px; }
+.fqa-title h1 { margin: 0; }
+.fqa-card h3 { margin: 22px 0 8px; font: 800 1.05rem/1.3 var(--body); letter-spacing: 0; }
+.fqa-card > :last-child, .fqa-card form > :last-child { margin-bottom: 0; }
+.fqa-card .hint { margin: 8px 0 0; }
+.fqa-card .note { margin: 12px 0 0; }
+.fqa-text { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.fqa-part { margin-top: 22px; padding-top: 2px; border-top: 1px solid var(--line); }
+.fqa-actions { display: flex; flex-wrap: wrap; gap: 10px 12px; margin-top: 4px; }
+.fqa-text + .fqa-actions { margin-top: 14px; }
+/* Links i en oplysningsliste og i en tabel får en trykflade på 44 px uden at flytte på noget */
+.fqa-kv { align-items: center; row-gap: 0; }
+.fqa-kv > dt, .fqa-kv > dd { display: flex; align-items: center; min-height: 40px; overflow-wrap: anywhere; }
+.fqa-kv a { display: inline-flex; align-items: center; min-height: 44px; }
+.fqa-ref { display: inline-flex; align-items: center; min-height: 44px; font-weight: 800; white-space: nowrap; }
+.fqa-tap a { display: inline-block; margin: -12px 0; padding: 12px 0; }
+.fqa-card .fq-sumlines { margin-bottom: 4px; }
+.fqa-card .fq-totals th .fq-sub { display: inline; }
+.fqa-busy { display: inline-block; margin-top: 6px; padding: 3px 10px; border-radius: 8px; background: var(--gold-soft); color: var(--ink); font-size: .88rem; font-weight: 800; }
+.fqa-section { margin: 0 0 28px; }
+.fqa-section > h2 { margin-bottom: 10px; }
+.fqa-period { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 14px; }
+.fqa-period .field { flex: 1 1 150px; max-width: 220px; }
+.fqa-period .btn { margin-bottom: 16px; }
+.fqa-msg-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 6px; }
+.fqa-msg-head h2 { margin: 0; font-size: 1.1rem; }
+.fqa-handled { background: var(--cream); }
+.fqa-section .hint { margin-top: 8px; }
+/* En tabel med få, korte kolonner: mindre luft og lidt mindre skrift på små skærme, så den kan være der uden at rulle.
+   Navnet i første kolonne må dele sig, hvis et langt ord ellers ville skubbe tallene ud af skærmen. */
+@media (max-width: 520px) {
+  .table.fqa-compact { font-size: .9rem; }
+  .table.fqa-compact th, .table.fqa-compact td { padding-left: 5px; padding-right: 5px; }
+  .table.fqa-compact th:first-child, .table.fqa-compact td:first-child { padding-left: 12px; overflow-wrap: anywhere; }
+  .table.fqa-compact th:last-child, .table.fqa-compact td:last-child { padding-right: 12px; }
+  .table.fqa-compact thead th { font-size: .8rem; }
+}
+
+/* Lister: en tabel på store skærme. På små skærme bliver hver række til et kort med ledeteksten foran hver oplysning. */
+@media (max-width: 759px) {
+  .fqa-list { overflow: visible; border: 0; border-radius: 0; background: none; }
+  .fqa-list table, .fqa-list tbody, .fqa-list tr, .fqa-list td { display: block; }
+  .fqa-list thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .fqa-list tr { margin: 0 0 12px; padding: 12px 16px 14px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--paper); }
+  .fqa-list .table td, .fqa-list .table td.num { padding: 3px 0; border: 0; text-align: left; }
+  .fqa-list td[data-label] { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; }
+  .fqa-list td[data-label]::before { content: attr(data-label); font-weight: 700; }
+  .fqa-list .fqa-list-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; padding-bottom: 6px; }
+}

@@ -1,0 +1,220 @@
+<%- include('partials/header') %>
+<%# Erhvervssiden (designbeskrivelsens afsnit 10.1). Seks dele i fast rækkefølge: top, galleriet »Samme sted – fire sæsoner«,
+    sammenligningen, formularen #forslag, »Lej en enkelt sæson« og links videre. På denne side tiltales kunden »I« og »jeres«.
+    Stilarket er public/css/erhverv.css (klasser med erh-), og public/js/erhverv.js gør galleriet til en vælger. %>
+<% const fejl = form.errors; const harFejl = form.errorList.length > 0; const v = form.values; %>
+
+<%# 1. Top: overskrift, kort tekst og knappen til formularen. Billedet er sæsonens – fra et andet sted end det, galleriet starter på.
+    Det står først på siden og er beskrevet her; samme billede i galleriet er en gentagelse med alt="" (designbeskrivelsens afsnit 2). %>
+<section class="hero erh-hero" aria-labelledby="erhverv-title">
+  <div class="wrap hero-grid<%= hero ? '' : ' hero-grid-text' %>">
+    <% if (hero) { %>
+    <div class="media hero-media erh-hero-media"><img src="<%= hero.image.url %>" alt="<%= hero.image.alt %>" width="1200" height="900" fetchpriority="high"><%- include('partials/inspiration-mark', { image: hero.image }) %></div>
+    <% } %>
+    <div class="hero-text">
+      <p class="eyebrow">Erhverv</p>
+      <h1 id="erhverv-title">Sæsonudsmykning til virksomheder</h1>
+      <p class="hero-lead">Vi pynter indgangen, butiksvinduet eller receptionen, så stedet følger årstiden. Lej en enkelt opsætning – eller lad os stå for skiftene med en sæsonaftale.</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="#forslag">Få forslag til min virksomhed</a>
+        <% if (packages.length) { %><a class="btn btn-ghost" href="#enkelt-saeson">Lej en enkelt sæson</a><% } %>
+      </div>
+    </div>
+  </div>
+</section>
+
+<%# 2. Samme sted – fire sæsoner. Her står alle billederne i rækker pr. sted – sådan ser siden ud uden JavaScript.
+    public/js/erhverv.js læser rækkerne og bygger en vælger af dem (sted og sæson, ét stort billede); data-season er den sæson,
+    vælgeren starter på. Et sted eller en sæson uden billede er ikke med, så der er ingen huller.
+    Toppens billede går igen i rækkerne og har dér alt=""; data-alt har beskrivelsen, så vælgerens store billede altid er beskrevet. %>
+<% if (gallery.length) { %>
+<section class="section section-alt" id="saesoner" aria-labelledby="saesoner-title">
+  <div class="wrap">
+    <div class="section-head">
+      <div>
+        <h2 id="saesoner-title">Samme sted – fire sæsoner</h2>
+        <p class="muted">Det samme sted, set gennem året: sådan skifter udtrykket, når pynten følger årstiden.</p>
+      </div>
+    </div>
+    <div class="erh-galleri" data-erh-galleri data-season="<%= season %>">
+      <% gallery.forEach(function (sted) { %>
+      <section class="erh-sted" data-area="<%= sted.area %>" aria-labelledby="sted-<%= sted.area %>">
+        <h3 id="sted-<%= sted.area %>"><%= sted.name %></h3>
+        <ul class="erh-raekke plain">
+          <% sted.rows.forEach(function (r) { %>
+          <li>
+            <figure class="erh-billede" data-season="<%= r.season %>" data-name="<%= r.seasonName %>" data-title="<%= r.title %>" data-alt="<%= r.image.alt %>">
+              <div class="media media-4x3"><img src="<%= r.image.url %>" alt="<%= hero && hero.image.url === r.image.url ? '' : r.image.alt %>" loading="lazy" width="600" height="450"><%- include('partials/inspiration-mark', { image: r.image }) %></div>
+              <figcaption>
+                <strong class="erh-saeson"><%= r.seasonName %></strong>
+                <% if (r.caption) { %><span class="erh-billedtekst"><%= r.caption %></span><% } %>
+                <%# Er der en opsætning bag billedet, linkes der til den. Ellers løses stedet med et forslag og et tilbud. %>
+                <% if (r.package) { %><a class="erh-se" href="<%= r.package.url %>">Se opsætningen<span class="visually-hidden">: <%= r.package.name %></span></a>
+                <% } else { %><a class="erh-se" href="#forslag">Få et forslag<span class="visually-hidden">: <%= r.title %></span></a><% } %>
+              </figcaption>
+            </figure>
+          </li>
+          <% }) %>
+        </ul>
+      </section>
+      <% }) %>
+    </div>
+  </div>
+</section>
+<% } %>
+
+<%# 3. Engangsudsmykning eller sæsonaftale? Tallene kommer fra indstillingerne (Admin → Erhverv) og fra den billigste erhvervspakke.
+    Tabellen har rollerne skrevet ud (role="table" osv.), fordi stilarket stiller rækkerne op som et gitter på smalle skærme –
+    uden rollerne ville nogle skærmlæsere så ikke længere læse den som en tabel. %>
+<section class="section" id="sammenlign" aria-labelledby="sammenlign-title">
+  <div class="wrap">
+    <div class="section-head">
+      <div>
+        <h2 id="sammenlign-title">Engangsudsmykning eller sæsonaftale?</h2>
+        <p class="muted">Lej en opsætning til en enkelt sæson – eller lad os skifte pynten, når årstiden skifter.</p>
+      </div>
+    </div>
+    <table class="erh-tabel" role="table">
+      <caption class="visually-hidden">Engangsudsmykning og sæsonaftale sammenlignet</caption>
+      <thead role="rowgroup">
+        <tr role="row">
+          <td role="cell"></td>
+          <th role="columnheader" scope="col">Engangs&shy;udsmykning</th>
+          <th role="columnheader" scope="col">Sæsonaftale</th>
+        </tr>
+      </thead>
+      <tbody role="rowgroup">
+        <% comparison.rows.forEach(function (row) { %>
+        <tr role="row">
+          <th role="rowheader" scope="row"><%= row.label %></th>
+          <% [row.single, row.agreement].forEach(function (c) { %>
+          <td role="cell"><%= c.text %><% if (c.amount) { %><span class="visually-hidden"> – </span><span class="erh-pris"><%= c.lead %> <strong class="erh-beloeb"><%= c.amount %></strong><% if (c.tail) { %> <span class="erh-enhed"><%= c.tail %></span><% } %> <%- include('partials/price-note') %></span><% } %></td>
+          <% }) %>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+    <p class="erh-tabel-note"><%= comparison.note %> Intet er aftalt, før I har sagt ja.</p>
+  </div>
+</section>
+
+<%# 4. Formularen #forslag sendes til POST /forespoergsel/aftale. Kommer den tilbage med fejl (et forsøg uden fx sæsoner),
+    står kundens valg der stadig, og fejlen står ved feltet. Adressen er /erhverv#forslag: med fejl er det fejloversigten selv,
+    der har id="forslag" og tabindex="-1", så browseren ruller hen til den og sætter fokus på den – også uden JavaScript.
+    (Et anker på noget, der ikke kan få fokus, ville fjerne fokus igen; se public/js/site.js.) %>
+<section class="section section-alt erh-forslag"<%- harFejl ? '' : ' id="forslag"' %> aria-labelledby="forslag-title">
+  <div class="wrap erh-forslag-grid">
+    <div class="erh-forslag-intro">
+      <h2 id="forslag-title">Få et forslag til jeres virksomhed</h2>
+      <p class="lead">Fortæl os kort om stedet. Så vender vi tilbage med et forslag og et tilbud.</p>
+    </div>
+    <div class="panel erh-form-panel">
+      <% if (harFejl) { %>
+      <div class="error-summary" role="alert" id="forslag" tabindex="-1" data-error-summary>
+        <h3><%= form.existing ? 'Ændringen er ikke gemt endnu' : 'Forslaget er ikke føjet til jeres forespørgsel endnu' %></h3>
+        <ul>
+          <% form.errorList.forEach(function (e) { %><li><a href="#<%= e.id %>"><%= e.text %></a></li>
+          <% }) %>
+        </ul>
+      </div>
+      <% } %>
+      <% if (form.existing) { %>
+      <div class="note note-success erh-har-forslag">
+        <p><strong><%= harFejl ? 'Jeres tidligere forslag ligger stadig i forespørgslen:' : 'Der ligger allerede et forslag i jeres forespørgsel:' %></strong> <%= form.existing.name %> (<%= form.existing.note %>).</p>
+        <p>Sender I formularen igen, afløser det nye forslag det gamle. Ellers kan I <a href="/forespoergsel">gå til »Min forespørgsel«</a>.</p>
+      </div>
+      <% } %>
+      <form class="erh-form" method="post" action="/forespoergsel/aftale" novalidate>
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+
+        <fieldset class="fieldset<%= fejl.place ? ' has-error' : '' %>"<%- fejl.place ? ' aria-describedby="place-fejl"' : '' %>>
+          <legend>Hvilken type sted er det? <span class="erh-krav">(vælg én)</span></legend>
+          <div class="choice-group">
+            <% places.forEach(function (p) { %>
+            <label class="choice" for="place-<%= p[0] %>"><input type="radio" id="place-<%= p[0] %>" name="place" value="<%= p[0] %>" required<%= v.place === p[0] ? ' checked' : '' %>><strong><%= p[1] %></strong></label>
+            <% }) %>
+          </div>
+          <%- include('partials/err', { errors: fejl, name: 'place' }) %>
+        </fieldset>
+
+        <fieldset class="fieldset<%= fejl.areas ? ' has-error' : '' %>" aria-describedby="areas-hjaelp<%= fejl.areas ? ' areas-fejl' : '' %>">
+          <legend>Hvor mange områder skal vi pynte? <span class="erh-krav">(vælg én)</span></legend>
+          <p class="hint" id="areas-hjaelp">Et område er fx indgangen, et butiksvindue eller receptionen.</p>
+          <div class="choice-group erh-valg-3">
+            <% areaChoices.forEach(function (a) { %>
+            <label class="choice" for="areas-<%= a[0] %>"><input type="radio" id="areas-<%= a[0] %>" name="areas" value="<%= a[0] %>" required<%= v.areas === a[0] ? ' checked' : '' %>><strong><%= a[1] %></strong></label>
+            <% }) %>
+          </div>
+          <%- include('partials/err', { errors: fejl, name: 'areas' }) %>
+        </fieldset>
+
+        <fieldset class="fieldset<%= fejl.seasons ? ' has-error' : '' %>" aria-describedby="seasons-hjaelp<%= fejl.seasons ? ' seasons-fejl' : '' %>">
+          <legend>Hvilke sæsoner? <span class="erh-krav">(vælg mindst én)</span></legend>
+          <p class="hint" id="seasons-hjaelp">Vælger I flere sæsoner, er det en sæsonaftale. Vælger I én, er det en engangsudsmykning.</p>
+          <div class="choice-group erh-valg-2">
+            <% seasons.forEach(function (s) { %>
+            <label class="choice" for="seasons-<%= s[0] %>"><input type="checkbox" id="seasons-<%= s[0] %>" name="seasons" value="<%= s[0] %>"<%= v.seasons.includes(s[0]) ? ' checked' : '' %>><strong><%= s[1] %></strong></label>
+            <% }) %>
+          </div>
+          <%- include('partials/err', { errors: fejl, name: 'seasons' }) %>
+        </fieldset>
+
+        <div class="erh-send">
+          <button class="btn btn-primary" type="submit" aria-describedby="forslag-hjaelp">Få forslag til min virksomhed</button>
+          <p class="hint" id="forslag-hjaelp">Det er uforpligtende. I får et tilbud, før noget er aftalt.</p>
+        </div>
+      </form>
+    </div>
+    <%# De tre trin står efter formularen i html'en: på mobil kommer formularen lige under overskriften, på brede skærme står trinene til venstre for den. %>
+    <div class="erh-forslag-trin">
+      <h3 class="h-small">Sådan foregår det</h3>
+      <ol class="step-list">
+        <li><h4>I fortæller os om stedet</h4><p>Vælg type sted, antal områder og de sæsoner, I vil have pyntet til.</p></li>
+        <li><h4>I sender forespørgslen</h4><p>På næste side skriver I postnummer og gerne, hvornår I vil i gang. Derefter jeres kontaktoplysninger – og gerne lidt om stedet.</p></li>
+        <li><h4>Vi sender et forslag og et tilbud</h4><p>Vi tjekker dato, lager og bemanding. Først når I har sagt ja, er der en aftale.</p></li>
+      </ol>
+      <% if (String(settings.service_area || '').trim()) { %><p class="erh-omraade">Vores serviceområde er <strong><%= settings.service_area %></strong>.</p><% } %>
+    </div>
+  </div>
+</section>
+
+<%# 5. Lej en enkelt sæson: pakkerne med erhverv som primær anledning. Viser et kort et billede, der også står i galleriet,
+    er det beskrevet dér – på kortet er det så en gentagelse med alt="" (altOnce). %>
+<% if (packages.length) { %>
+<section class="section" id="enkelt-saeson" aria-labelledby="enkelt-title">
+  <div class="wrap">
+    <div class="section-head">
+      <div>
+        <h2 id="enkelt-title">Lej en enkelt sæson</h2>
+        <p class="muted">Hver opsætning kan lejes for sig. Se, hvad der er med, og føj den til jeres forespørgsel.</p>
+      </div>
+    </div>
+    <%# Sæsonens opsætning står først og for sig selv – resten er små kort med ét fælles prismærke under rækken. %>
+    <% if (single.current) { %>
+    <div class="erh-aktuel"><%- include('partials/package-card', { pk: single.current, cardEyebrow: `Lige nu: ${seasonName}`, cardNote: single.contents ? `Med: ${single.contents}` : '' }) %></div>
+    <% } %>
+    <% if (single.others.length) { %>
+    <div class="erh-pakker">
+      <% single.others.forEach(function (pk) { %><%- include('partials/package-card', { pk, cardCompact: true }) %>
+      <% }) %>
+    </div>
+    <% if (single.others.some(function (pk) { return pk.hasPrice; })) { %><%- include('partials/price-note', { block: true }) %><% } %>
+    <% } %>
+  </div>
+</section>
+<% } %>
+
+<%# 6. Links videre: guiden om caféens indgang (når den findes og er aktiv) og kontakt. %>
+<section class="section-tight section-alt erh-mere" aria-labelledby="mere-title">
+  <div class="wrap split">
+    <div class="split-text">
+      <h2 id="mere-title">Vil I vide mere?</h2>
+      <p class="muted"><%= guide ? 'Læs guiden, eller skriv til os om jeres sted.' : 'Skriv til os om jeres sted.' %></p>
+    </div>
+    <ul class="tile-row<%= guide ? '' : ' tile-row-1' %>">
+      <% if (guide) { %><li><a class="tile" href="<%= guide.url %>"><span class="tile-title"><%= guide.title %></span> <span class="tile-text">Guide</span></a></li><% } %>
+      <li><a class="tile" href="/kontakt?emne=<%= encodeURIComponent('Firma eller forening') %>"><span class="tile-title">Skriv til os</span> <span class="tile-text">Har I spørgsmål, eller er jeres sted anderledes?</span></a></li>
+    </ul>
+  </div>
+</section>
+<%- include('partials/footer') %>

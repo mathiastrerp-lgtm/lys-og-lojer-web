@@ -1,45 +1,92 @@
 <%- include('partials/header') %>
-<div class="wrap">
+<%# Kontakt. Telefon, mail og tider vises kun, når de er udfyldt i admin – ellers kun formularen og adressen.
+    Emnet kan være valgt på forhånd med ?emne=… i adressen (ruten lægger det øverst i listen, hvis det ikke er et af de faste). %>
+<%
+  const tel = String(settings.phone || '').trim();
+  const mail = String(settings.email || '').trim();
+  const tider = String(settings.opening_hours || '').trim();
+  const adresse = String(settings.address || '').trim();
+  const afhentning = String(settings.pickup_address || '').trim();
+  const direkte = !!(tel || mail);
+  // Er intet udfyldt – heller ikke adressen – står der kun links videre, og overskriften lover ikke en adresse.
+  const harOplysninger = !!(tel || mail || tider || adresse || afhentning || settings.cvr);
+  const overskrift = direkte ? 'Kontaktoplysninger' : (adresse || afhentning) ? 'Her holder vi til' : harOplysninger ? 'Oplysninger' : 'Se også';
+  const fejl = Object.keys(errors).filter(function (k) { return k !== 'form'; });
+  const feltNavne = { name: 'Navn', email: 'Mail', message: 'Besked' };
+%>
+<div class="wrap page-end">
   <header class="page-head">
     <h1>Kontakt</h1>
-    <p>Skal du bruge en større udsmykning til en butik, et firma eller en forening – eller noget helt særligt? Skriv til os, så finder vi en løsning.</p>
+    <p>Har du et spørgsmål, eller mangler du noget, du ikke kan finde på siden? Skriv til os, så vender vi tilbage<% if (settings.response_time) { %> – <%= settings.response_time %><% } %>.</p>
   </header>
-  <div class="contact-grid">
-    <section class="panel">
-      <h2>Kontaktoplysninger</h2>
+  <%- include('partials/testmode', { hvad: 'besked' }) %>
+  <div class="contact-grid<%= direkte ? ' contact-grid-direct' : '' %>">
+    <% const oplysninger = function () { %>
+    <aside class="contact-aside panel" aria-labelledby="oplysninger-title">
+      <h2 id="oplysninger-title"><%= overskrift %></h2>
+      <% if (harOplysninger) { %>
       <ul class="contact-list">
-        <li><strong>Telefon</strong><a href="tel:<%= settings.phone.replace(/\s/g, '') %>"><%= settings.phone %></a></li>
-        <li><strong>Mail</strong><a href="mailto:<%= settings.email %>"><%= settings.email %></a></li>
-        <li><strong>Afhentning</strong><%= settings.pickup_address %></li>
-        <li><strong>Åbningstider</strong><%= settings.opening_hours %></li>
+        <% if (tel) { %><li><strong>Telefon</strong><a href="tel:<%= tel.replace(/\s/g, '') %>"><%= tel %></a></li><% } %>
+        <% if (mail) { %><li><strong>Mail</strong><a href="mailto:<%= mail %>"><%= mail %></a></li><% } %>
+        <% if (tider) { %><li><strong>Tider for afhentning og aflevering</strong><span class="pre-line"><%= tider %></span></li><% } %>
+        <% if (adresse) { %><li><strong>Adresse</strong><%= adresse %></li><% } %>
+        <% if (afhentning && afhentning !== adresse) { %><li><strong>Afhentning</strong><%= afhentning %></li><% } %>
         <% if (settings.cvr) { %><li><strong>CVR</strong><%= settings.cvr %></li><% } %>
       </ul>
-    </section>
-    <section class="panel" id="besked">
-      <h2>Send os en besked</h2>
+      <% } %>
+      <ul class="contact-more">
+        <li><a href="/praktisk-info">Praktisk info om levering, afhentning og betaling</a></li>
+        <li><a href="/erhverv#forslag">Få forslag til din virksomhed</a></li>
+      </ul>
+    </aside>
+    <% }; %>
+    <%# Med telefon eller mail står oplysningerne først; ellers kommer formularen først. %>
+    <% if (direkte) { oplysninger(); } %>
+    <section class="panel contact-form" id="besked" aria-labelledby="besked-title">
       <% if (sent) { %>
-        <div class="flash flash-success" role="status">Tak for din besked! Vi svarer så hurtigt, vi kan – normalt inden for én hverdag.</div>
+        <h2 id="besked-title">Tak for din besked</h2>
+        <div class="note note-success" role="status">
+          <p>Vi har modtaget den og vender tilbage<% if (settings.response_time) { %> – <%= settings.response_time %><% } %>.</p>
+        </div>
+        <p class="form-actions"><a class="btn btn-primary" href="/opsaetninger">Se pakkerne</a> <a class="btn btn-ghost" href="/">Til forsiden</a></p>
       <% } else { %>
-      <% if (errors.form) { %><div class="flash flash-error" role="alert"><%= errors.form %></div><% } %>
-      <form method="post" action="/kontakt" novalidate>
+      <h2 id="besked-title">Send os en besked</h2>
+      <%# Formularen sendes til /kontakt#fejl. Kommer den tilbage med fejl, har fejlbeskeden id="fejl" og tabindex="-1":
+          browseren ruller hen til den og sætter fokus på den, så den bliver læst op, og tastaturet starter dér – også uden JavaScript.
+          (Et anker på noget, der ikke kan få fokus, ville fjerne fokus igen.) public/js/site.js sætter desuden selv fokus (data-error-summary).
+          Er der både en besked om hele formularen og fejl ved felterne, er det den første, der får fokus. %>
+      <% let ankerFri = true; const anker = function () { if (!ankerFri) return ''; ankerFri = false; return ' id="fejl" tabindex="-1" data-error-summary'; }; %>
+      <% if (errors.form) { %><div class="flash flash-error" role="alert"<%- anker() %>><%= errors.form %></div><% } %>
+      <% if (fejl.length) { %>
+      <div class="error-summary" role="alert"<%- anker() %>>
+        <h3>Beskeden er ikke sendt endnu</h3>
+        <ul>
+          <% fejl.forEach(function (k) { %><li><a href="#<%= k %>"><%= feltNavne[k] || k %>: <%= errors[k] %></a></li>
+          <% }) %>
+        </ul>
+      </div>
+      <% } %>
+      <form method="post" action="/kontakt#fejl" novalidate>
         <input type="hidden" name="_csrf" value="<%= csrf %>">
         <div class="hp" aria-hidden="true"><label for="website">Lad dette felt være tomt</label><input type="text" id="website" name="website" tabindex="-1" autocomplete="off"></div>
         <div class="field">
           <label for="topic">Hvad drejer det sig om?</label>
           <select id="topic" name="topic">
-            <% ['Spørgsmål om leje', 'Større udsmykning', 'Firma eller forening', 'Særlig løsning', 'Andet'].forEach(function (t) { %><option <%= values.topic === t ? 'selected' : '' %>><%= t %></option><% }) %>
+            <% topics.forEach(function (t) { %><option<%- values.topic === t ? ' selected' : '' %>><%= t %></option>
+            <% }) %>
           </select>
         </div>
-        <div class="field <%= errors.name ? 'has-error' : '' %>"><label for="name">Navn</label><input type="text" id="name" name="name" value="<%= values.name || '' %>" autocomplete="name"><%- include('partials/err', { name: 'name' }) %></div>
+        <div class="field <%= errors.name ? 'has-error' : '' %>"><label for="name">Navn</label><input type="text" id="name" name="name" value="<%= values.name || '' %>" autocomplete="name" aria-required="true"<%- errors.name ? ' aria-invalid="true" aria-describedby="name-fejl"' : '' %>><%- include('partials/err', { name: 'name' }) %></div>
         <div class="row-2">
-          <div class="field <%= errors.email ? 'has-error' : '' %>"><label for="email">Mail</label><input type="email" id="email" name="email" value="<%= values.email || '' %>" autocomplete="email" inputmode="email"><%- include('partials/err', { name: 'email' }) %></div>
-          <div class="field"><label for="phone">Telefon <span class="muted">(valgfri)</span></label><input type="tel" id="phone" name="phone" value="<%= values.phone || '' %>" autocomplete="tel"></div>
+          <div class="field <%= errors.email ? 'has-error' : '' %>"><label for="email">Mail</label><input type="email" id="email" name="email" value="<%= values.email || '' %>" autocomplete="email" inputmode="email" aria-required="true"<%- errors.email ? ' aria-invalid="true" aria-describedby="email-fejl"' : '' %>><%- include('partials/err', { name: 'email' }) %></div>
+          <div class="field"><label for="phone">Telefon <span class="muted">(valgfrit)</span></label><input type="tel" id="phone" name="phone" value="<%= values.phone || '' %>" autocomplete="tel"></div>
         </div>
-        <div class="field <%= errors.message ? 'has-error' : '' %>"><label for="message">Besked</label><textarea id="message" name="message" placeholder="Fortæl kort, hvad du drømmer om – sted, anledning og periode"><%= values.message || '' %></textarea><%- include('partials/err', { name: 'message' }) %></div>
+        <div class="field <%= errors.message ? 'has-error' : '' %>"><label for="message">Besked</label><textarea id="message" name="message" rows="6" aria-required="true" aria-describedby="message-hjaelp<%= errors.message ? ' message-fejl' : '' %>"<%- errors.message ? ' aria-invalid="true"' : '' %>><%= values.message || '' %></textarea><p class="hint" id="message-hjaelp">Fortæl gerne om anledningen, stedet og hvornår pynten skal bruges.</p><%- include('partials/err', { name: 'message' }) %></div>
         <button class="btn btn-primary" type="submit">Send besked</button>
       </form>
       <% } %>
     </section>
+    <% if (!direkte) { oplysninger(); } %>
   </div>
 </div>
 <%- include('partials/footer') %>

@@ -1,44 +1,52 @@
 <%- include('partials/header') %>
-<div class="wrap">
+<%# Lej enkeltvis (/pynt) – listen over varer med filtre (designbeskrivelsens afsnit 6.1). Ruten ligger i src/routes/katalog.js.
+    Rækkefølgen: overskrift · filtre (budget, anledning, inde eller ude) · antal og varer · pakkerne til samme anledning · hjælp.
+    Filtrene er links og virker uden JavaScript. %>
+<div class="wrap page-end list-page">
   <header class="page-head">
-    <h1><%= occasion ? occasion.name : 'Se pynten' %></h1>
-    <p><%= occasion ? occasion.intro : 'Alt det pynt, du kan leje hos os. Vælg en anledning eller filtrér på inde og ude.' %></p>
+    <h1><%= heading %></h1>
+    <p><%= lead %></p>
   </header>
 
-  <nav class="filters" aria-label="Filtrér pynten">
-    <div class="chip-row" role="list" aria-label="Anledning">
-      <a role="listitem" class="chip" href="/pynt<%= placement ? `?placering=${placement}` : '' %>" aria-current="<%= !occasion %>">Alle</a>
-      <% occasions.forEach(function (o) { %>
-        <a role="listitem" class="chip" href="/pynt?anledning=<%= o.slug %><%= placement ? `&placering=${placement}` : '' %>" aria-current="<%= occasion && occasion.id === o.id %>"><%= o.name %></a>
-      <% }) %>
-    </div>
-    <div class="chip-row" role="list" aria-label="Placering">
-      <% [['', 'Inde og ude'], ['udendoers', 'Udendørs'], ['indendoers', 'Indendørs']].forEach(function (pl) { %>
-        <a role="listitem" class="chip" href="/pynt?<%= occasion ? `anledning=${occasion.slug}&` : '' %><%= pl[0] ? `placering=${pl[0]}` : '' %>" aria-current="<%= placement === pl[0] %>"><%= pl[1] %></a>
-      <% }) %>
-    </div>
-  </nav>
+  <%- include('partials/find-filters', { filterRows, filterLabel }) %>
 
-  <p class="result-count" role="status"><%= plural(products.length, 'produkt', 'produkter') %></p>
-  <% if (products.length) { %>
+  <section class="list-results" id="resultater" aria-label="Varer">
+    <%- include('partials/find-status', { status, resetUrl, empty }) %>
+    <% if (products.length) { %>
     <div class="card-grid">
-      <% products.forEach(function (p) { %><%- include('partials/product-card', { p }) %><% }) %>
+      <% products.forEach(function (p) { %><%- include('partials/product-card', { p, cardHeading: 'h2' }) %><% }) %>
     </div>
-  <% } else { %>
-    <div class="empty">
-      <h2>Ingen pynt matcher</h2>
-      <p>Prøv en anden anledning, eller spørg os – vi har måske noget, der ikke er på siden endnu.</p>
-      <a class="btn btn-primary" href="/pynt">Se al pynten</a>
-    </div>
-  <% } %>
+    <% } else { %>
+    <%- include('partials/find-empty', { empty, noun: 'varer' }) %>
+    <% } %>
+  </section>
 
   <% if (packages.length) { %>
-    <section class="section" style="padding-bottom:0">
-      <div class="section-head"><h2>Færdige opsætninger til <%= occasion.name.toLowerCase() %></h2></div>
-      <div class="card-grid">
-        <% packages.forEach(function (pk) { %><%- include('partials/package-card', { pk }) %><% }) %>
+  <section class="list-section" aria-labelledby="pakker-title">
+    <div class="section-head">
+      <div>
+        <h2 id="pakker-title">Pakker til <%= topic.name.toLowerCase() %></h2>
+        <p class="muted">Færdige opsætninger, hvor delene passer sammen.</p>
       </div>
-    </section>
+      <a class="more-link" href="<%= packagesUrl %>"><%= packagesMore ? 'Se alle pakker til ' + topic.name.toLowerCase() : 'Se pakkerne for sig' %></a>
+    </div>
+    <div class="grid-3">
+      <% packages.forEach(function (pk) { %><%- include('partials/package-card', { pk }) %><% }) %>
+    </div>
+  </section>
+  <% } %>
+
+  <% if (!empty) { %>
+  <section class="panel find-more list-help" aria-labelledby="hjaelp-title">
+    <div class="find-more-text">
+      <h2 id="hjaelp-title">Vil du have hjælp til at vælge?</h2>
+      <p>Fortæl, hvad du skal fejre, så viser vi de pakker, der passer – eller skriv til os, så hjælper vi dig videre.</p>
+    </div>
+    <div class="find-actions">
+      <a class="btn btn-primary" href="/fest">Find pynt til min fest</a>
+      <a class="btn btn-ghost" href="/kontakt">Spørg os</a>
+    </div>
+  </section>
   <% } %>
 </div>
 <%- include('partials/footer') %>

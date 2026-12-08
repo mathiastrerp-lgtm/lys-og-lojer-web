@@ -1,0 +1,181 @@
+<%- include('_head') %>
+<%# En guide under »Inspiration« (designbeskrivelsens afsnit 9): formularen til at oprette og rette – og siden, der spørger,
+    før en guide slettes (confirmDelete). Ruterne står i src/routes/admin-inspiration.js, stilen i afsnit 4 i inspiration.css.
+
+    Formularen har novalidate: fejl kommer fra serveren på dansk og står ved feltet (aria-describedby) og i oversigten øverst.
+    Det første felt med en fejl får fokus (autofocus), så man lander dér, hvor der skal rettes – også uden JavaScript. %>
+<% if (confirmDelete) { %>
+
+<p><a class="btn-link" href="/admin/inspiration/<%= guide.id %>">← Tilbage til guiden</a></p>
+<h1>Vil du slette guiden?</h1>
+<section class="admin-card insp-admin-confirm" aria-labelledby="slet-title">
+  <div class="insp-admin-confirm-head">
+    <% if (guide.image_url) { %><img class="insp-admin-confirm-img" src="<%= guide.image_url %>" alt="" width="96" height="72"><% } %>
+    <div>
+      <h2 id="slet-title"><%= guide.title %></h2>
+      <p class="small muted insp-admin-address">/inspiration/<%= guide.slug %> · <%= plural(stepCount, 'trin', 'trin') %> · <%= guide.active ? 'vises på hjemmesiden' : 'skjult' %></p>
+    </div>
+  </div>
+  <ul>
+    <li>Guiden forsvinder fra hjemmesiden og kan ikke hentes frem igen.</li>
+    <% if (ownImage) { %><li>Guidens billede slettes også.</li><% } %>
+    <% if (linkedPackage) { %><li>Pakken »<%= linkedPackage.name %>« bliver ikke slettet.</li><% } %>
+    <% if (linkedProduct) { %><li>Produktet »<%= linkedProduct.name %>« bliver ikke slettet.</li><% } %>
+  </ul>
+  <p>Vil du bare gemme guiden væk for en tid, så behold den, og fjern fluebenet »Vis på hjemmesiden« i stedet.</p>
+  <form class="form-actions" method="post" action="/admin/inspiration/<%= guide.id %>/slet" novalidate>
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <input type="hidden" name="bekraeft" value="1">
+    <button class="btn btn-danger" type="submit">Ja, slet guiden</button>
+    <a class="btn btn-ghost" href="/admin/inspiration/<%= guide.id %>">Nej, behold guiden</a>
+  </form>
+</section>
+
+<% } else { %>
+<%
+  // Egenskaberne til et felt: hvad der beskriver det (fejl og hjælpetekst), og – ved en fejl – aria-invalid.
+  // keys er de fejl, der hører til feltet (fejlens tekst står i <p id="<nøgle>-fejl">). Det første felt med en fejl får fokus;
+  // beskeden om, at billedet skal vælges igen, er en følge af en anden fejl og tager ikke fokus (focus: false).
+  let fokusFri = true;
+  const felt = function (name, opts) {
+    opts = opts || {};
+    const found = (opts.keys || [name]).filter(function (key) { return errors[key]; });
+    const ids = found.map(function (key) { return key + '-fejl'; });
+    if (opts.hint) ids.push(name + '-hint');
+    let out = ids.length ? ' aria-describedby="' + ids.join(' ') + '"' : '';
+    if (found.length) {
+      out += ' aria-invalid="true"';
+      if (fokusFri && opts.focus !== false) { fokusFri = false; out += ' autofocus'; }
+    }
+    return out;
+  };
+  const harFejl = function () { return [].slice.call(arguments).some(function (key) { return errors[key]; }) ? ' has-error' : ''; };
+%>
+<p><a class="btn-link" href="/admin/inspiration">← Alle guides</a></p>
+<div class="section-head insp-admin-head"><h1><%= saved ? saved.title : 'Ny guide' %></h1><% if (publicUrl) { %><a class="more-link" href="<%= publicUrl %>" target="_blank" rel="noopener">Se guiden på hjemmesiden ↗</a><% } %></div>
+<% if (saved && !saved.active) { %><p class="note note-warning" role="note">Guiden er skjult og vises ikke på hjemmesiden. Sæt flueben ved »Vis på hjemmesiden« under Visning for at vise den.</p><% } %>
+<% if (errorList.length) { %>
+<div class="error-summary" role="alert">
+  <h2>Guiden blev ikke gemt. Ret felterne, og prøv igen.</h2>
+  <ul><% errorList.forEach(function (f) { %><li><a href="#<%= f.id %>"><%= f.label %>: <%= f.text %></a></li><% }) %></ul>
+</div>
+<% } %>
+<form class="insp-admin-form" method="post" enctype="multipart/form-data" action="<%= guide.id ? `/admin/inspiration/${guide.id}` : '/admin/inspiration/ny' %>" novalidate>
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <div class="admin-grid">
+    <div>
+      <section class="admin-card">
+        <h2>Tekst</h2>
+        <div class="field<%= harFejl('title') %>"><label for="title">Titel</label>
+          <input type="text" id="title" name="title" value="<%= guide.title %>" autocomplete="off"<%- felt('title', { hint: true }) %>>
+          <%- include('../partials/err', { errors, name: 'title' }) %>
+          <p class="hint" id="title-hint">Overskriften på guiden og på kortet, fx »Sådan pynter du otte konfirmationsborde«. Højst <%= limits.title %> tegn.</p></div>
+        <div class="field<%= harFejl('summary') %>"><label for="summary">Intro</label>
+          <textarea class="insp-admin-short" id="summary" name="summary" rows="3"<%- felt('summary', { hint: true }) %>><%= guide.summary %></textarea>
+          <%- include('../partials/err', { errors, name: 'summary' }) %>
+          <p class="hint" id="summary-hint">Én eller to sætninger om, hvad guiden hjælper med. Vises under overskriften, på kortet og i søgninger. Højst <%= limits.summary %> tegn.</p></div>
+      </section>
+
+      <section class="admin-card">
+        <h2>Trin</h2>
+        <div class="insp-admin-steps">
+          <div class="field<%= harFejl('steps') %>"><label for="steps">Guidens trin</label>
+            <p class="hint" id="steps-hint">Første linje i et trin er trinets overskrift. Teksten står på linjerne under. En tom linje begynder et nyt trin.</p>
+            <%# Feltet er højt, så fejlen står over det – ellers ligger den uden for skærmen, når feltet får fokus. %>
+            <%- include('../partials/err', { errors, name: 'steps' }) %>
+            <textarea id="steps" name="steps" rows="16" spellcheck="true"<%- felt('steps', { hint: true }) %>><%= guide.steps %></textarea>
+          </div>
+          <%# Et lille eksempel ved siden af feltet: sådan skrives to trin – og sådan bliver de vist. %>
+          <aside class="insp-admin-example" aria-labelledby="eksempel-title">
+            <h3 id="eksempel-title">Eksempel</h3>
+            <p>Sådan skrives to trin:</p>
+            <pre class="insp-admin-pre">Tænd lanternerne
+Tænd LED-lysene, lige før gæsterne kommer.
+
+Stil skiltet ved indgangen
+Slå staffeliet ud, og stil skiltet dér, hvor gæsterne kommer ind.</pre>
+            <p>På guiden bliver det til:</p>
+            <ol class="insp-admin-result">
+              <li><strong>Tænd lanternerne</strong><br>Tænd LED-lysene, lige før gæsterne kommer.</li>
+              <li><strong>Stil skiltet ved indgangen</strong><br>Slå staffeliet ud, og stil skiltet dér, hvor gæsterne kommer ind.</li>
+            </ol>
+            <p>Tallene kommer af sig selv – skriv dem ikke foran overskriften.</p>
+          </aside>
+        </div>
+        <% if (stepList.length) { %>
+        <%# Sådan er teksten i feltet blevet delt i trin – så formatet kan tjekkes, uden at guiden skal åbnes på hjemmesiden. %>
+        <div class="insp-admin-read">
+          <h3><%= errorList.length ? 'Det, du har skrevet, bliver delt sådan' : 'Sådan er trinene delt nu' %> (<%= plural(stepList.length, 'trin', 'trin') %>)</h3>
+          <ol>
+            <% stepList.forEach(function (trin) { %><li><%= trin.heading %><% if (!trin.text) { %> <span class="muted">– kun en overskrift</span><% } %></li>
+            <% }) %>
+          </ol>
+        </div>
+        <% } %>
+      </section>
+    </div>
+
+    <div>
+      <section class="admin-card">
+        <h2>Billede</h2>
+        <% if (guide.image_url) { %>
+          <img class="insp-admin-img" src="<%= guide.image_url %>" alt="" width="600" height="450">
+          <% if (seedImage) { %><p class="small muted">Billedet er en tegning fra demo-indholdet. Den er altid mærket »Inspiration« og bliver ikke slettet, når du skifter billede.</p><% } %>
+          <label class="check"><input type="checkbox" name="remove_image" value="1" <%= removeImage ? 'checked' : '' %>><span>Fjern billedet (guiden vises så uden billede)</span></label>
+        <% } else { %>
+          <p class="small muted">Guiden har ikke noget billede endnu.</p>
+        <% } %>
+        <div class="field<%= harFejl('files') %>"><label for="image"><%= guide.image_url ? 'Nyt billede (erstatter det nuværende)' : 'Vælg et billede' %></label>
+          <input type="file" id="image" name="image" accept="image/jpeg,image/png,image/webp"<%- felt('image', { keys: ['files'], hint: true, focus: false }) %>>
+          <%- include('../partials/err', { errors, name: 'files' }) %>
+          <p class="hint" id="image-hint">JPG, PNG eller WebP, højst 8 MB. Billedet vises liggende i formatet 4:3 og beskæres, hvis det har et andet format.</p></div>
+        <div class="field<%= harFejl('image_alt') %>"><label for="image_alt">Billedbeskrivelse</label>
+          <textarea class="insp-admin-short" id="image_alt" name="image_alt" rows="3"<%- felt('image_alt', { hint: true }) %>><%= guide.image_alt %></textarea>
+          <%- include('../partials/err', { errors, name: 'image_alt' }) %>
+          <p class="hint" id="image_alt-hint">Beskriv kort, hvad billedet viser – til dem, der ikke kan se det. Skriv en ny beskrivelse, når du skifter billede.</p></div>
+        <label class="check"><input type="checkbox" name="image_inspiration" value="1" <%= imageInspiration ? 'checked' : '' %>><span>Mærk som inspiration (ikke vores eget foto af opsætningen)</span></label>
+        <p class="small muted">Gælder et billede, du selv har uploadet. Med flueben får billedet mærket »Inspiration« på hjemmesiden.</p>
+      </section>
+
+      <section class="admin-card insp-admin-link">
+        <h2>Det skal du bruge</h2>
+        <p class="small muted">Vælg den pakke eller det produkt, guiden handler om. Så står det under »Det skal du bruge« på guiden med pris og link. Vælg kun én af dem.</p>
+        <div class="field<%= harFejl('link', 'package_id') %>"><label for="package_id">Pakke (opsætning)</label>
+          <select id="package_id" name="package_id"<%- felt('package_id', { keys: ['link', 'package_id'] }) %>>
+            <option value="">Ingen</option>
+            <% packages.forEach(function (p) { %><option value="<%= p.id %>" <%= guide.package_id === p.id ? 'selected' : '' %>><%= p.name %><%= p.active ? '' : ' (skjult)' %></option>
+            <% }) %>
+          </select>
+          <%- include('../partials/err', { errors, name: 'package_id' }) %></div>
+        <div class="field<%= harFejl('link', 'product_id') %>"><label for="product_id">Produkt</label>
+          <select id="product_id" name="product_id"<%- felt('product_id', { keys: ['link', 'product_id'] }) %>>
+            <option value="">Ingen</option>
+            <% products.forEach(function (p) { %><option value="<%= p.id %>" <%= guide.product_id === p.id ? 'selected' : '' %>><%= p.name %><%= p.active ? '' : ' (skjult)' %></option>
+            <% }) %>
+          </select>
+          <%- include('../partials/err', { errors, name: 'product_id' }) %></div>
+        <%- include('../partials/err', { errors, name: 'link' }) %>
+        <p class="small muted">En pakke eller et produkt, der er skjult, vises ikke på guiden, før det er synligt igen. Uden pakke og produkt sender guiden videre til »Find pynt til min fest«.</p>
+      </section>
+
+      <section class="admin-card">
+        <h2>Visning</h2>
+        <label class="check"><input type="checkbox" name="active" value="1" <%= guide.active ? 'checked' : '' %>><span>Vis på hjemmesiden</span></label>
+        <div class="field insp-admin-sort"><label for="sort">Rækkefølge</label>
+          <input type="number" id="sort" name="sort" value="<%= guide.sort %>" aria-describedby="sort-hint">
+          <p class="hint" id="sort-hint">Guiden med det laveste tal står først. De tre første vises også på forsiden.</p></div>
+        <div class="field<%= harFejl('slug') %>"><label for="slug">Webadresse</label>
+          <input type="text" id="slug" name="slug" value="<%= guide.slug %>" placeholder="laves automatisk" autocomplete="off" autocapitalize="none" spellcheck="false"<%- felt('slug', { hint: true }) %>>
+          <%- include('../partials/err', { errors, name: 'slug' }) %>
+          <p class="hint" id="slug-hint"><% if (saved) { %>Guiden ligger på <span class="insp-admin-address">/inspiration/<%= saved.slug %></span>. Retter du adressen, virker links til den gamle adresse ikke længere.<% } else { %>Det sidste led i guidens adresse: /inspiration/… Lad feltet stå tomt, så laves adressen ud fra titlen.<% } %></p></div>
+      </section>
+      <button class="btn btn-primary btn-block" type="submit"><%= guide.id ? 'Gem guide' : 'Opret guide' %></button>
+    </div>
+  </div>
+</form>
+<% if (saved) { %>
+<p class="insp-admin-delete"><a class="btn btn-danger btn-small" href="/admin/inspiration/<%= saved.id %>/slet">Slet guide</a> <span class="small muted">Du bliver spurgt, før guiden slettes.</span></p>
+<% } %>
+
+<% } %>
+<%- include('_foot') %>

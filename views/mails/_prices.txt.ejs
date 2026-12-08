@@ -1,0 +1,3 @@
+<% view.prices.forEach(function (p) { -%>
+<%- p.label %><% if (p.note) { %> (<%- p.note.charAt(0).toLowerCase() + p.note.slice(1) %>)<% } %>: <%- p.value %>
+<% }) -%>

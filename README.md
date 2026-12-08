@@ -1,66 +1,112 @@
 # Lys og Løjer – hjemmeside
 
-Hjemmeside for udlejning af pynt til jul, halloween, påske og fest. Kunden kan starte med et billede af en **færdig opsætning** (fx *Sommerfest i en lille have*) og leje det hele samlet – eller finde pynten enkeltvis. Kunden ser lejeprisen og ledigheden for sin periode og sender en **lejeforespørgsel** fra mobilen. I bekræfter forespørgslen i administrationen, og først da reserveres pynten.
+Hjemmeside for Lys og Løjer i Roskilde: udlejning af dekorationer til fest og erhverv, styling af private fester og sæsonudsmykning til virksomheder.
+
+Forsiden har to indgange: **»Find pynt til min fest«** og **»Se løsninger til erhverv«**. Kunden kan starte med en færdig pakke, leje pynten enkeltvis eller søge med sine egne ord. Valgene samles i **»Min forespørgsel«**, og kunden trykker **»Send forespørgsel«**. Der er intet login. Teamet tjekker dato, lager og bemanding og sender et tilbud. Først når kunden har sagt ja, er der en aftale. Siden afgør aldrig selv, om noget kan bookes.
+
+Den fulde beskrivelse af, hvad siden skal kunne, står i [`docs/superpowers/specs/2026-12-07-fest-erhverv-forespoergsel-design.md`](docs/superpowers/specs/2026-12-07-fest-erhverv-forespoergsel-design.md). Afsnit 15 rummer de beslutninger, der er truffet undervejs.
 
 ## Kom i gang
 
-Kræver Node.js 22.13 eller nyere (databasen er Nodes indbyggede SQLite – intet ekstra at installere).
+Kræver Node.js 22.13 eller nyere. Databasen er Nodes indbyggede SQLite, så der er intet ekstra at installere.
 
 ```bash
 npm install
 npm run dev          # http://localhost:3000 – admin på /admin med adgangskoden "admin"
-npm test             # kører hele forløbet igennem automatisk
+npm test             # kører alle tests
 ```
 
-Første gang oprettes en database i `data/` med et demo-sortiment (15 produkter, 6 opsætninger, 4 anledninger). En database fra første version opgraderes automatisk – navne og tekster, I selv har rettet, bliver ikke overskrevet. Billederne er tegnede pladsholdere i `public/img/seed/` – udskift dem med rigtige fotos i admin.
+Første gang oprettes en database i `data/` med demo-indhold (version 3):
+
+- 8 anledninger i fem grupper
+- 27 produkter
+- 13 pakker
+- 3 guides
+- 12 billeder til erhvervssidens galleri
+
+En database fra version 1 eller 2 opgraderes automatisk. Navne, tekster og priser, I selv har rettet, bliver ikke overskrevet, og demo-indhold, I har slettet, kommer ikke tilbage.
+
+Uden mailopsætning kører siden i **testtilstand**: forespørgsler og beskeder gemmes, mails skrives som filer i `data/outbox`, og både kunden og teamet får det tydeligt at vide på siden.
 
 ## Sider
 
 | Side | Adresse |
 |---|---|
-| Forside med to indgange: *Se færdige opsætninger* og *Find pynt enkeltvis* | `/` |
-| Færdige opsætninger | `/opsaetninger`, fx `/opsaetninger/sommerfest-lille-have` |
-| Find pynt enkeltvis (filtrér på anledning og inde/ude) | `/pynt`, fx `/pynt?anledning=jul&placering=udendoers` |
-| Produktside | `/pynt/oplyst-rensdyr` |
-| Min lejeforespørgsel → Oversigt → Tak | `/forespoergsel`, `/forespoergsel/oversigt`, `/forespoergsel/tak` |
-| Sådan fungerer det | `/saadan-fungerer-det` |
-| Kontakt | `/kontakt` |
+| Forside med to indgange, tre opsætninger, budget, sæson og guides | `/` |
+| Pakker med filtre (budget, gruppe, inde/ude) | `/opsaetninger`, fx `/opsaetninger?budget=u1000&sted=ude` |
+| Sammenlign 2–3 pakker | `/opsaetninger/sammenlign?p=…&p=…` |
+| Pakke | `/opsaetninger/lille-festpakke`, med borde: `?borde=10` |
+| Lej enkeltvis med filtre | `/pynt`, fx `/pynt?gruppe=fest&placering=indendoers` |
+| Produkt | `/pynt/fotobaggrund` |
+| Pakkefinder »Find pynt til min fest« | `/fest` |
+| Erhverv: samme sted i fire sæsoner, engangsudsmykning eller sæsonaftale, »Få forslag til min virksomhed« | `/erhverv` |
+| Inspiration og guides | `/inspiration`, fx `/inspiration/otte-konfirmationsborde` |
+| Søgning (og søgeforslag som JSON) | `/soeg?q=…`, `/soeg/forslag?q=…` |
+| Min forespørgsel → Oversigt → Kvittering | `/forespoergsel`, `/forespoergsel/oversigt`, `/forespoergsel/tak` |
+| Praktisk info (betaling, depositum, levering, afhentning, opsætning, returnering, ændring af dato) | `/praktisk-info` |
+| Om os, Kontakt | `/om-os`, `/kontakt` |
 | Administration | `/admin` |
 
-### Opsætningssiden
+Disse gamle adresser sender videre:
 
-På mobilen kommer oplysningerne i denne rækkefølge:
+- `/pakker` og `/pyntpakker/…` → `/opsaetninger/…`
+- `/saadan-fungerer-det` → `/praktisk-info`
 
-1. Foto af hele resultatet, navn, hvem den passer til, og pris.
-2. **Vælg dato** – pris for perioden og om alt er ledigt.
-3. **Det ser du på billedet** – hver del med antal, mål og pris, og knappen **Lej kun denne**. Det, der ikke er med (fx kundens egne møbler), står tydeligt.
-4. **Passer opsætningen hos dig?** – plads, strøm, opsætningstid, vejr, fri passage og mål.
-5. **Tilvalg**, afhentning i Roskilde eller levering, opsætning, samlet pris og **Læg i lejeforespørgsel**.
+## Sådan virker de vigtigste dele
 
-De gamle adresser `/pyntpakker/...` sender automatisk videre til `/opsaetninger/...`.
+- **Søgning** forstår kundens egne ord, fx »lysbue«, »fotobaggrund«, »pynt til konfirmation« og »pynt til otte borde«. Den kender synonymer, bøjninger og talord. Ved »otte borde« løftes de pakker, der dækker antallet, og linket forvælger bord-tilvalget.
+- **Pakkefinderen** spørger om anledning, sted, budget (som loft) og antal borde. Alle spørgsmål kan springes over. Mangler en pakke borde, regner finderen bord-tilvalget med (»Med 1 × To ekstra borddekorationer har du pynt til 10 borde«). Passer intet, siger den det og giver altid en vej videre.
+- **Pakkesiden:**
+  - »Det ser du på billedet« viser de enkelte dele, så kunden kan leje en enkelt del alene.
+  - Tilvalg har antal, og kunden betaler kun for det ekstra.
+  - Når kunden vælger en dato, kommer der en uforpligtende besked: »Ser ledig ud« eller »Ser optaget ud«. Knappen spærres aldrig.
+- **Min forespørgsel:**
+  - Kendte priser står for sig, og det, der kræver et tilbud, står for sig.
+  - Kunden vælger dato eller »Jeg kender ikke datoen endnu«.
+  - Kunden skriver postnummer og vælger afhentning eller levering, opsætning og nedtagning.
+  - Private skriver antal gæster og borde. Et forslag til en virksomhed rummer i stedet steder, områder og sæsoner.
+  - Forespørgslen gemmes, før kvitteringen vises. Går afsendelsen galt, bevares valgene, og kunden kan prøve igen.
+- **Priser:** alle beløb er mærket **»Eksempelpris inkl. moms«**, indtil I sætter flueben ved »Priserne er godkendt« under Indstillinger. En pris eller lejeperiode på 0 vises som »Pris efter aftale« eller »Lejeperiode efter aftale«.
+- **Billeder:** tegninger og billeder, I markerer som inspiration, får mærket **»Inspiration«**.
 
 ## Administration (`/admin`)
 
-- **Forespørgsler**: alle forespørgsler med produkter og datoer. Status: Modtaget, Bekræftet, Afsluttet, Annulleret. Ved bekræftelse kan I skrive pris for levering/opsætning, samlet pris og en besked, og sende bekræftelsen på mail.
-- **Reservationer**: bekræftede bookinger og ledighed pr. produkt i en valgfri periode.
-- **Produkter**: opret, ret priser, lager, billeder, mål, strøm, opsætning, vejr og fri passage.
-- **Opsætninger**: indhold, pris, billede, hvem den passer til, plads, strøm, opsætningstid, hvad der ikke er med, og tilvalg med egen tekst.
-- **Forside og anledninger**: vælg forsidens sæson (automatisk efter dato eller fast), fremhævede produkter og pakker, billeder og tekster pr. anledning.
-- **Beskeder**: henvendelser fra kontaktformularen.
-- **Indstillinger**: kontaktoplysninger og tekster om betaling, depositum, levering og opsætning.
+- **Forespørgsler:** I ser alle forespørgsler med varer, datoer, postnummer, gæster og borde, pakkefinderens valg og forslag til virksomheder. Mærket »Kræver tilbud« står ved det, der skal prissættes. Herfra kan I:
+  - **sende tilbud** (levering, opsætning, nedtagning, samlet pris og en besked),
+  - **bekræfte booking**, når kunden har sagt ja (med lagertjek),
+  - **sætte eller rette lejeperioden**,
+  - afslutte eller annullere.
+- **Reservationer:** bekræftede bookinger og ledighed pr. produkt i en periode.
+- **Produkter** og **Opsætninger:** priser, lejeperiode, lager, billeder med beskrivelse og »Mærk som inspiration«, søgeord, anledninger, borde og tilvalg (tekst, antal pr. valg, ekstra borde og højeste antal).
+- **Forside og anledninger:** forsidens store billede, sæsonens plads og anledningernes gruppe, tekster og billeder.
+- **Inspiration:** guides med billede, trin og tilknyttet pakke eller produkt.
+- **Erhverv:** de 12 billeder i galleriet »Samme sted – fire sæsoner« og sæsonaftalens regneeksempel.
+- **Beskeder:** henvendelser fra kontaktformularen.
+- **Indstillinger:** kontaktoplysninger, åbningstider, svartid, serviceområde, tekster om betaling, depositum, levering, returnering og ændring af dato, og »Priserne er godkendt«.
 
 ### Sådan undgås dobbeltbooking
 
-Kun **bekræftede** (og afsluttede) forespørgsler reserverer pynt. For hver dag i perioden lægges de reserverede antal sammen – pakker tæller med deres indhold. En forespørgsel kan ikke bekræftes, hvis den ville overstige antallet på lager, og kunder kan ikke sende en forespørgsel på pynt, der allerede er optaget.
-
-## Priser
-
-Hvert produkt og hver pakke har en pris for op til et antal dage plus en pris pr. ekstra dag. Lejeperioden tæller både første og sidste dag. Depositum vises særskilt. Levering og opsætning vises som »Beregnes« og prissættes ved bekræftelsen.
+Kun **bekræftede** (og afsluttede) forespørgsler reserverer pynt. For hver dag i perioden lægges de reserverede antal sammen, og pakker tæller med deres indhold. En forespørgsel kan ikke bekræftes, hvis den ville overstige lageret. Kunden kan altid sende en forespørgsel: ser noget optaget ud, foreslår I et alternativ.
 
 ## Drift
 
-Se `.env.example` for miljøvariabler. Vigtigst: `ADMIN_PASSWORD`, `SESSION_SECRET`, `DATA_DIR` (vedvarende disk – her ligger database og uploadede billeder) og SMTP-oplysninger. Uden SMTP gemmes mails som `.eml`-filer i `DATA_DIR/outbox`, så forløbet kan testes uden mailserver. Tag jævnligt backup af `DATA_DIR`.
+Se `.env.example` for miljøvariablerne. De vigtigste er:
+
+- `ADMIN_PASSWORD`
+- `SESSION_SECRET`
+- `DATA_DIR`: en vedvarende disk med database og uploadede billeder; tag jævnligt backup af den
+- SMTP-oplysningerne
+- `MAIL_FROM`: afsender
+- `NOTIFY_EMAIL`: modtager af nye forespørgsler
+
+Testtilstanden slår fra af sig selv, når mailserver, afsender og modtager er sat.
 
 ## Før siden går live
 
-Test hele forløbet på iPhone, Android og computer: vælg flere produkter, skift datoer, send en forespørgsel med levering, tjek at kunden får sin mail, og at I modtager alle oplysninger. Bekræft derefter forespørgslen i admin, og tjek at bekræftelsesmailen kommer frem.
+Følgende er stadig pladsholdere eller mangler jeres godkendelse:
+
+1. **Billeder:** tegningerne i `public/img/seed/` er illustrationer, ikke fotos. Upload egne fotos i admin, og fjern fluebenet »Mærk som inspiration«, når billedet viser jeres egen opsætning.
+2. **Kontaktoplysninger:** telefon, mail, adresse, CVR, åbningstider og svartid er tomme, indtil I udfylder dem under Indstillinger. Siden viser kun det, der er udfyldt.
+3. **Priser:** gennemgå alle priser, lejeperioder og depositum, og sæt derefter flueben ved »Priserne er godkendt«.
+4. **Mail:** sæt SMTP, afsender og modtager op, så testtilstanden slår fra.
+5. **Gennemgang:** test hele forløbet på iPhone, Android og computer. Send en forespørgsel med levering, tjek at kunden får sin kvittering, og at I modtager alle oplysninger. Send et tilbud og bekræft bookingen i admin.

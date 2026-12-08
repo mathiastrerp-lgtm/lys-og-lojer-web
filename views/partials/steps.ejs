@@ -1,5 +1,8 @@
-<ol class="steps" aria-label="Trin">
-  <li class="<%= step > 1 ? 'done' : 'current' %>" <%- step === 1 ? 'aria-current="step"' : '' %>>Pynt <span>og periode</span></li>
-  <li class="<%= step > 2 ? 'done' : step === 2 ? 'current' : '' %>" <%- step === 2 ? 'aria-current="step"' : '' %>>Oversigt <span>og kontakt</span></li>
-  <li class="<%= step === 3 ? 'current' : '' %>" <%- step === 3 ? 'aria-current="step"' : '' %>>Sendt</li>
+<%# Trinviseren i »Min forespørgsel«. Brug: include('partials/steps', { I }) med step = 1, 2 eller 3.
+    I = true, når forespørgslen udelukkende er et forslag til en virksomhed: så hedder første trin »Jeres valg«. %>
+<% const stepOne = locals.I ? 'Jeres valg' : 'Dine valg'; %>
+<ol class="fq-steps" aria-label="Trin i forespørgslen">
+  <li class="<%= step > 1 ? 'is-done' : 'is-current' %>" <%- step === 1 ? 'aria-current="step"' : '' %>><span class="fq-step-no" aria-hidden="true">1</span><span class="fq-step-text"><% if (step === 2) { %><a href="/forespoergsel"><%= stepOne %></a><% } else { %><%= stepOne %><% } %></span></li>
+  <li class="<%= step > 2 ? 'is-done' : step === 2 ? 'is-current' : '' %>" <%- step === 2 ? 'aria-current="step"' : '' %>><span class="fq-step-no" aria-hidden="true">2</span><span class="fq-step-text">Oversigt <span class="fq-step-more">og kontakt</span></span></li>
+  <li class="<%= step === 3 ? 'is-current' : '' %>" <%- step === 3 ? 'aria-current="step"' : '' %>><span class="fq-step-no" aria-hidden="true">3</span><span class="fq-step-text">Sendt</span></li>
 </ol>

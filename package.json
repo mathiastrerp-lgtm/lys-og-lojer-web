@@ -1,7 +1,7 @@
 {
   "name": "lys-og-lojer-web",
   "version": "1.0.0",
-  "description": "Hjemmeside for Lys og Løjer – udlejning af pynt med lejeforespørgsler og administration",
+  "description": "Hjemmeside for Lys og Løjer – udlejning af dekorationer til fest og erhverv med forespørgsler og administration",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

@@ -7,6 +7,9 @@
   <title><%= pageTitle %> – Administration – <%= settings.company_name %></title>
   <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/css/site.css">
+  <link rel="stylesheet" href="/css/forespoergsel.css">
+  <link rel="stylesheet" href="/css/erhverv.css">
+  <link rel="stylesheet" href="/css/inspiration.css">
   <script src="/js/early.js"></script>
 </head>
 <body class="admin">
@@ -14,18 +17,23 @@
   <div class="wrap">
     <a class="logo" href="/admin"><%- include('../partials/logo') %><span>Lys <em>og</em> Løjer</span></a>
     <% if (isAdmin) { %>
+    <%# »Se hjemmesiden« står på logoets række – så kan menuens punkter stå på én række på en computerskærm. %>
+    <a class="admin-site-link" href="/" target="_blank" rel="noopener">Se hjemmesiden ↗</a>
     <nav class="admin-nav" aria-label="Administration">
       <a href="/admin/forespoergsler" <%- path.startsWith('/admin/forespoergsler') ? 'aria-current="page"' : '' %>>Forespørgsler<% if (counts.modtaget) { %> <span class="badge"><%= counts.modtaget %></span><% } %></a>
       <a href="/admin/reservationer" <%- path.startsWith('/admin/reservationer') ? 'aria-current="page"' : '' %>>Reservationer</a>
       <a href="/admin/produkter" <%- path.startsWith('/admin/produkter') ? 'aria-current="page"' : '' %>>Produkter</a>
       <a href="/admin/pakker" <%- path.startsWith('/admin/pakker') ? 'aria-current="page"' : '' %>>Opsætninger</a>
       <a href="/admin/forside" <%- path.startsWith('/admin/forside') || path.startsWith('/admin/anledninger') ? 'aria-current="page"' : '' %>>Forside og anledninger</a>
+      <a href="/admin/inspiration" <%- path.startsWith('/admin/inspiration') ? 'aria-current="page"' : '' %>>Inspiration</a>
+      <a href="/admin/erhverv" <%- path.startsWith('/admin/erhverv') ? 'aria-current="page"' : '' %>>Erhverv</a>
       <a href="/admin/beskeder" <%- path.startsWith('/admin/beskeder') ? 'aria-current="page"' : '' %>>Beskeder<% if (unreadMessages) { %> <span class="badge"><%= unreadMessages %></span><% } %></a>
       <a href="/admin/indstillinger" <%- path.startsWith('/admin/indstillinger') ? 'aria-current="page"' : '' %>>Indstillinger</a>
-      <a href="/" target="_blank" rel="noopener">Se hjemmesiden ↗</a>
     </nav>
     <% } %>
   </div>
 </header>
 <main class="admin-main"><div class="wrap">
+<%# Testtilstand: banneret siger, hvad der mangler (mailserver, afsender eller modtager) – detaljerne kun, når man er logget ind. %>
+<% if (locals.testMode) { %><div class="note note-warning testmode" role="note"><strong>Testtilstand:</strong> <%= isAdmin && locals.testModeNote ? testModeNote : 'Der er ikke sat mail op endnu.' %></div><% } %>
 <% if (flash) { %><div class="flash flash-<%= flash.type %>" role="status"><%= flash.text %></div><% } %>

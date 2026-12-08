@@ -1,0 +1,6 @@
+<%# Vises kun i testtilstand (der er ikke sat mail op). Brug: include('partials/testmode', { hvad: 'forespørgsel' }) eller { hvad: 'besked' }. Med { jeres: true } skrives »Jeres« (ren forespørgsel fra en virksomhed). %>
+<% if (locals.testMode) { %>
+<div class="note note-warning testmode" role="note">
+  <strong>Testtilstand:</strong> Der er ikke sat mail op endnu. <%= locals.jeres ? 'Jeres' : 'Din' %> <%= locals.hvad || 'forespørgsel' %> gemmes, men der sendes ingen mail.
+</div>
+<% } %>

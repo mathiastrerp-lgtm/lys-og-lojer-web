@@ -1,0 +1,65 @@
+<%# Datovalget på pakke- og produktsiden (designbeskrivelsens afsnit 7.1 punkt 5 og 7.2). Valgfrit: uden dato vælges perioden i »Min forespørgsel«.
+    En lille GET-formular for sig selv, så siden også virker uden JavaScript: »Se pris og ledighed« henter siden igen med ?fra=…&til=…
+    og hopper ned til #dato. Datoerne følger med videre som de skjulte felter start og end i formularen med »Føj til forespørgsel«.
+    Ledigheden er en uforpligtende besked: der vises ingen lagerantal, og ingen knap spærres.
+    Brug: include('partials/pakke-dato', { dato, priceLine, priceSub, showNote }) – dato kommer fra dateChoice() i src/routes/vareside.js.
+    priceLine er prisen for perioden (»385 kr. for 10 dage«), priceSub en linje under den, og showNote sætter prismærket ved beløbet.
+    Valgfrit: plain: true, når datovalget står inde i en flade i forvejen (produktsidens felt med pris og knap). %>
+<%
+  const p = dato.period;
+  const hasPeriod = p.days > 0;
+  const err = p.errors || {};
+  // Den udskrevne dato og en eventuel fejl læses op sammen med feltet.
+  const describedBy = function (id, key) {
+    return ' aria-describedby="' + id + '-udskrevet' + (err[key] ? ' ' + key + '-fejl' : '') + '"' + (err[key] ? ' aria-invalid="true"' : '');
+  };
+%>
+<section class="pk-date<%= locals.plain ? ' pk-date-plain' : ' panel' %>" id="dato" aria-labelledby="dato-titel">
+  <h2 id="dato-titel">Vælg dato <span class="pk-optional">– valgfrit</span></h2>
+  <p class="pk-date-lead">Kender du dagene, viser vi prisen for perioden. Du kan også vente og vælge dato i »Min forespørgsel«.</p>
+  <form class="pk-date-form" method="get" action="<%= dato.action %>" novalidate data-pk-dates>
+    <% dato.hidden.forEach(function (pair) { %><input type="hidden" name="<%= pair[0] %>" value="<%= pair[1] %>">
+    <% }) %>
+    <div class="row-2">
+      <div class="field<%= err.start ? ' has-error' : '' %>">
+        <label for="fra">Første dag</label>
+        <input type="date" id="fra" name="fra" value="<%= p.start %>" min="<%= dato.earliest %>"<%- describedBy('fra', 'start') %>>
+        <p class="pk-date-text" id="fra-udskrevet" data-pk-date-text="fra"><%= weekdayDate(p.start) %></p>
+        <%- include('err', { errors: err, name: 'start' }) %>
+      </div>
+      <div class="field<%= err.end ? ' has-error' : '' %>">
+        <label for="til">Sidste dag</label>
+        <input type="date" id="til" name="til" value="<%= p.end %>" min="<%= parseDate(p.start) ? p.start : dato.earliest %>"<%- describedBy('til', 'end') %>>
+        <p class="pk-date-text" id="til-udskrevet" data-pk-date-text="til"><%= weekdayDate(p.end) %></p>
+        <%- include('err', { errors: err, name: 'end' }) %>
+      </div>
+    </div>
+    <div class="form-actions pk-date-actions">
+      <button class="btn btn-ghost" type="submit">Se pris og ledighed</button>
+      <% if (dato.resetUrl) { %><a class="pk-link" href="<%= dato.resetUrl %>">Nulstil dato</a><% } %>
+    </div>
+  </form>
+
+  <% if (hasPeriod) { %>
+  <%# Vælger kunden om, efter at siden er hentet, skjuler public/js/pakke.js svaret og viser denne linje i stedet. %>
+  <p class="pk-stale" role="status" data-pk-stale hidden>Du har valgt om. Tryk på »Se pris og ledighed« for at se prisen for det nye valg.</p>
+  <%# Svaret på datovalget. Det får fokus fra public/js/pakke.js, når siden er hentet med #dato, så det bliver læst op. %>
+  <div class="pk-date-result" tabindex="-1" data-pk-date-result>
+    <p class="pk-period"><span class="pk-period-label">Din periode:</span> <%= period(p.start, p.end) %> (<%= plural(p.days, 'dag', 'dage') %>)</p>
+    <% if (priceLine) { %>
+    <div class="price-row pk-period-price">
+      <p class="price-big"><%= priceLine %></p>
+      <% if (showNote) { %><%- include('price-note', { block: false }) %><% } %>
+    </div>
+    <% } %>
+    <% if (priceSub) { %><p class="price-sub"><%= priceSub %></p><% } %>
+    <% if (dato.busy === true) { %>
+    <p class="pk-avail pk-avail-busy"><strong>Ser optaget ud i perioden.</strong> Du kan stadig sende en forespørgsel – så foreslår vi et alternativ.</p>
+    <% } else if (dato.busy === false) { %>
+    <p class="pk-avail pk-avail-ok"><strong>Ser ledig ud i perioden.</strong> Vi tjekker dato, lager og bemanding, før du får et tilbud.</p>
+    <% } else { %>
+    <p class="pk-avail">Vi tjekker dato, lager og bemanding, før du får et tilbud.</p>
+    <% } %>
+  </div>
+  <% } %>
+</section>

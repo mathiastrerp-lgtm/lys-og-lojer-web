@@ -1,0 +1,48 @@
+<%# Kort for en pakke i pakkefinderen (/fest). Ligner partials/package-card, men viser, hvordan pakken passer til kundens svar:
+    sætningen om bordene, den samlede pris inkl. de nødvendige bord-tilvalg og – når intet passer – hvad der er slækket på.
+    Brug: include('partials/fest-pakke', { entry, borde, forslagUrl }) – entry kommer fra finder.findPackages() og har fået href
+    (pakkens adresse med kundens valg) og fitText (sætningen om bordene) i ruten. borde er kundens antal borde (0 = ikke oplyst).
+    Valgfrit: cardHeading: 'h4' (når kortet står under en mellemoverskrift). Siden har en altOnce: billedet beskrives kun første gang, filen vises. %>
+<%
+  const pk = entry.pkg;
+  const fit = entry.fit;
+  const H = locals.cardHeading === 'h4' ? 'h4' : 'h3';
+  const line = pk.situation || pk.summary;
+  const withAddon = fit.status === 'med-tilvalg';
+  const tooMany = fit.status === 'for-mange';
+%>
+<article class="card card-package fest-card">
+  <div class="card-img"><% if (pk.image) { %><img src="<%= pk.image.url %>" alt="<%= altOnce(pk.image.url, pk.imageAlt) %>" loading="lazy" width="600" height="450"><%- include('inspiration-mark', { image: pk.image }) %><% } %></div>
+  <div class="card-body">
+    <% if (entry.labels.length) { %><p class="fest-labels"><% entry.labels.forEach(function (label) { %><span class="mark fest-label"><%= label %></span> <% }) %></p><% } %>
+    <<%= H %> class="card-title"><a href="<%= entry.href %>"><%= pk.name %></a></<%= H %>>
+    <% if (line) { %><p class="card-text"><%= line %></p><% } %>
+    <% if (tooMany) { %>
+      <%# Flere borde, end pakken kan dække: her laver vi et forslag. Linket ligger over kortets eget link. %>
+      <p class="fest-fit fest-fit-more"><%= entry.fitText %></p>
+      <p class="fest-fit-action card-extra"><a href="<%= forslagUrl %>">Fortæl os om festen<span class="visually-hidden"> – og få et forslag til <%= plural(borde, 'bord', 'borde') %></span></a></p>
+    <% } else if (entry.fitText) { %>
+      <p class="fest-fit fest-fit-ok"><%= entry.fitText %></p>
+    <% } else if (borde) { %>
+      <p class="fest-fit">Pynten er ikke bundet til et antal borde</p>
+    <% } %>
+    <div class="price-row">
+      <% if (withAddon && entry.total !== null) { %>
+        <p class="price"><span class="amount"><%= kr(entry.total) %></span> <span class="period">i alt</span></p>
+        <%- include('price-note', { block: false }) %>
+      <% } else if (withAddon && pk.hasPrice) { %>
+        <p class="price"><span class="amount"><%= pk.priceText %></span> <span class="period">for pakken</span></p>
+        <%- include('price-note', { block: false }) %>
+      <% } else { %>
+        <p class="price"><span class="amount"><%= pk.priceText %></span><% if (pk.hasPrice) { %> <span class="period"><%= pk.periodLabel %></span><% } %></p>
+        <% if (pk.hasPrice) { %><%- include('price-note', { block: false }) %><% } %>
+      <% } %>
+    </div>
+    <%# Med bord-tilvalget står lejeperioden på linjen under den samlede pris (»for op til 7 dage« eller »Lejeperiode efter aftale«). %>
+    <% if (withAddon && entry.total !== null) { %>
+      <p class="fest-sum"><%= kr(entry.total - fit.extra) %> for pakken + <%= kr(fit.extra) %> for tilvalget · <%= pk.periodLabel %></p>
+    <% } else if (withAddon && pk.hasPrice) { %>
+      <p class="fest-sum">Tilvalget: Pris efter aftale · <%= pk.periodLabel %></p>
+    <% } %>
+  </div>
+</article>

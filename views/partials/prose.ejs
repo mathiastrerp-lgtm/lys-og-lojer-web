@@ -1,0 +1,4 @@
+<%# Fri tekst fra indstillingerne som afsnit: en tom linje giver et nyt afsnit, og et enkelt linjeskift bevares.
+    Brug: include('partials/prose', { prose: settings.return_note }). En tom tekst giver ingenting. %>
+<% String(locals.prose || '').replace(/\r\n?/g, '\n').split(/\n[ \t]*\n/).map(function (s) { return s.trim(); }).filter(Boolean).forEach(function (afsnit) { %><p class="pre-line"><%= afsnit %></p>
+<% }) %>

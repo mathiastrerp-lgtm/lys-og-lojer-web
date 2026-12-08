@@ -1,0 +1,24 @@
+<%# Én række i søgeresultaterne. Brug: include('partials/search-result', { hit }) – hit er et resultat fra search() i src/search.js.
+    Siden har typeLabels og en altOnce: billedet beskrives kun første gang, filen vises – en gentagelse er ren pynt med alt="".
+    Guides og faste sider har hverken pris eller prismærke, og en fast side har et tegn i stedet for et billede.
+    Hele rækken er ét link: navnets link dækker rækken. %>
+<% const _label = hit.type === 'guide' || hit.type === 'page' ? typeLabels[hit.type] : ''; %>
+<li class="find-result<%= hit.image ? '' : ' find-result-plain' %>">
+  <div class="find-thumb"><% if (hit.image) { %><img src="<%= hit.image.url %>" alt="<%= altOnce(hit.image.url, hit.image.alt) %>" loading="lazy" width="600" height="450"><%- include('inspiration-mark', { image: hit.image }) %><% } else { %><%- include('search-page-icon') %><% } %></div>
+  <div class="find-body">
+    <% if (_label) { %><p class="card-eyebrow"><%= _label %></p><% } %>
+    <h3 class="find-title"><a href="<%= hit.url %>"><%= hit.name %></a></h3>
+    <% if (hit.summary) { %><p class="find-text"><%= hit.summary %></p><% } %>
+    <% if (hit.note) { %><p class="find-note"><span class="mark mark-soft"><%= hit.note %></span></p><% } %>
+    <% if (hit.price) { %>
+    <%# Med bord-tilvalget er prisen fx »1.215 kr. i alt«: beløbet står stort, »i alt« eller »for pakken« småt efter det. %>
+    <% const _pris = /^(.+? kr\.) (.+)$/.exec(hit.price); %>
+    <div class="price-row">
+      <p class="price"><% if (_pris) { %><span class="amount"><%= _pris[1] %></span> <span class="period"><%= _pris[2] %></span><% } else { %><span class="amount"><%= hit.price %></span><% if (hit.period) { %> <span class="period"><%= hit.period %></span><% } %><% } %></p>
+      <% if (hit.priceNote) { %><%- include('price-note', { block: false }) %><% } %>
+    </div>
+    <%# Med bord-tilvalget står lejeperioden på linjen under den samlede pris – som i pakkefinderen. %>
+    <% if (hit.priceDetail) { %><p class="find-sum"><%= hit.priceDetail %><% if (hit.period) { %> · <%= hit.period %><% } %></p><% } %>
+    <% } %>
+  </div>
+</li>

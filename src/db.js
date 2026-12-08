@@ -195,6 +195,7 @@ function openDb(dbPath) {
 }
 
 // Tilføjer nye kolonner og tabeller til databaser, der er oprettet med en ældre version.
+// Kører ved hver åbning og må derfor kun gøre noget, når det mangler.
 function migrate(db) {
   const addColumn = (table, column, def) => {
     const cols = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
@@ -214,6 +215,78 @@ function migrate(db) {
     label TEXT NOT NULL DEFAULT '',
     sort INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (package_id, product_id)
+  )`);
+
+  // Version 3: grupper, flere anledninger pr. opsætning, søgeord, guides, erhvervsgalleri og forespørgsler uden dato
+  addColumn('occasions', 'group_slug', "TEXT NOT NULL DEFAULT ''");
+  addColumn('products', 'keywords', "TEXT NOT NULL DEFAULT ''");
+  addColumn('packages', 'keywords', "TEXT NOT NULL DEFAULT ''");
+  addColumn('packages', 'tables', 'INTEGER NOT NULL DEFAULT 0'); // antal borde, opsætningen pynter (0 = ikke bordbaseret)
+  addColumn('packages', 'image_alt', "TEXT NOT NULL DEFAULT ''");
+  addColumn('package_addons', 'quantity', 'INTEGER NOT NULL DEFAULT 1'); // stk. af produktet pr. valg
+  addColumn('package_addons', 'adds_tables', 'INTEGER NOT NULL DEFAULT 0'); // ekstra borde pr. valg
+  addColumn('package_addons', 'max_count', 'INTEGER NOT NULL DEFAULT 1'); // 1 = afkrydsning, >1 = antal-vælger
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS package_occasions (
+      package_id INTEGER NOT NULL REFERENCES packages(id) ON DELETE CASCADE,
+      occasion_id INTEGER NOT NULL REFERENCES occasions(id) ON DELETE CASCADE,
+      PRIMARY KEY (package_id, occasion_id)
+    );
+    CREATE TABLE IF NOT EXISTS inspiration_images (
+      url TEXT PRIMARY KEY
+    );
+    CREATE TABLE IF NOT EXISTS guides (
+      id INTEGER PRIMARY KEY,
+      slug TEXT NOT NULL UNIQUE,
+      title TEXT NOT NULL,
+      summary TEXT NOT NULL DEFAULT '',
+      image_url TEXT NOT NULL DEFAULT '',
+      image_alt TEXT NOT NULL DEFAULT '',
+      steps TEXT NOT NULL DEFAULT '',            -- trin adskilt af en tom linje; første linje i hvert trin er trinets overskrift
+      package_id INTEGER REFERENCES packages(id) ON DELETE SET NULL,
+      product_id INTEGER REFERENCES products(id) ON DELETE SET NULL,
+      active INTEGER NOT NULL DEFAULT 1,
+      sort INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE IF NOT EXISTS showcase (       -- samme sted i fire sæsoner (erhvervssiden)
+      id INTEGER PRIMARY KEY,
+      area TEXT NOT NULL,
+      season TEXT NOT NULL,
+      image_url TEXT NOT NULL DEFAULT '',
+      caption TEXT NOT NULL DEFAULT '',
+      package_id INTEGER REFERENCES packages(id) ON DELETE SET NULL,
+      UNIQUE(area, season)
+    );
+  `);
+  // Galleriets billeder kan få deres egen beskrivelse (alt) i admin. Er feltet tomt, laves beskrivelsen af stedet, sæsonen og billedteksten.
+  addColumn('showcase', 'image_alt', "TEXT NOT NULL DEFAULT ''");
+  // Når en primær anledning slettes, bliver opsætningens første tilbageværende anledning primær
+  // (laveste sort, derefter navn). Har opsætningen ingen andre, står den uden anledning.
+  db.exec(`
+    CREATE TRIGGER IF NOT EXISTS occasions_keep_primary BEFORE DELETE ON occasions
+    BEGIN
+      UPDATE packages SET occasion_id = (
+        SELECT po.occasion_id FROM package_occasions po JOIN occasions o ON o.id = po.occasion_id
+        WHERE po.package_id = packages.id AND po.occasion_id != OLD.id
+        ORDER BY o.sort, o.name, o.id LIMIT 1
+      ) WHERE occasion_id = OLD.id;
+    END;
+  `);
+  addColumn('inquiries', 'company', "TEXT NOT NULL DEFAULT ''");
+  addColumn('inquiries', 'wants_takedown', 'INTEGER NOT NULL DEFAULT 0');
+  addColumn('inquiries', 'takedown_price', 'INTEGER');
+  addColumn('inquiries', 'guests', 'INTEGER');
+  addColumn('inquiries', 'tables', 'INTEGER');
+  addColumn('inquiries', 'when_text', "TEXT NOT NULL DEFAULT ''"); // kundens tekst, når datoen ikke er kendt
+  addColumn('inquiries', 'context', "TEXT NOT NULL DEFAULT ''"); // fx »Fra pakkefinderen: Konfirmation · Indendørs«
+  addColumn('inquiries', 'customer_mail_sent', 'INTEGER NOT NULL DEFAULT 0');
+  addColumn('inquiries', 'shop_mail_sent', 'INTEGER NOT NULL DEFAULT 0');
+  addColumn('inquiry_items', 'note', "TEXT NOT NULL DEFAULT ''");
+  addColumn('inquiry_items', 'needs_quote', 'INTEGER NOT NULL DEFAULT 0');
+  // Afsendelsens engangsnøgle: den samme forespørgsel kan kun gemmes én gang, også ved to tryk på »Send forespørgsel«.
+  db.exec(`CREATE TABLE IF NOT EXISTS inquiry_tokens (
+    token TEXT PRIMARY KEY,
+    inquiry_id INTEGER NOT NULL REFERENCES inquiries(id) ON DELETE CASCADE
   )`);
 }
 

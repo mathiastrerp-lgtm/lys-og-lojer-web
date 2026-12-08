@@ -1,0 +1,22 @@
+<%# Ingen resultater på en liste: hvad der er valgt, hvilket valg der står i vejen, og tre veje videre
+    (»Nulstil filtre«, pakkefinderen og »Spørg os«). Brug: include('partials/find-empty', { empty, noun }) –
+    empty kommer fra src/routes/katalog.js; noun er »pakker« eller »varer«. %>
+<div class="empty list-empty">
+  <h2><%= empty.heading %></h2>
+  <% if (empty.filtered) { %>
+  <p>Du har valgt <strong><%= empty.chosen %></strong>. Vi har ingen <%= noun %>, der passer til <%= empty.many ? 'det hele på én gang' : 'det lige nu' %>.</p>
+  <% if (empty.hints.length) { %>
+  <ul class="list-empty-hints">
+    <% empty.hints.forEach(function (hint) { %><li><a href="<%= hint.href %>">Fjern »<%= hint.label %>«</a><span class="list-empty-then"><span class="list-empty-dash"> – </span>så er der <%= hint.countText %></span></li>
+    <% }) %>
+  </ul>
+  <% } %>
+  <% } else { %>
+  <p>Skriv til os, så finder vi en løsning sammen.</p>
+  <% } %>
+  <div class="find-actions list-empty-actions">
+    <% if (empty.filtered) { %><a class="btn btn-primary" href="<%= empty.resetUrl %>">Nulstil filtre</a><% } else { %><a class="btn btn-primary" href="<%= empty.other.href %>"><%= empty.other.label %></a><% } %>
+    <a class="btn btn-ghost" href="/fest">Find pynt til min fest</a>
+    <a class="btn btn-ghost" href="/kontakt">Spørg os</a>
+  </div>
+</div>

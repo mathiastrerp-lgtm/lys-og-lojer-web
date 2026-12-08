@@ -1,26 +1,48 @@
 <%- include('partials/header') %>
-<div class="wrap narrow" style="padding-bottom:50px">
-  <%- include('partials/steps') %>
-  <div class="thanks-hero">
-    <svg viewBox="0 0 90 90" aria-hidden="true"><circle cx="45" cy="45" r="42" fill="#e3f1e8"/><path d="M27 46l12 12 24-26" fill="none" stroke="#2d6a4a" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    <h1>Vi har modtaget din forespørgsel</h1>
-    <p>Tak, <%= inquiry.name.split(' ')[0] %>! Dit forespørgselsnummer er <span class="ref"><%= inquiry.ref %></span></p>
-    <p class="muted">Vi har sendt en kopi til <strong><%= inquiry.email %></strong>. Vi tjekker, at det hele er ledigt, og vender tilbage med en endelig bekræftelse med pris og aftale – normalt inden for én hverdag.</p>
+<% const I = summary.onlyAgreement; %>
+<div class="wrap fq fq-receipt">
+  <%- include('partials/steps', { I: I }) %>
+  <div class="fq-thanks">
+    <svg class="fq-thanks-mark" viewBox="0 0 90 90" width="72" height="72" aria-hidden="true"><circle cx="45" cy="45" r="42"/><path d="M27 46l12 12 24-26" fill="none" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <h1>Vi har modtaget <%= I ? 'jeres' : 'din' %> forespørgsel</h1>
+    <p class="fq-refline">Forespørgselsnummer: <strong class="fq-ref"><%= inquiry.ref %></strong></p>
+    <% if (untouched) { %>
+      <p class="fq-lead">Vi vurderer nu opgaven: vi tjekker dato, lager og bemanding og vender tilbage med et tilbud<% if (settings.response_time) { %> – <%= settings.response_time %><% } %>. Der er ikke aftalt noget endnu.</p>
+      <% if (inquiry.customer_mail_sent) { %><p>Vi har sendt en kopi til <strong><%= inquiry.email %></strong>.</p><% } %>
+    <% } else { %>
+      <%# Teamet har arbejdet videre med forespørgslen (lejeperiode, tilbud, bekræftelse eller annullering): så er det, kunden
+          sendte, ikke længere det, der gælder – og siden lover ikke noget om, hvor langt sagen er. %>
+      <p class="fq-lead">Vi har behandlet forespørgslen videre, siden <%= I ? 'I' : 'du' %> sendte den. Det, der gælder nu, står i den seneste mail fra os.</p>
+      <p>Har <%= I ? 'I' : 'du' %> ikke fået en mail, eller har <%= I ? 'I' : 'du' %> spørgsmål, så <a href="/kontakt">skriv til os</a>, og oplys forespørgselsnummeret.</p>
+    <% } %>
   </div>
-  <section class="panel" style="margin-top:20px">
-    <h2>Din forespørgsel</h2>
-    <dl class="spec" style="margin-bottom:16px">
-      <dt>Lejeperiode</dt><dd><%= period(inquiry.start_date, inquiry.end_date) %> (<%= plural(inquiry.days, 'dag', 'dage') %>)</dd>
-      <dt><%= inquiry.fulfilment === 'levering' ? 'Levering til' : 'Afhentning' %></dt>
-      <dd><%= inquiry.fulfilment === 'levering' ? `${inquiry.address}, ${inquiry.postcode} ${inquiry.city}` : settings.pickup_address %></dd>
-      <% if (inquiry.wants_setup) { %><dt>Opsætning</dt><dd>Ja tak – pris følger</dd><% } %>
+
+  <% if (untouched) { %>
+  <%# Testtilstand vises, når kunden ikke har fået en mail. Blev kvitteringen faktisk sendt (kun teamets modtager mangler), ville beskeden være forkert. %>
+  <% if (!inquiry.customer_mail_sent) { %><%- include('partials/testmode', { hvad: 'forespørgsel', jeres: I }) %><% } %>
+
+  <section class="fq-panel" aria-labelledby="sendt-titel">
+    <h2 id="sendt-titel">Det har <%= I ? 'I' : 'du' %> sendt</h2>
+    <%- include('partials/overview-table', { lines: summary.lines }) %>
+    <dl class="fq-facts">
+      <% summary.facts.forEach(function (f) { %><div><dt><%= f.label %></dt><dd><%= f.value %></dd></div><% }) %>
     </dl>
-    <%- include('partials/overview-table', { lines: inquiry.items.map(function (i) { return { name: i.name, kind: i.kind, quantity: i.quantity, unitPrice: i.unit_price, linePrice: i.line_price, deposit: i.deposit, components: i.components }; }) }) %>
-    <table class="totals" style="margin-top:14px">
-      <tr class="total"><th>Leje i alt<% if (inquiry.fulfilment === 'levering' || inquiry.wants_setup) { %><span class="note">+ levering/opsætning, som vi beregner</span><% } %></th><td><%= kr(inquiry.subtotal) %></td></tr>
-      <% if (inquiry.deposit_total) { %><tr><th>Depositum<span class="note">Betales særskilt og fås tilbage</span></th><td><%= kr(inquiry.deposit_total) %></td></tr><% } %>
-    </table>
+    <%- include('partials/totals', { totals: summary.totals }) %>
+    <p class="fq-promise">Vi sender et tilbud. Intet er aftalt, før <%= I ? 'I' : 'du' %> har sagt ja.</p>
   </section>
-  <p style="text-align:center;margin-top:24px"><a class="btn btn-ghost" href="/">Til forsiden</a></p>
+
+  <section class="fq-panel" aria-labelledby="kontakt-titel">
+    <h2 id="kontakt-titel">Kontaktoplysninger</h2>
+    <dl class="fq-facts">
+      <div><dt>Navn</dt><dd><%= inquiry.name %></dd></div>
+      <% if (inquiry.company) { %><div><dt>Virksomhed</dt><dd><%= inquiry.company %></dd></div><% } %>
+      <div><dt>Mail</dt><dd><%= inquiry.email %></dd></div>
+      <div><dt>Telefon</dt><dd><%= inquiry.phone %></dd></div>
+      <% if (inquiry.message) { %><div><dt>Besked</dt><dd class="fq-message"><%= inquiry.message %></dd></div><% } %>
+    </dl>
+  </section>
+  <% } %>
+
+  <p class="fq-actions fq-center"><a class="btn btn-ghost" href="/">Til forsiden</a></p>
 </div>
 <%- include('partials/footer') %>

@@ -1,12 +1,13 @@
 <%- include('_head') %>
 <div class="section-head"><h1 style="margin:0">Opsætninger</h1><a class="btn btn-primary" href="/admin/pakker/ny">+ Ny opsætning</a></div>
-<div class="table-wrap"><table class="table">
-  <thead><tr><th></th><th>Navn</th><th>Indhold</th><th class="num">Pris</th><th class="num">Enkeltvis</th><th>Forside</th><th>Synlig</th></tr></thead>
+<%# En tabel på store skærme; på små skærme bliver hver række til et kort (se .table-stack i site.css) med ledeteksten fra data-label foran. %>
+<div class="table-scroll table-stack" role="region" aria-label="Opsætninger" tabindex="0"><table class="table">
+  <thead><tr><th><span class="visually-hidden">Billede</span></th><th>Navn</th><th>Indhold</th><th class="num">Pris</th><th class="num">Enkeltvis</th><th>Forside</th><th>Synlig</th></tr></thead>
   <tbody><% packages.forEach(function (pk) { %>
     <tr><td><% if (pk.image) { %><img class="thumb" src="<%= pk.image.url %>" alt=""><% } %></td>
-      <td><a href="/admin/pakker/<%= pk.id %>"><strong><%= pk.name %></strong></a><br><span class="small muted"><%= pk.occasion ? pk.occasion.name : '' %></span></td>
-      <td class="small"><%= pk.items.map(function (i) { return i.quantity + ' × ' + i.name; }).join(', ') %></td>
-      <td class="num"><%= kr(pk.price) %></td><td class="num muted"><%= kr(pk.separatePrice) %></td><td><%= pk.featured ? 'Ja' : '' %></td><td><%= pk.active ? 'Ja' : 'Skjult' %></td></tr>
+      <td><a href="/admin/pakker/<%= pk.id %>"><strong><%= pk.name %></strong></a><br><span class="small muted"><%= pk.occasions.map(function (o) { return o.name; }).join(', ') %></span></td>
+      <td class="small" data-label="Indhold"><%= pk.items.map(function (i) { return i.quantity + ' × ' + i.name; }).join(', ') %></td>
+      <td class="num" data-label="Pris" style="white-space:nowrap"><%= pk.priceText %><br><span class="small muted"><%= pk.periodLabel %></span></td><td class="num muted" data-label="Enkeltvis"><%= pk.allPriced ? kr(pk.separatePrice) : '–' %></td><td data-label="Forside"><%= pk.featured ? 'Ja' : '' %></td><td data-label="Synlig"><%= pk.active ? 'Ja' : 'Skjult' %></td></tr>
   <% }) %></tbody>
 </table></div>
 <%- include('_foot') %>

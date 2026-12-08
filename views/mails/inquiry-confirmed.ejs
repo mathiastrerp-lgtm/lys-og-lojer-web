@@ -1,10 +1,17 @@
+<%# Bekræftelse til kunden: den endelige aftale. %>
+<% const I = view.I; %>
 <%- include('_layout-top') %>
-<h1 style="font-family:Georgia,serif;font-size:24px;margin:0 0 12px">Din leje er bekræftet</h1>
-<p>Hej <%= inquiry.name.split(' ')[0] %></p>
-<p>Godt nyt – pynten er reserveret til dig. Her er den endelige aftale.</p>
-<% if (inquiry.customer_note) { %><div style="background:#e3f1e8;padding:12px 14px;border-radius:10px;white-space:pre-line"><%= inquiry.customer_note %></div><% } %>
+<h1 style="font-family:Georgia,serif;font-size:24px;line-height:1.25;margin:0 0 12px;color:#1f2a25"><%= I ? 'Jeres' : 'Din' %> booking er bekræftet</h1>
+<p style="margin:0 0 12px">Hej <%= view.firstName %></p>
+<p style="margin:0 0 12px">Tak, fordi <%= I ? 'I' : 'du' %> sagde ja. Booking <strong><%= inquiry.ref %></strong> er bekræftet – her er den endelige aftale.</p>
+<% if (inquiry.customer_note) { %><div style="background:#e4efe8;padding:12px 14px;border-radius:10px;margin:16px 0;white-space:pre-line"><%= inquiry.customer_note %></div><% } %>
+<h2 style="font-size:17px;margin:22px 0 4px;color:#1f2a25">Aftalen</h2>
 <%- include('_summary') %>
-<p style="font-size:14px;color:#4a4f66"><%= settings.payment_note %><% if (inquiry.deposit_total) { %> <%= settings.deposit_note %><% } %></p>
-<p>Har du spørgsmål, så svar bare på denne mail eller ring på <%= settings.phone %>.</p>
-<p>De bedste hilsner<br><%= settings.company_name %></p>
+<% if (view.prices.length) { %>
+<h2 style="font-size:17px;margin:22px 0 4px;color:#1f2a25">Pris</h2>
+<%- include('_prices') %>
+<% } %>
+<% if (view.hasLines && (settings.payment_note || (inquiry.deposit_total && settings.deposit_note))) { %><p style="margin:12px 0;font-size:14px;color:#46524b"><%= settings.payment_note %><% if (inquiry.deposit_total && settings.deposit_note) { %> <%= settings.deposit_note %><% } %></p><% } %>
+<p style="margin:0 0 12px">Har <%= I ? 'I' : 'du' %> spørgsmål, så svar på denne mail<% if (settings.phone) { %>, eller ring på <%= settings.phone %><% } %>.</p>
+<p style="margin:0">Venlig hilsen<br><%= settings.company_name %></p>
 <%- include('_layout-bottom') %>

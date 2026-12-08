@@ -1,0 +1,5 @@
+<%# Mærket »Inspiration« på billeder, der ikke er vores egne fotos (tegningerne i /img/seed/ og billeder mærket i admin).
+    Brug: include('partials/inspiration-mark', { image }) inde i billedets ramme (.card-img, .media eller galleriets figure).
+    image er billedets adresse eller et billede fra kataloget ({ url, inspiration }). Er billedet ikke inspiration, skrives der ingenting. %>
+<% const _img = locals.image; const _on = !!_img && (typeof _img === 'object' ? (typeof _img.inspiration === 'boolean' ? _img.inspiration : isInspiration(_img.url)) : isInspiration(_img)); %>
+<% if (_on) { %><span class="mark mark-inspiration"><%= INSPIRATION_LABEL %><span class="visually-hidden">: <%= INSPIRATION_TEXT %></span></span><% } %>

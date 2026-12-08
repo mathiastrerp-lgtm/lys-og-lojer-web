@@ -1,61 +1,147 @@
 <%- include('partials/header') %>
-<div class="wrap">
-  <nav class="crumbs" aria-label="Brødkrummer"><a href="/pynt">Se pynten</a><% if (product.occasions[0]) { %> › <a href="/pynt?anledning=<%= product.occasions[0].slug %>"><%= product.occasions[0].name %></a><% } %> › <%= product.name %></nav>
+<%# Produktsiden (designbeskrivelsens afsnit 7.2). Ruten ligger i src/routes/vareside.js.
+    Tæt på knappen, i denne rækkefølge: navn, prisgrundlag + prismærke, mål (bredde først), fri passage/fri plads, strøm, vejr,
+    muligheder for opsætning, datovalg, antal og »Føj til forespørgsel«. Derunder: beskrivelse, »Det følger med«,
+    »Se den i en færdig opsætning« og »Passer godt sammen med«.
+    En ydelse (service – fx styling af festlokalet) har hverken mål, strøm, vejr- eller opsætningsmærke og intet datovalg:
+    den lægges i forespørgslen som noget, der kræver et tilbud.
+    Siden har to formularer: datovalget (GET, partials/pakke-dato) og formularen med antal og knap (POST /forespoergsel/tilfoej). %>
+<%
+  const chosen = dato ? dato.period : { days: 0, start: '', end: '', errors: {} };
+  const hasPeriod = chosen.days > 0;
+  const daysText = hasPeriod ? plural(chosen.days, 'dag', 'dage') : '';
+  const openPeriod = !(product.included_days > 0);
+  const includes = product.includes.split('\n').filter(Boolean);
+  const paragraphs = product.description.split(/\n\n+/).filter(Boolean);
+  // Prisen for perioden: stykprisen – og summen, når der er valgt flere.
+  let priceLine = '';
+  let priceSub = '';
+  if (hasPeriod && unit !== null) {
+    const forDays = openPeriod ? '' : (qty > 1 ? ' i ' : ' for ') + daysText;
+    priceLine = qty > 1 ? kr(unit * qty) + ' for ' + qty + ' stk.' + forDays : kr(unit) + forDays;
+    priceSub = [qty > 1 ? kr(unit) + ' pr. stk.' : '', openPeriod ? 'Lejeperioden er efter aftale – vi bekræfter prisen for dine dage i tilbuddet.' : ''].filter(Boolean).join(' · ');
+  } else if (hasPeriod) {
+    priceSub = 'Varen har ingen fast pris – du får prisen i tilbuddet.';
+  }
+  const ICON = {
+    size: '<path d="M3 21h18M5 21V8l7-5 7 5v13"/><path d="M9 21v-6h6v6"/>',
+    space: '<path d="M4 4v16M20 4v16M8 12h8M8 12l3-3M8 12l3 3M16 12l-3-3M16 12l-3 3"/>',
+    power: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+    weather: '<path d="M20 16.6A5 5 0 0 0 18 7h-1.3A8 8 0 1 0 4 15.3"/><path d="M8 19v2M8 13v2M12 21v2M12 15v2M16 19v2M16 13v2"/>',
+    setup: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/>',
+  };
+  const icon = function (name) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">' + ICON[name] + '</svg>'; };
+  // Opsætning: mærket fra kataloget, det, der står om varen, og – når vi kan eller skal sætte op – at det kræver et tilbud.
+  const setupText = [
+    product.setup_note || (product.setup === 'ingen' ? 'Du får en kort vejledning med.' : ''),
+    product.setup !== 'ingen' ? 'Opsætning kræver et tilbud.' : '',
+  ].filter(Boolean).join(' ');
+%>
+<div class="wrap page-end">
+  <nav class="crumbs" aria-label="Brødkrummer"><ol>
+    <li><a href="/pynt">Lej enkeltvis</a></li>
+    <% if (product.occasions[0]) { %><li><a href="/pynt?anledning=<%= product.occasions[0].slug %>"><%= product.occasions[0].name %></a></li><% } %>
+    <li aria-current="page"><%= product.name %></li>
+  </ol></nav>
   <%- include('partials/added') %>
-  <div class="product-layout">
+
+  <div class="product-layout pv-layout">
     <%- include('partials/gallery', { images: product.images, name: product.name }) %>
-    <div class="buy-box">
-      <div class="tags" style="margin-bottom:10px">
+
+    <div class="buy-box pv-box">
+      <div class="tags">
         <% product.occasions.forEach(function (o) { %><span class="tag"><%= o.name %></span><% }) %>
-        <span class="tag"><%= product.placementLabel %></span>
+        <% if (product.placementLabel && !service) { %><span class="tag"><%= product.placementLabel %></span><% } %>
       </div>
       <h1><%= product.name %></h1>
-      <p class="lead"><%= product.summary %></p>
-      <p class="price-big"><%= product.priceLabel %></p>
-      <p class="price-note"><%= product.extraDayLabel %><% if (product.deposit) { %> · Depositum <%= kr(product.deposit) %><% } %></p>
-      <ul class="facts">
-        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 21h18M5 21V8l7-5 7 5v13"/><path d="M9 21v-6h6v6"/></svg><div><strong>Mål</strong><%= product.dimensions || 'Spørg os' %></div></li>
-        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg><div><strong><%= product.needs_power ? 'Kræver strøm' : 'Kræver ikke strøm' %></strong><%= product.needs_power ? product.power_note : 'Kan stå hvor som helst.' %></div></li>
-        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 16.6A5 5 0 0 0 18 7h-1.3A8 8 0 1 0 4 15.3"/><path d="M8 19v2M8 13v2M12 21v2M12 15v2M16 19v2M16 13v2"/></svg><div><strong><%= product.weatherLabel %></strong><%= product.clearance ? product.clearance + '.' : '' %></div></li>
-        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg><div><strong><%= product.setupLabel %></strong><%= product.setup_note || (product.setup === 'ingen' ? 'Du får en kort vejledning med.' : '') %><% if (product.setup !== 'ingen') { %> Prisen for opsætning beregnes.<% } %></div></li>
+
+      <%# Prisgrundlag og prismærke. %>
+      <%# Uden pris står »Pris efter aftale« i en rolig linje i brødtekstens størrelse – i overskriftens skrift ligner den en linje mere
+          af navnet. Lejeperioden står altid ved prisen, også for en ydelse (»Lejeperiode efter aftale«, afsnit 4.1). %>
+      <div class="price-row pk-price">
+        <% if (product.hasPrice) { %><p class="price-big"><%= product.priceText %></p><% } else { %><p class="price-open"><%= product.priceText %></p><% } %>
+        <p class="pk-price-period"><%= product.periodLabel %></p>
+        <% if (service) { %><span class="mark-quote">Kræver tilbud</span><% } %>
+        <% if (product.hasPrice) { %><%- include('partials/price-note', { block: false }) %><% } %>
+      </div>
+      <% if (product.hasPrice && !openPeriod || product.deposit) { %>
+      <p class="price-sub"><%= [product.hasPrice && !openPeriod ? product.extraDayLabel : '', product.deposit ? 'Depositum ' + kr(product.deposit) : ''].filter(Boolean).join(' · ') %></p>
+      <% } %>
+
+      <%# Det, kunden skal vide, før varen lægges i forespørgslen. Kun linjer, der har noget at sige. %>
+      <% if (product.dimensions || product.clearance || !service || product.setup_note) { %>
+      <ul class="facts pv-facts">
+        <% if (product.dimensions) { %><li><%- icon('size') %><div><strong>Mål</strong><%= widthFirst(product.dimensions) %></div></li><% } %>
+        <% if (clearanceText) { %><li><%- icon('space') %><div><strong><%= clearanceLabel %></strong><%= clearanceText %></div></li><% } %>
+        <% if (!service) { %><li><%- icon('power') %><div><strong><%= product.needs_power ? 'Kræver strøm' : 'Kræver ikke strøm' %></strong><%= product.power_note %></div></li><% } %>
+        <% if (product.weatherLabel) { %><li><%- icon('weather') %><div><strong><%= product.weatherLabel %></strong></div></li><% } %>
+        <% if (product.setupLabel) { %>
+        <li><%- icon('setup') %><div><strong><%= product.setupLabel %></strong><%= setupText %></div></li>
+        <% } else if (product.setup_note) { %>
+        <li><%- icon('setup') %><div><strong>Opsætning</strong><%= product.setup_note %></div></li>
+        <% } %>
       </ul>
-      <form class="add-form" method="post" action="/forespoergsel/tilfoej">
+      <% } %>
+
+      <% if (dato) { %>
+      <%- include('partials/pakke-dato', { dato, priceLine, priceSub, showNote: unit !== null, plain: true }) %>
+      <% } %>
+
+      <form class="add-form pv-add" method="post" action="/forespoergsel/tilfoej" novalidate>
         <input type="hidden" name="_csrf" value="<%= csrf %>">
         <input type="hidden" name="kind" value="product">
         <input type="hidden" name="id" value="<%= product.id %>">
+        <% if (hasPeriod) { %><input type="hidden" name="start" value="<%= chosen.start %>"><input type="hidden" name="end" value="<%= chosen.end %>"><% } %>
+        <% if (service) { %>
+        <input type="hidden" name="qty" value="1">
+        <% } else { %>
         <div class="field">
           <label for="qty">Antal</label>
-          <select id="qty" name="qty"><% for (let i = 1; i <= Math.max(1, Math.min(product.quantity, 20)); i++) { %><option><%= i %></option><% } %></select>
+          <select id="qty" name="qty" data-pv-qty><% for (let n = 1; n <= qtyChoices; n++) { %><option<%= n === qty ? ' selected' : '' %>><%= n %></option><% } %></select>
         </div>
-        <button class="btn btn-primary" type="submit">Læg i lejeforespørgsel</button>
+        <% } %>
+        <button class="btn btn-primary" type="submit">Føj til forespørgsel</button>
       </form>
-      <p class="small muted" style="margin:12px 0 0">Du vælger lejeperiode i næste trin. Det er gratis og uforpligtende at sende en forespørgsel.</p>
+      <p class="form-note"><%= service
+        ? 'Vi lægger den i din forespørgsel som noget, der kræver et tilbud. Det er uforpligtende – du får et tilbud, før noget er aftalt.'
+        : hasPeriod
+          ? 'Dine datoer følger med. Det er uforpligtende – du får et tilbud, før noget er aftalt.'
+          : 'Du kan også vælge dato i »Min forespørgsel«. Det er uforpligtende – du får et tilbud, før noget er aftalt.' %></p>
+    </div>
+
+    <%# Beskrivelsen og »Det følger med« står i samme gitter som billedet og feltet: på mobil under feltet, på bred skærm i
+        venstre kolonne under billedet – så der ikke står en tom flade dér, mens feltet til højre er højere end billedet. %>
+    <div class="details-grid pv-details">
+      <section class="panel" aria-labelledby="om-title">
+        <h2 id="om-title">Om <%= lowerFirst(product.name) %></h2>
+        <%# Begynder beskrivelsen med de samme ord som den korte tekst, står de kun én gang. %>
+        <% if (product.summary && !product.description.trim().startsWith(product.summary.trim())) { %><p class="pk-summary"><%= product.summary %></p><% } %>
+        <% paragraphs.forEach(function (para) { %><p><%= para %></p><% }) %>
+      </section>
+      <% if (includes.length || product.deposit) { %>
+      <section class="panel" aria-labelledby="med-title">
+        <h2 id="med-title">Det følger med</h2>
+        <% if (includes.length) { %><ul class="checklist"><% includes.forEach(function (l) { %><li><%= l %></li><% }) %></ul><% } %>
+        <% if (product.deposit && settings.deposit_note) { %><p class="form-note"><%= settings.deposit_note %></p><% } %>
+      </section>
+      <% } %>
     </div>
   </div>
 
-  <div class="details-grid">
-    <section class="panel">
-      <h2>Om <%= product.name.toLowerCase() %></h2>
-      <% product.description.split(/\n\n+/).forEach(function (para) { %><p><%= para %></p><% }) %>
-    </section>
-    <section class="panel">
-      <h2>Det følger med</h2>
-      <ul class="checklist"><% product.includes.split('\n').filter(Boolean).forEach(function (l) { %><li><%= l %></li><% }) %></ul>
-      <% if (product.deposit) { %><p class="small muted" style="margin-top:12px"><%= settings.deposit_note %></p><% } %>
-    </section>
-  </div>
-
   <% if (inPackages.length) { %>
-    <section class="section" style="padding-bottom:0">
-      <div class="section-head"><h2>Se den i en færdig opsætning</h2></div>
+    <section class="list-section" aria-labelledby="ops-title">
+      <div class="section-head"><h2 id="ops-title">Se den i en færdig opsætning</h2></div>
       <div class="card-grid"><% inPackages.forEach(function (pk) { %><%- include('partials/package-card', { pk }) %><% }) %></div>
     </section>
   <% } %>
   <% if (related.length) { %>
-    <section class="section">
-      <div class="section-head"><h2>Passer godt sammen med</h2></div>
+    <section class="list-section" aria-labelledby="rel-title">
+      <div class="section-head"><h2 id="rel-title">Passer godt sammen med</h2></div>
       <div class="card-grid"><% related.forEach(function (p) { %><%- include('partials/product-card', { p }) %><% }) %></div>
     </section>
+  <% } %>
+  <% if (!inPackages.length && !related.length) { %>
+    <p class="pv-onward"><a href="/pynt">Se alt, du kan leje enkeltvis</a></p>
   <% } %>
 </div>
 <%- include('partials/footer') %>

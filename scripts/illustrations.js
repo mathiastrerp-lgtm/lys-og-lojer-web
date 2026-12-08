@@ -259,6 +259,17 @@ const scenes = {
     `<rect width="${W}" height="${H}" fill="url(#night)"/>${stars(30, 120)}<rect x="0" y="120" width="${W}" height="640" fill="#3c4a63"/><rect x="0" y="120" width="${W}" height="70" fill="#1f2a40"/><text x="600" y="168" font-family="Georgia, serif" font-size="40" fill="#ffd76a" text-anchor="middle" letter-spacing="6">BUTIK</text>${bulbs(along(0, 196, W, 196, 40), ['#ffd76a', '#ff6b6b', '#7ee0a1', '#7fb6ff'], 5)}<rect x="60" y="250" width="330" height="380" rx="6" fill="#ffe6a8"/><rect x="810" y="250" width="330" height="380" rx="6" fill="#ffe6a8"/><path d="M225 250 V630 M975 250 V630" stroke="#3c4a63" stroke-width="10"/><rect x="480" y="230" width="240" height="530" rx="6" fill="#2f4a3a"/><rect x="500" y="260" width="200" height="300" fill="#ffe6a8" opacity=".9"/>${wreath(600, 380, 62)}<rect x="0" y="760" width="${W}" height="140" fill="#8a8f99"/>${santa(400, 520, 0.95)}${giftBox(760, 680, 110, 90, '#c8243a')}${giftBox(880, 700, 80, 70, '#2f7a4a')}${person(1080, 860)}`],
 };
 
+// Flere motiver ligger i egne moduler, så filen her ikke vokser sig uoverskuelig.
+// Hvert modul eksporterer en funktion, der får hjælperne herfra og returnerer { filnavn: [billedtekst, svgIndhold] }.
+const helpers = {
+  W, H, rnd, stars, moon, snowGround, grass, bulbs, along, house, reindeer, santa, giftBox, tree, wreath,
+  pumpkin, skeleton, ghost, bunny, egg, flowers, stringLights, room, person,
+};
+for (const mod of ['fest', 'erhverv']) {
+  const file = path.join(__dirname, 'illustrations', `${mod}.js`);
+  if (fs.existsSync(file)) Object.assign(scenes, require(file)(helpers));
+}
+
 fs.mkdirSync(OUT, { recursive: true });
 for (const [name, [label, body]] of Object.entries(scenes)) {
   fs.writeFileSync(path.join(OUT, `${name}.svg`), svg(body, label));

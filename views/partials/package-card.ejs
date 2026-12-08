@@ -1,11 +1,27 @@
-<article class="card setup-card">
-  <span class="tag tag-pkg">Opsætning</span>
-  <div class="card-img"><% if (pk.image) { %><img src="<%= pk.image.url %>" alt="<%= pk.image.alt || pk.name %>" loading="lazy" width="600" height="450"><% } %></div>
+<%# Kort for en pakke (en færdig opsætning). Brug: include('partials/package-card', { pk }) – pk kommer fra catalog.listPackages().
+    Valgfrit: cardHeading: 'h2' (når kortet står lige under sidens h1), cardHref (fx pakkens adresse med ?borde=10), cardNote (en ekstra linje),
+    cardEyebrow (en lille linje over navnet, fx gruppen »Bryllup«),
+    cardCompact: true (lille kort uden tekstlinje og uden prismærke – så skal rækken af kort have ét fælles prismærke:
+    include('partials/price-note', { block: true })).
+    cardCompare: 'formens-id' (pakkelisten): en afkrydsning »Sammenlign« nederst på kortet, som hører til GET-formularen med det id
+    (name="p", værdi = pakkens adresse). Den ligger over kortets link (.card-extra), så et tryk sætter fluebenet og ikke åbner pakken.
+    Har siden en altOnce (forsiden), er billedet kun beskrevet første gang, filen vises – en gentagelse er ren pynt med alt="". %>
+<% const H = locals.cardHeading === 'h2' ? 'h2' : 'h3'; const compact = !!locals.cardCompact; const line = pk.situation || pk.summary; %>
+<article class="card card-package<%= compact ? ' card-compact' : '' %>">
+  <div class="card-img"><% if (pk.image) { %><img src="<%= pk.image.url %>" alt="<%= locals.altOnce ? altOnce(pk.image.url, pk.imageAlt) : pk.imageAlt %>" loading="lazy" width="600" height="450"><%- include('inspiration-mark', { image: pk.image }) %><% } %></div>
   <div class="card-body">
-    <h3><a href="<%= pk.url %>"><%= pk.name %></a></h3>
-    <% if (pk.situation) { %><p class="situation"><%= pk.situation %></p><% } %>
-    <p class="small muted"><%= plural(pk.items.reduce(function (n, i) { return n + i.quantity; }, 0), 'del', 'dele') %>: <%= pk.items.map(function (i) { return (i.quantity > 1 ? i.quantity + ' × ' : '') + i.name; }).join(' · ') %></p>
-    <p class="price"><span class="amount"><%= kr(pk.price) %></span> <small>for op til <%= plural(pk.included_days, 'dag', 'dage') %></small></p>
-    <span class="card-cta" aria-hidden="true">Se opsætningen →</span>
+    <% if (locals.cardEyebrow) { %><p class="card-eyebrow"><%= cardEyebrow %></p><% } %>
+    <<%= H %> class="card-title"><a href="<%= locals.cardHref || pk.url %>"><%= pk.name %></a></<%= H %>>
+    <% if (line && !compact) { %><p class="card-text"><%= line %></p><% } %>
+    <% if (pk.tables > 0 && !compact) { %><p class="card-meta">Dækker op til <%= plural(pk.tables, 'bord', 'borde') %></p><% } %>
+    <% if (locals.cardNote) { %><p class="card-meta"><%= cardNote %></p><% } %>
+    <div class="price-row">
+      <%# Et beløb står altid med sin lejeperiode: »for op til 7 dage« eller »Lejeperiode efter aftale« (0 dage). %>
+      <p class="price"><span class="amount"><%= pk.priceText %></span><% if (pk.hasPrice) { %> <span class="period"><%= pk.periodLabel %></span><% } %></p>
+      <% if (pk.hasPrice && !compact) { %><%- include('price-note', { block: false }) %><% } %>
+    </div>
   </div>
+  <% if (locals.cardCompare) { %>
+  <label class="card-extra cmp-check"><input type="checkbox" name="p" value="<%= pk.slug %>" form="<%= cardCompare %>" id="sammenlign-<%= pk.slug %>"> Sammenlign<span class="visually-hidden"> <%= pk.name %></span></label>
+  <% } %>
 </article>

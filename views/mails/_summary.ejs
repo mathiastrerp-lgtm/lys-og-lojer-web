@@ -1,18 +1,20 @@
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:15px;border-collapse:collapse;margin:12px 0">
-  <tr><td style="padding:6px 0;font-weight:bold;width:40%">Nummer</td><td style="padding:6px 0"><%= inquiry.ref %></td></tr>
-  <tr><td style="padding:6px 0;font-weight:bold">Lejeperiode</td><td style="padding:6px 0"><%= period(inquiry.start_date, inquiry.end_date) %> (<%= plural(inquiry.days, 'dag', 'dage') %>)</td></tr>
-  <tr><td style="padding:6px 0;font-weight:bold"><%= inquiry.fulfilment === 'levering' ? 'Levering til' : 'Afhentning' %></td><td style="padding:6px 0"><%= inquiry.fulfilment === 'levering' ? `${inquiry.address}, ${inquiry.postcode} ${inquiry.city}` : settings.pickup_address %></td></tr>
-  <tr><td style="padding:6px 0;font-weight:bold">Opsætning</td><td style="padding:6px 0"><%= inquiry.wants_setup ? 'Ja tak' : 'Nej' %></td></tr>
+<%# Linjerne og oplysningerne i en forespørgsel. view kommer fra mailView i src/mail.js og følger samme regler som siderne. %>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:15px;line-height:1.45;border-collapse:collapse;margin:8px 0 14px">
+<% view.lines.forEach(function (l) { %>
+  <tr>
+    <td style="padding:10px 12px 10px 0;border-bottom:1px solid #e6dccb;vertical-align:top"><strong><%= l.title %></strong><% l.details.forEach(function (d) { %><br><span style="font-size:13px;color:#5c675f"><%= d %></span><% }) %></td>
+    <td align="right" style="padding:10px 0;border-bottom:1px solid #e6dccb;vertical-align:top"><% if (l.mark) { %><span style="display:inline-block;padding:2px 8px;border:1px solid #46524b;border-radius:6px;font-size:13px;font-weight:bold;white-space:nowrap"><%= l.price %></span><% } else if (l.needsQuote) { %><span style="font-size:14px;color:#46524b;white-space:nowrap"><%= l.price %></span><% } else { %><span style="white-space:nowrap"><%= l.price %></span><% } %></td>
+  </tr>
+<% }) %>
 </table>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:15px;border-collapse:collapse;margin:12px 0">
-  <tr><th align="left" style="border-bottom:2px solid #1d2340;padding:8px 0">Pynt</th><th align="right" style="border-bottom:2px solid #1d2340;padding:8px 0">Pris</th></tr>
-  <% inquiry.items.forEach(function (i) { %>
-  <tr><td style="border-bottom:1px solid #e8dfd1;padding:8px 0"><strong><%= i.quantity %> × <%= i.name %></strong><% if (i.kind === 'package') { %><br><span style="color:#6a6f84;font-size:13px">Indeholder: <%= i.components.map(function (c) { return (c.quantity > 1 ? c.quantity + ' × ' : '') + c.name; }).join(', ') %></span><% } %></td>
-      <td align="right" style="border-bottom:1px solid #e8dfd1;padding:8px 0;white-space:nowrap"><%= kr(i.line_price) %></td></tr>
-  <% }) %>
-  <tr><td style="padding:8px 0;font-weight:bold">Leje i alt</td><td align="right" style="padding:8px 0;font-weight:bold"><%= kr(inquiry.subtotal) %></td></tr>
-  <% if (inquiry.fulfilment === 'levering') { %><tr><td style="padding:4px 0">Levering og afhentning</td><td align="right" style="padding:4px 0"><%= inquiry.delivery_price != null ? kr(inquiry.delivery_price) : 'Beregnes' %></td></tr><% } %>
-  <% if (inquiry.wants_setup) { %><tr><td style="padding:4px 0">Opsætning</td><td align="right" style="padding:4px 0"><%= inquiry.setup_price != null ? kr(inquiry.setup_price) : 'Beregnes' %></td></tr><% } %>
-  <% if (inquiry.final_total != null) { %><tr><td style="padding:8px 0;font-weight:bold;border-top:2px solid #1d2340">Samlet pris</td><td align="right" style="padding:8px 0;font-weight:bold;border-top:2px solid #1d2340"><%= kr(inquiry.final_total) %></td></tr><% } %>
-  <% if (inquiry.deposit_total) { %><tr><td style="padding:4px 0">Depositum (fås tilbage)</td><td align="right" style="padding:4px 0"><%= kr(inquiry.deposit_total) %></td></tr><% } %>
+<% if (view.facts.length) { %>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:15px;line-height:1.45;border-collapse:collapse;margin:0 0 14px">
+<% view.facts.forEach(function (f) { %>
+  <% if (f.plain) { %>
+  <tr><td colspan="2" style="padding:4px 0;vertical-align:top"><%= f.value %></td></tr>
+  <% } else { %>
+  <tr><td style="padding:4px 12px 4px 0;width:38%;font-weight:bold;vertical-align:top"><%= f.label %></td><td style="padding:4px 0;vertical-align:top"><%= f.value %></td></tr>
+  <% } %>
+<% }) %>
 </table>
+<% } %>

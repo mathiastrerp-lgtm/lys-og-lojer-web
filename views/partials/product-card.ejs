@@ -1,12 +1,19 @@
-<article class="card">
-  <div class="card-img"><% if (p.image) { %><img src="<%= p.image.url %>" alt="<%= p.image.alt || p.name %>" loading="lazy" width="600" height="450"><% } %></div>
+<%# Kort for en vare, der lejes enkeltvis. Brug: include('partials/product-card', { p }) – p kommer fra catalog.listProducts().
+    Valgfrit: cardHeading: 'h2' (når kortet står lige under sidens h1), cardHref (en anden adresse end p.url), cardNote (en ekstra linje),
+    cardCompact: true (lille kort uden tekstlinje og uden prismærke – så skal rækken af kort have ét fælles prismærke:
+    include('partials/price-note', { block: true })).
+    Har siden en altOnce (forsiden), er billedet kun beskrevet første gang, filen vises – en gentagelse er ren pynt med alt="". %>
+<% const H = locals.cardHeading === 'h2' ? 'h2' : 'h3'; const compact = !!locals.cardCompact; %>
+<article class="card card-product<%= compact ? ' card-compact' : '' %>">
+  <div class="card-img"><% if (p.image) { %><img src="<%= p.image.url %>" alt="<%= locals.altOnce ? altOnce(p.image.url, p.image.alt || p.name) : (p.image.alt || p.name) %>" loading="lazy" width="600" height="450"><%- include('inspiration-mark', { image: p.image }) %><% } %></div>
   <div class="card-body">
-    <div class="tags">
-      <span class="tag"><%= p.placementLabel %></span>
-      <% if (p.needs_power) { %><span class="tag tag-power">Kræver strøm</span><% } %>
+    <<%= H %> class="card-title"><a href="<%= locals.cardHref || p.url %>"><%= p.name %></a></<%= H %>>
+    <% if (p.summary && !compact) { %><p class="card-text"><%= p.summary %></p><% } %>
+    <% if (locals.cardNote) { %><p class="card-meta"><%= cardNote %></p><% } %>
+    <div class="price-row">
+      <%# Et beløb står altid med sin lejeperiode: »for op til 7 dage« eller »Lejeperiode efter aftale« (0 dage). %>
+      <p class="price"><span class="amount"><%= p.priceText %></span><% if (p.hasPrice) { %> <span class="period"><%= p.periodLabel %></span><% } %></p>
+      <% if (p.hasPrice && !compact) { %><%- include('price-note', { block: false }) %><% } %>
     </div>
-    <h3><a href="<%= p.url %>"><%= p.name %></a></h3>
-    <p><%= p.summary %></p>
-    <p class="price"><%= kr(p.price) %> <small>for op til <%= plural(p.included_days, 'dag', 'dage') %></small></p>
   </div>
 </article>

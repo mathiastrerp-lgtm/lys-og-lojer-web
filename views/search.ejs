@@ -1,0 +1,95 @@
+<%- include('partials/header') %>
+<%# Søgesiden (designbeskrivelsens afsnit 6.4). Tre tilstande:
+    1. Resultater – i grupperne Pakker · Lej enkeltvis · Guides og sider, med antallet meldt i role="status".
+    2. Ingen resultater – »Vi fandt ikke noget med »…«« og forslag: tre ord at prøve, de fem grupper, pakkefinderen og »Spørg os«.
+    3. Tom søgning – de samme forslag uden »fandt ikke«-sætningen.
+    Antallet (data-announce) læses op af public/js/find.js, når siden er hentet.
+    Søgningen (query) er kundens egen tekst og skrives kun ud som escapet tekst. Søgefeltet i sidehovedet er forudfyldt (searchQuery). %>
+<% const ingen = !found.results.length;
+   // Står der pakker øverst, fordi de dækker antallet af borde, siger vi det.
+   const loeftet = found.tables && found.results.some(function (hit) { return hit.type === 'package' && hit.note; }); %>
+<div class="wrap page-end find-page">
+<% if (!ingen) { %>
+  <header class="page-head find-head">
+    <h1>Søgning på »<%= query %>«</h1>
+    <p class="find-status" role="status" data-announce><strong><%= plural(found.total, 'resultat', 'resultater') %></strong><% if (loeftet) { %> – øverst står de pakker, der kan dække <%= plural(found.tables, 'bord', 'borde') %><% } %><% if (found.total > found.results.length) { %>. Vi viser de <%= found.results.length %>, der passer bedst<% } %></p>
+  </header>
+
+  <div class="find-layout">
+    <div class="find-groups">
+      <% sections.forEach(function (section) { %>
+      <section class="find-group" aria-labelledby="find-<%= section.id %>">
+        <h2 id="find-<%= section.id %>"><%= section.title %> <span class="find-count"><%= section.results.length %><span class="visually-hidden"> <%= section.results.length === 1 ? 'resultat' : 'resultater' %></span></span></h2>
+        <ul class="find-list">
+          <% section.results.forEach(function (hit) { %><%- include('partials/search-result', { hit }) %>
+          <% }) %>
+        </ul>
+      </section>
+      <% }) %>
+    </div>
+
+    <aside class="panel find-aside" aria-labelledby="find-hjaelp">
+      <h2 id="find-hjaelp">Fandt du ikke det, du ledte efter?</h2>
+      <p>Fortæl, hvad du skal fejre, så viser vi de pakker, der passer – eller skriv til os, så hjælper vi dig videre.</p>
+      <div class="find-actions">
+        <a class="btn btn-primary" href="/fest">Find pynt til min fest</a>
+        <a class="btn btn-ghost" href="/kontakt">Spørg os</a>
+      </div>
+    </aside>
+  </div>
+<% } else { %>
+  <header class="page-head find-head">
+    <% if (query) { %>
+    <h1>Vi fandt ikke noget med »<%= query %>«</h1>
+    <p role="status" data-announce><span class="visually-hidden">Ingen resultater. </span>Prøv et andet ord – eller brug et af forslagene herunder.</p>
+    <% } else { %>
+    <h1>Søg</h1>
+    <p role="status">Skriv, hvad du leder efter. Vi søger i pakker, pynt til leje, guides og praktisk info.</p>
+    <% } %>
+  </header>
+
+  <div class="find-empty">
+    <section class="panel find-again" aria-label="<%= query ? 'Søg igen' : 'Søg på siden' %>">
+      <form class="find-form" role="search" aria-label="<%= query ? 'Søg igen' : 'Søg på siden' %>" method="get" action="/soeg" novalidate>
+        <label for="soeg-igen"><%= query ? 'Søg igen' : 'Hvad leder du efter?' %></label>
+        <div class="search-field">
+          <input type="search" id="soeg-igen" name="q" value="<%= query %>" placeholder="Søg, fx fotobaggrund" autocomplete="off" enterkeyhint="search">
+          <button type="submit"><%- include('partials/icon-search') %><span class="visually-hidden">Søg</span></button>
+        </div>
+      </form>
+      <div class="find-try">
+        <p class="filter-label" id="proev-title">Prøv fx</p>
+        <ul class="chip-row" aria-labelledby="proev-title">
+          <% tryWords.forEach(function (word) { %><li><a class="chip" href="/soeg?q=<%= encodeURIComponent(word) %>"><%= word %></a></li>
+          <% }) %>
+        </ul>
+      </div>
+    </section>
+
+    <section aria-labelledby="find-grupper">
+      <div class="section-head">
+        <div>
+          <h2 id="find-grupper">Eller start med anledningen</h2>
+          <p class="muted">Pakker samlet efter, hvad du skal pynte op til.</p>
+        </div>
+      </div>
+      <ul class="tile-row tile-row-5">
+        <% groups.forEach(function (g) { %><li><a class="tile" href="<%= g.href %>"><span class="tile-title"><%= g.name %></span><% if (g.line) { %> <span class="tile-text"><%= g.line %></span><% } %></a></li>
+        <% }) %>
+      </ul>
+    </section>
+
+    <section class="panel find-more" aria-labelledby="find-hjaelp">
+      <div class="find-more-text">
+        <h2 id="find-hjaelp">Vil du have hjælp til at vælge?</h2>
+        <p>Fortæl, hvad du skal fejre, så viser vi de pakker, der passer – eller skriv til os, så hjælper vi dig videre.</p>
+      </div>
+      <div class="find-actions">
+        <a class="btn btn-primary" href="/fest">Find pynt til min fest</a>
+        <a class="btn btn-ghost" href="/kontakt">Spørg os</a>
+      </div>
+    </section>
+  </div>
+<% } %>
+</div>
+<%- include('partials/footer') %>

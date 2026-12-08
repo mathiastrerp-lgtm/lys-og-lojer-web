@@ -1,0 +1,69 @@
+<%- include('partials/header') %>
+<%# En guide (designbeskrivelsens afsnit 10.4): billede, overskrift, intro, nummererede trin, »Det skal du bruge« og ét link videre.
+    Rækkefølgen i html'en er den, man ser på mobil. På brede skærme står teksten til venstre og billedet til højre,
+    og »Det skal du bruge« står ved siden af trinene (se inspiration.css).
+    Trinene kommer fra catalog.parseSteps: hvert trin har en overskrift og en tekst, hvor linjeskift bevares (.pre-line).
+    Linket videre (videre) har klassen .insp-videre – der er præcis ét pr. guide. Er det guidens pakke, står det som
+    pakkens knap i »Det skal du bruge«; ellers står det i sit eget bånd til sidst. %>
+<% const steps = guide.stepList;
+   const hasNeed = !!(pkg || product);
+   const ownBand = !(pkg && videre.kind === 'pakke'); %>
+<div class="wrap page-end">
+  <nav class="crumbs insp-crumbs" aria-label="Brødkrummer"><ol>
+    <li><a href="/inspiration">Inspiration</a></li>
+    <li aria-current="page"><%= guide.title %></li>
+  </ol></nav>
+
+  <article class="insp-guide<%= guide.image ? '' : ' insp-guide-noimg' %><%= hasNeed ? '' : ' insp-guide-solo' %><%= steps.length ? '' : ' insp-guide-nosteps' %>">
+    <% if (guide.image) { %>
+    <div class="media insp-figure"><img src="<%= guide.image.url %>" alt="<%= altOnce(guide.image.url, guide.image.alt) %>" width="1200" height="900" fetchpriority="high"><%- include('partials/inspiration-mark', { image: guide.image }) %></div>
+    <% } %>
+
+    <header class="insp-head">
+      <p class="eyebrow">Guide</p>
+      <h1><%= guide.title %></h1>
+      <% if (guide.summary) { %><p class="insp-intro"><%= guide.summary %></p><% } %>
+      <% if (hasNeed) { %><p class="insp-uses">Du skal bruge: <a href="#det-skal-du-bruge"><%= (pkg || product).name %></a></p><% } %>
+    </header>
+
+    <% if (steps.length) { %>
+    <section class="insp-how" aria-labelledby="trin-title">
+      <h2 id="trin-title">Trin for trin</h2>
+      <ol class="step-list insp-steps" role="list">
+        <% steps.forEach(function (trin) { %>
+        <li>
+          <h3><%= trin.heading %></h3>
+          <% if (trin.text) { %><p class="pre-line"><%= trin.text %></p><% } %>
+        </li>
+        <% }) %>
+      </ol>
+    </section>
+    <% } %>
+
+    <% if (hasNeed) { %><%- include('partials/guide-need', { pkg, product, pkgThumb, productThumb, videre }) %><% } %>
+
+    <% if (ownBand) { %>
+    <section class="insp-next" aria-labelledby="videre-title">
+      <div class="insp-next-text">
+        <h2 id="videre-title"><%= videre.heading %></h2>
+        <p><%= videre.text %></p>
+      </div>
+      <p class="insp-next-action"><a class="btn btn-primary insp-videre" href="<%= videre.href %>"><%= videre.label %></a></p>
+    </section>
+    <% } %>
+  </article>
+
+  <% if (more.length) { %>
+  <section class="insp-more" aria-labelledby="flere-title">
+    <div class="section-head">
+      <h2 id="flere-title">Flere guides</h2>
+      <a class="more-link" href="/inspiration">Se al inspiration</a>
+    </div>
+    <div class="insp-more-list insp-more-list-<%= more.length %>">
+      <% more.forEach(function (g) { %><%- include('partials/guide-card', { g, cardRow: true }) %>
+      <% }) %>
+    </div>
+  </section>
+  <% } %>
+</div>
+<%- include('partials/footer') %>

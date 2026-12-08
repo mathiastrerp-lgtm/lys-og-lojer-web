@@ -1,0 +1,179 @@
+<%- include('partials/header') %>
+<%# Pakkefinderen »Find pynt til min fest« (designbeskrivelsens afsnit 6.3). Reglerne ligger i src/finder.js; ruten i src/routes/fest.js.
+    Øverst: billedet af den lille festpakke og en kort GET-formular, hvor alle spørgsmål kan springes over.
+    Derunder resultatet (#resultat – formularen hopper hertil), og til sidst »Eller lej enkeltvis«.
+    altOnce(adresse, beskrivelse) giver beskrivelsen første gang, en billedfil vises på siden – en gentagelse er ren pynt med alt="". %>
+<%
+  // Feltets hjælpetekst og fejl, så skærmlæsere læser dem sammen med feltet.
+  const describedBy = function (name, ids) {
+    const list = (ids || []).concat(errors[name] ? [name + '-fejl'] : []);
+    return (list.length ? ' aria-describedby="' + list.join(' ') + '"' : '') + (errors[name] ? ' aria-invalid="true"' : '');
+  };
+  // Vejen videre står i selve resultatet, når ingen pakke passer – ellers i et felt sidst blandt kortene.
+  const noFit = state === 'intet' || state === 'borde';
+  // Anledningens navn inde i en sætning: kun første bogstav gøres småt – »Barnedåb« bliver »barnedåb«, men en forkortelse står, som den er.
+  const occasionName = choices.occasion ? lowerFirst(choices.occasion.name) : '';
+%>
+
+<%# 1. Billedet og spørgsmålene. På mobil står billedet først i lav højde; på bred skærm står det til højre for formularen. %>
+<div class="wrap fest-top<%= top ? '' : ' fest-top-text' %>">
+  <% if (top) { %>
+  <figure class="fest-figure">
+    <div class="media fest-media"><img src="<%= top.url %>" alt="<%= altOnce(top.url, top.alt) %>" width="1200" height="900" fetchpriority="high"><%- include('partials/inspiration-mark', { image: top }) %></div>
+    <figcaption>På billedet: <%= top.name %></figcaption>
+  </figure>
+  <% } %>
+  <div class="fest-intro">
+    <h1>Find pynt til min fest</h1>
+    <p class="lead">Svar på det, du ved – så viser vi de pakker, der passer. Du kan springe alle spørgsmål over.</p>
+
+    <form class="fest-form" id="find" method="get" action="/fest#resultat" novalidate aria-label="Spørgsmål om festen">
+      <fieldset class="fest-q">
+        <legend>Hvad skal I fejre?</legend>
+        <div class="chip-row">
+          <% occasions.forEach(function (o) { %>
+          <label class="chip" for="anledning-<%= o.slug %>"><input type="radio" class="visually-hidden" id="anledning-<%= o.slug %>" name="anledning" value="<%= o.slug %>"<%= choices.anledning === o.slug ? ' checked' : '' %>><%= o.name %></label>
+          <% }) %>
+          <label class="chip fest-chip-skip" for="anledning-ved-ikke"><input type="radio" class="visually-hidden" id="anledning-ved-ikke" name="anledning" value=""<%= choices.anledning ? '' : ' checked' %>>Ved ikke endnu</label>
+        </div>
+      </fieldset>
+
+      <fieldset class="fest-q">
+        <legend>Hvor?</legend>
+        <div class="chip-row fest-chips-wide">
+          <% places.forEach(function (p) { %>
+          <label class="chip" for="sted-<%= p.key %>"><input type="radio" class="visually-hidden" id="sted-<%= p.key %>" name="sted" value="<%= p.key %>"<%= choices.sted === p.key ? ' checked' : '' %>><span class="fest-chip-text"><strong><%= p.short %></strong> – <%= p.detail %></span></label>
+          <% }) %>
+          <label class="chip fest-chip-skip" for="sted-ved-ikke"><input type="radio" class="visually-hidden" id="sted-ved-ikke" name="sted" value=""<%= choices.sted ? '' : ' checked' %>>Ved ikke endnu</label>
+        </div>
+      </fieldset>
+
+      <fieldset class="fest-q">
+        <legend>Budget</legend>
+        <div class="chip-row">
+          <% budgets.forEach(function (b) { %>
+          <label class="chip" for="budget-<%= b.key %>"><input type="radio" class="visually-hidden" id="budget-<%= b.key %>" name="budget" value="<%= b.key %>"<%= choices.budget === b.key ? ' checked' : '' %>><%= b.label %></label>
+          <% }) %>
+          <label class="chip fest-chip-skip" for="budget-ved-ikke"><input type="radio" class="visually-hidden" id="budget-ved-ikke" name="budget" value=""<%= choices.budget ? '' : ' checked' %>>Ved ikke endnu</label>
+        </div>
+      </fieldset>
+
+      <div class="field fest-borde<%= errors.borde ? ' has-error' : '' %>">
+        <label for="borde">Antal borde</label>
+        <div class="fest-borde-row">
+          <input type="text" id="borde" name="borde" inputmode="numeric" maxlength="3" autocomplete="off" value="<%= choices.bordeText %>"<%- describedBy('borde', ['borde-hint']) %>>
+          <p class="hint" id="borde-hint">Valgfrit. Skriv et tal fra 1 til 40 – så regner vi ud, om pynten rækker.</p>
+        </div>
+        <%- include('partials/err', { name: 'borde' }) %>
+      </div>
+
+      <div class="form-actions fest-actions">
+        <button class="btn btn-primary" type="submit">Vis pakker, der passer</button>
+        <% if (choices.any || errors.borde) { %><a class="fest-reset" href="/fest">Start forfra</a><% } %>
+      </div>
+    </form>
+
+    <p class="fest-business">Er det til en virksomhed? <a href="/erhverv">Se løsninger til erhverv</a></p>
+  </div>
+</div>
+
+<%# 2. Resultatet. Inde i sektionen står der ikke andre sektioner – kun overskrift, antal, kort og vejen videre.
+    Formularen hopper hertil (#resultat). Sektionen kan få fokus (tabindex="-1"), så tastatur og skærmlæser fortsætter herfra;
+    Antallet (role="status") stod der fra sidens start og bliver derfor ikke læst op af sig selv: det beskriver sektionen
+    (aria-describedby), så det læses sammen med overskriften, når sektionen får fokus – efter en eventuel fejl ved »Antal borde«. %>
+<section class="section section-alt fest-result" id="resultat" aria-labelledby="resultat-titel" aria-describedby="<%= errors.borde ? 'resultat-fejl ' : '' %>resultat-antal" tabindex="-1">
+  <div class="wrap">
+    <div class="fest-result-head">
+      <h2 id="resultat-titel"><%
+        if (state === 'alle') { %>Alle pakker til festen<% }
+        else if (state === 'passer') { %>Pakker, der passer<% }
+        else if (state === 'borde') { %>Til <%= plural(choices.borde, 'bord', 'borde') %> laver vi et forslag<% }
+        else if (choices.any) { %>Vi fandt ikke en færdig pakke til det hele<% }
+        else { %>Ingen pakker lige nu<% } %></h2>
+      <p class="result-count" id="resultat-antal" role="status"><%= status %></p>
+      <% if (chosen.length) { %>
+      <p class="fest-chosen"><span class="fest-chosen-label">Dine valg:</span> <% chosen.forEach(function (c) { %><span class="tag"><%= c %></span> <% }) %><a href="#find">Ret dine svar</a></p>
+      <% } else if (state === 'alle') { %>
+      <p class="fest-chosen">Svar på spørgsmålene ovenfor, så viser vi kun de pakker, der passer.</p>
+      <% } %>
+    </div>
+
+    <% if (errors.borde) { %>
+    <%# Formularen hopper herned, så fejlen ved feltet »Antal borde« står også her – med et link op til feltet.
+        Beskeden får fokus fra public/js/site.js, når siden er hentet. %>
+    <div class="error-summary fest-error" id="resultat-fejl" tabindex="-1" data-error-summary>
+      <h3>Antal borde er ikke regnet med</h3>
+      <ul><li><a href="#borde"><%= errors.borde %></a></li></ul>
+    </div>
+    <% } %>
+
+    <% if (noFit) { %>
+    <%# Ingen pakke passer: sig det tydeligt, og giv en vej videre – før de nærmeste pakker. %>
+    <div class="fest-forward">
+      <% if (state === 'borde') { %>
+      <p>Pakkerne herunder har pynt til færre borde. Fortæl os, hvor mange I bliver, så sætter vi pynt sammen til alle <%= choices.borde %> borde.</p>
+      <% } else if (choices.any) { %>
+      <p>Ingen af vores færdige pakker passer til alle dine valg. Fortæl os, hvad I skal fejre, og hvor festen holdes – så sætter vi pynten sammen til jer.</p>
+      <% } else { %>
+      <p>Vi har ingen færdige pakker på siden lige nu. Fortæl os, hvad I skal fejre – så sætter vi pynten sammen til jer.</p>
+      <% } %>
+      <p class="fest-forward-actions">
+        <a class="btn btn-primary" href="<%= forslagUrl %>">Fortæl os om festen, så sender vi et forslag</a>
+        <a class="fest-forward-more" href="<%= singleUrl %>"><%= occasionName ? `Lej pynt til ${occasionName} enkeltvis` : 'Lej pynten enkeltvis' %></a>
+      </p>
+    </div>
+    <% } %>
+
+    <% if (fits.length) { %>
+    <div class="grid-3 fest-grid">
+      <% fits.forEach(function (entry) { %><%- include('partials/fest-pakke', { entry, borde: choices.borde, forslagUrl }) %>
+      <% }) %>
+      <%# Sidst blandt kortene: vejen videre, hvis ingen af pakkerne er helt rigtige. %>
+      <div class="fest-ask">
+        <h3>Passer ingen af dem helt?</h3>
+        <p><a href="<%= forslagUrl %>">Fortæl os om festen, så sender vi et forslag</a></p>
+        <p class="fest-ask-more"><a href="<%= single.length ? '#enkeltvis' : singleUrl %>">Eller lej pynten enkeltvis</a></p>
+      </div>
+    </div>
+    <% } %>
+
+    <% if (tooMany.length) { %>
+    <h3 class="fest-sub">Pakker til færre borde</h3>
+    <% if (fits.length) { %><p class="fest-sub-text">De har ikke pynt til <%= plural(choices.borde, 'bord', 'borde') %>, som de er – men vi laver gerne et forslag.</p><% } %>
+    <div class="grid-3 fest-grid">
+      <% tooMany.forEach(function (entry) { %><%- include('partials/fest-pakke', { entry, borde: choices.borde, forslagUrl, cardHeading: 'h4' }) %>
+      <% }) %>
+    </div>
+    <% } %>
+
+    <% if (nearest.length) { %>
+    <h3 class="fest-sub">De nærmeste pakker</h3>
+    <p class="fest-sub-text">Mærket på kortet viser, hvad der ikke passer til dine valg.</p>
+    <div class="grid-3 fest-grid">
+      <% nearest.forEach(function (entry) { %><%- include('partials/fest-pakke', { entry, borde: choices.borde, forslagUrl, cardHeading: 'h4' }) %>
+      <% }) %>
+    </div>
+    <% } %>
+  </div>
+</section>
+
+<%# 3. Eller lej enkeltvis: op til fire varer med anledningen. Prismærket står én gang under rækken. %>
+<% if (single.length) { %>
+<section class="section fest-single" id="enkeltvis" aria-labelledby="enkeltvis-titel">
+  <div class="wrap">
+    <div class="section-head">
+      <div>
+        <h2 id="enkeltvis-titel">Eller lej enkeltvis</h2>
+        <p class="muted">Sæt selv pynten sammen. Her er noget af det, du kan leje til <%= occasionName %>.</p>
+      </div>
+      <a class="more-link" href="<%= singleUrl %>">Se alt til <%= occasionName %></a>
+    </div>
+    <div class="fest-products">
+      <% single.forEach(function (p) { %><%- include('partials/product-card', { p, cardCompact: true }) %>
+      <% }) %>
+    </div>
+    <% if (single.some(function (p) { return p.hasPrice; })) { %><%- include('partials/price-note', { block: true }) %><% } %>
+  </div>
+</section>
+<% } %>
+<%- include('partials/footer') %>
