@@ -771,7 +771,7 @@ const V4_GUIDES = [
     image_url: IMG('paaske-indgang'),
     image_alt: 'Indgang pyntet op til påske med to store påskeharer, kæmpe påskeæg og plantekummer med påskeliljer og tulipaner',
     steps: steps(
-      ['Hjemme: haven, hoveddøren og terrassen', 'En påskehare og kæmpe påskeæg på plænen kan ses fra vejen. En forårskrans på hoveddøren og et påsketræ på terrassen eller spisebordet gør resten. Når påsken er forbi, afleverer du pynten igen – så skal den ikke opbevares.'],
+      ['Hjemme: haven, hoveddøren og terrassen', 'En påskehare og kæmpe påskeæg på plænen kan ses fra vejen. En forårskrans på hoveddøren og et påsketræ på terrassen eller spisebordet gør resten. Når påsken er forbi, afleverer du pynten igen, så den ikke skal opbevares.'],
       ['Butikken: blikfang i vinduet og ved døren', 'Plantekummer med påskeliljer og tulipaner på hver sin side af døren byder kunderne velkommen. Et påsketræ med æg eller en påskehare i vinduet giver noget at kigge på fra gaden.'],
       ['Kontoret: receptionen og indgangspartiet', 'Et påsketræ på skranken eller i receptionen og en forårskrans på døren gør det tydeligt, at det er påske – uden at fylde i hverdagen.'],
       ['Fortæl os om stedet', 'Skriv, hvor du gerne vil have pyntet op, og hvornår det skal stå klar. Send gerne et billede af stedet med, så foreslår vi pynt, der passer. Efter aftale leverer vi, sætter op og henter pynten igen.'],
@@ -1089,20 +1089,25 @@ function tilV4(ctx) {
   db.run("UPDATE packages SET image_alt = 'Have med lyskæder over et langbord en sommeraften' WHERE image_alt = 'Have med lyskæder over et langbord til fest'");
 
   const list = (slugs) => slugs.map((x) => `'${x}'`).join(',');
-  // Produkter og opsætninger: slettes på en ny installation. Ved en opgradering skjules de, databasen havde i forvejen
-  // (de kan stå i gamle forespørgsler og bære ejerens rettelser) – mens dem, opgraderingen selv lige har oprettet, slettes.
+  // Hvad sker der med de udgåede rækker?
+  //  – Ny installation, eller oprettet af denne opgradering (trin 3 fra version 1 og 2): slettes.
+  //  – Seedens egen række fra før opgraderingen: produkter og opsætninger skjules (de kan stå i gamle forespørgsler
+  //    og bære ejerens rettelser); anledninger slettes.
+  //  – Ejerens egen række med samme webadresse (oprettet, før seeden fik den): røres ikke.
+  const had = (table) => (ctx.retiredBefore && ctx.retiredBefore[table]) || [];
+  const owners = (table) => had(table).filter((slug) => !(SEED[table].get(slug)?.since <= ctx.from));
+  const seedOwn = (table) => RETIRED[table].filter((slug) => !owners(table).includes(slug));
+  const inList = (slugs) => (slugs.length ? list(slugs) : "''");
   for (const table of ['packages', 'products']) {
-    const had = (ctx.retiredBefore && ctx.retiredBefore[table]) || [];
-    const created = RETIRED[table].filter((slug) => !had.includes(slug));
-    if (fresh) db.run(`DELETE FROM ${table} WHERE slug IN (${list(RETIRED[table])})`);
-    else {
-      if (created.length) db.run(`DELETE FROM ${table} WHERE slug IN (${list(created)})`);
-      db.run(`UPDATE ${table} SET active = 0, featured = 0 WHERE slug IN (${list(RETIRED[table])})`);
-    }
+    const created = seedOwn(table).filter((slug) => fresh || !had(table).includes(slug));
+    const older = seedOwn(table).filter((slug) => !created.includes(slug));
+    db.run(`DELETE FROM ${table} WHERE slug IN (${inList(created)})`);
+    db.run(`UPDATE ${table} SET active = 0, featured = 0 WHERE slug IN (${inList(older)})`);
   }
   // Var forsiden låst til en anledning, der forsvinder, vises påsken i stedet.
-  const gone = db.all(`SELECT id FROM occasions WHERE slug IN (${list(RETIRED.occasions)})`).map((o) => String(o.id));
-  db.run(`DELETE FROM occasions WHERE slug IN (${list(RETIRED.occasions)})`);
+  const goneOccasions = seedOwn('occasions');
+  const gone = db.all(`SELECT id FROM occasions WHERE slug IN (${inList(goneOccasions)})`).map((o) => String(o.id));
+  db.run(`DELETE FROM occasions WHERE slug IN (${inList(goneOccasions)})`);
   db.run(`DELETE FROM guides WHERE slug IN (${list(RETIRED.guides)})`);
   // Gruppen »Bryllup« og »Fest og fejring« findes ikke mere. En anledning, ejeren har lagt der, mister sin gruppe.
   db.run("UPDATE occasions SET group_slug = '' WHERE group_slug IN ('bryllup', 'fest')");
@@ -1177,7 +1182,7 @@ function upgradeSeed(db) {
   db.tx(() => {
     const ctx = context(db, v);
     // De udgåede rækker, databasen allerede havde, før opgraderingen gik i gang (se tilV4).
-    ctx.retiredBefore = Object.fromEntries(['packages', 'products'].map((table) => [table,
+    ctx.retiredBefore = Object.fromEntries(['packages', 'products', 'occasions'].map((table) => [table,
       db.all(`SELECT slug FROM ${table} WHERE slug IN (${RETIRED[table].map((x) => `'${x}'`).join(',')})`).map((r) => r.slug)]));
     if (v < 2) tilV2(ctx);
     if (v < 3) tilV3(ctx);
