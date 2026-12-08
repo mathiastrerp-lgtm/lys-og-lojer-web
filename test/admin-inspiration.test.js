@@ -502,6 +502,26 @@ describe('admin: inspiration – opret', () => {
     assert.match(plain((await agent.get(edited.headers.location).expect(200)).text), new RegExp(`Adressen /inspiration/${FOTO} var optaget`));
   });
 
+  test('en lang adresse med et tal efter: at gemme guiden igen uændret beholder adressen – uden beskeden om, at den var optaget', async () => {
+    const ctx = await adminSetup();
+    const { db, agent } = ctx;
+    const lang = 'a'.repeat(80);
+    const first = await create(ctx, { title: 'Første', slug: lang });
+    const second = await create(ctx, { title: 'Anden', slug: lang });
+    const third = await create(ctx, { title: 'Tredje', slug: lang });
+    assert.deepEqual([first.slug, second.slug, third.slug], [lang, `${lang}-2`, `${lang}-3`]);
+    const url = `/admin/inspiration/${third.id}`;
+    await saved(ctx, url, {});
+    const page = (await agent.get(url).expect(200)).text;
+    assert.match(page, /<div class="flash flash-success" role="status">Guiden er gemt\.<\/div>/);
+    assert.equal(guideById(db, third.id).slug, `${lang}-3`);
+    // Også når guiden foran slettes, bliver adressen stående: den skifter kun, når nogen retter i feltet
+    db.run('DELETE FROM guides WHERE id = :id', { id: second.id });
+    await saved(ctx, url, { summary: 'Ny intro' });
+    assert.equal(guideById(db, third.id).slug, `${lang}-3`);
+    await agent.get(`/inspiration/${lang}-3`).expect(200);
+  });
+
   test('rækkefølgen: en ny guide lægges sidst – også når feltet tømmes – og en gemt guide beholder sin plads', async () => {
     const ctx = await adminSetup();
     const { agent, db } = ctx;
@@ -1021,16 +1041,55 @@ describe('admin: inspiration – billede', () => {
     assert.equal(guideCount(db), 4);
   });
 
-  test('en fil, der ikke er et billede, gemmes ikke', async () => {
+  // Før blev en fil af forkert type smidt væk uden et ord, og guiden blev gemt uden billede – på en guide med et billede landede
+  // den nye beskrivelse endda på det gamle billede. Nu afvises formularen med fejlen ved feltet, som på erhvervssidens pladser.
+  const WRONG_TYPE = 'Filen er ikke et billede, vi kan vise. Vælg en JPG-, PNG- eller WebP-fil.';
+
+  test('en fil, der ikke er et billede, afvises ved feltet – en ny guide oprettes ikke', async () => {
     const ctx = await adminSetup();
     const { db } = ctx;
-    for (const type of ['text/html', 'image/svg+xml', 'application/pdf', 'constructor']) {
-      const guide = await create(ctx, { title: `Fil af typen ${type}` }, [['image', 'fil.png', type]]);
-      assert.equal(guide.image_url, '', type);
+    const n = guideCount(db);
+    for (const type of ['text/html', 'image/svg+xml', 'application/pdf', 'image/heic', 'constructor']) {
+      const res = await rejected(ctx, NEW, { title: `Fil af typen ${type}`, steps: STEPS, image_alt: 'Otte borde med lanterner' }, [['image', 'fil.png', type]]);
+      assertFieldError(res.text, 'image', 'files', WRONG_TYPE);
+      // Det skrevne står der stadig
+      assert.equal(valueOf(formFields(res.text, NEW), 'title'), `Fil af typen ${type}`);
+      assert.equal(valueOf(formFields(res.text, NEW), 'image_alt'), 'Otte borde med lanterner');
     }
+    assert.equal(guideCount(db), n);
     await settle();
     assert.deepEqual(uploads(ctx), []);
     assert.deepEqual(marked(db), []);
+  });
+
+  test('på en guide med billede: billedet og beskrivelsen er urørte, når filen ikke er et billede', async () => {
+    const ctx = await adminSetup();
+    const { db } = ctx;
+    const url = editUrl(db, BORDE);
+    const before = guideBySlug(db, BORDE);
+    const res = await rejected(ctx, url, { image_alt: 'Vores eget foto: otte runde borde i Roskilde Kongrescenter' }, [['image', 'IMG_0412.HEIC', 'image/heic']]);
+    assertFieldError(res.text, 'image', 'files', WRONG_TYPE);
+    assert.deepEqual(guideBySlug(db, BORDE), before);
+    // Den offentlige side beskriver stadig tegningen – ikke et foto, der aldrig blev lagt op
+    const side = (await ctx.agent.get(`/inspiration/${BORDE}`).expect(200)).text;
+    assert.doesNotMatch(side, /Vores eget foto/);
+  });
+
+  test('en html- eller svg-fil, der er omdøbt til .png, afvises også – filens første bytes afgør det', async () => {
+    const ctx = await adminSetup();
+    const { db } = ctx;
+    const n = guideCount(db);
+    for (const [filename, bytes] of [['side.png', '<!DOCTYPE html><p>Hej</p>'], ['tegning.png', '<svg xmlns="http://www.w3.org/2000/svg"/>']]) {
+      const page = await ctx.agent.get(NEW).expect(200);
+      let req = ctx.agent.post(NEW);
+      for (const [name, value] of withFields(formFields(page.text, NEW), { title: 'Forklædt fil', steps: STEPS, image_alt: 'Et billede' })) req = req.field(name, String(value));
+      const res = await req.attach('image', Buffer.from(bytes), { filename, contentType: 'image/png' });
+      assert.equal(res.status, 422, filename);
+      assertFieldError(res.text, 'image', 'files', WRONG_TYPE);
+    }
+    assert.equal(guideCount(db), n);
+    await settle();
+    assert.deepEqual(uploads(ctx), []);
   });
 
   test('en ukendt guide kan ikke gemmes – og filen fra forsøget bliver ikke liggende', async () => {
@@ -1145,6 +1204,23 @@ describe('admin: inspiration – slet', () => {
 });
 
 // ---------- Forfalskede formularer ----------
+
+describe('admin: inspiration – når guidens opsætning slettes', () => {
+  test('beskeden efter sletningen nævner guiden, der nu står uden opsætning', async () => {
+    const ctx = await adminSetup();
+    const { db, agent } = ctx;
+    const pkg = packageRow(db, 'cafe-indgang-foraar');
+    const _csrf = await csrfOf(agent, `/admin/pakker/${pkg.id}`);
+    await agent.post(`/admin/pakker/${pkg.id}/slet`).type('form').send({ _csrf }).expect(302);
+    assert.equal(guideBySlug(db, CAFE).package_id, null);
+    const list = (await agent.get('/admin/pakker').expect(200)).text;
+    assert.match(plain(list), /Opsætningen er slettet\. Tidligere forespørgsler med den er ikke berørt\. Guiden »Sådan får caféens indgang fire udtryk på et år« var knyttet til den og står nu uden opsætning – vælg en ny under Inspiration\./);
+    // En opsætning uden guide giver den sædvanlige besked
+    const other = packageRow(db, 'havefesten');
+    await agent.post(`/admin/pakker/${other.id}/slet`).type('form').send({ _csrf: await csrfOf(agent, `/admin/pakker/${other.id}`) }).expect(302);
+    assert.doesNotMatch(plain((await agent.get('/admin/pakker').expect(200)).text), /Guiden/);
+  });
+});
 
 describe('admin: inspiration – formularer uden gyldigt token', () => {
   test('gem og slet afvises med 403, intet ændres, og ingen filer bliver liggende', async () => {

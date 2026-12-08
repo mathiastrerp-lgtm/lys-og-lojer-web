@@ -195,6 +195,12 @@ describe('guidesiden', () => {
     const main = await pageOf(agent, urlOf(GUIDES.borde));
     assert.ok(!main.includes('insp-figure'));
     assert.ok(main.includes(`<h1>${GUIDES.borde.title}</h1>`));
+    // På listen og under »Flere guides« har kortet ingen tom billedflade – det er bare et kort med tekst
+    for (const url of ['/inspiration', urlOf(GUIDES.foto)]) {
+      const card = (await pageOf(agent, url)).match(new RegExp(`<article class="card card-guide[^"]*">(?:(?!</article>)[\\s\\S])*?href="${urlOf(GUIDES.borde)}"[\\s\\S]*?</article>`));
+      assert.ok(card, `${url}: kortet mangler`);
+      assert.doesNotMatch(card[0], /card-img/, url);
+    }
     // Et billede uden beskrivelse får guidens titel som beskrivelse
     setGuide(db, GUIDES.foto.slug, 'image_alt', '');
     assert.equal(images(figureOf(await pageOf(agent, urlOf(GUIDES.foto))))[0].alt, GUIDES.foto.title);
@@ -421,7 +427,9 @@ describe('en skjult eller ukendt guide', () => {
 
   test('en ukendt adresse svarer 404 på dansk – også mærkelige adresser', async () => {
     const { agent } = setup();
-    for (const url of ['/inspiration/findes-ikke', '/inspiration/constructor', '/inspiration/__proto__', '/inspiration/%3Cscript%3E', '/inspiration/1', `/inspiration/${'a'.repeat(300)}`, '/inspiration/otte-konfirmationsborde/mere']) {
+    // Også adresser med en ødelagt %-kode (dem kan Express ikke læse) er bare sider, der ikke findes – ikke »Der skete en fejl«
+    for (const url of ['/inspiration/findes-ikke', '/inspiration/constructor', '/inspiration/__proto__', '/inspiration/%3Cscript%3E', '/inspiration/1', `/inspiration/${'a'.repeat(300)}`, '/inspiration/otte-konfirmationsborde/mere',
+      '/inspiration/%E0%A4%A', '/inspiration/%', '/inspiration/%zz']) {
       const res = await agent.get(url);
       assert.equal(res.status, 404, url);
       assert.match(res.text, /<html lang="da">/);

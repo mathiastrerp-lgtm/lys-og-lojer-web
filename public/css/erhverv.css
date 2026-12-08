@@ -132,12 +132,14 @@
   .erh-tabel tbody th { grid-column: 1 / -1; width: auto; padding-bottom: 0; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
   .erh-tabel tbody td { padding-top: 4px; border-top: 0; }
   .erh-tabel th + th, .erh-tabel td + td { border-left: 1px solid var(--line); }
-  /* Prismærket står på sin egen linje under beløbet, så det ikke deles over to linjer. */
-  .erh-tabel .price-note { display: table; margin: 4px 0 0; }
+  .erh-tabel th, .erh-tabel td { padding-inline: 10px; }
+  /* Prismærket står på sin egen linje under beløbet – lidt mindre her, så det kan stå på én linje i en halv kolonne
+     (fra ca. 380 px). Er der ikke plads, deles det pænt over to linjer i stedet for at stikke ud. */
+  .erh-tabel .price-note { display: table; margin: 4px 0 0; font-size: .74rem; white-space: normal; }
+  .erh-tabel .price-note-example { padding-inline: 6px; }
 }
 @media (max-width: 359.98px) {
   .erh-tabel th, .erh-tabel td { padding-inline: 8px; }
-  .erh-tabel .price-note { white-space: normal; }
 }
 
 
