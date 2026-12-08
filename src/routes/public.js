@@ -6,6 +6,7 @@ const express = require('express');
 const OMRAADER = [
   require('./site'),
   require('./katalog'),
+  require('./vareside'),
   require('./forespoergsel'),
   require('./soeg'),
   require('./fest'),
