@@ -26,6 +26,30 @@ async function adminSetup() {
   return ctx;
 }
 
+// Bord-tilvalget (»To ekstra …« med ekstra borde) bruges ikke af sæsonpynten i kataloget, men maskineriet findes stadig.
+// Testene lægger derfor selv en opsætning til otte borde ind: bordlanterner på hvert bord og et skilt ved indgangen,
+// med jul som primær anledning og butik og erhverv som den anden. Svar: opsætningens id.
+function bordpakke(db) {
+  const vare = (slug, name, price, quantity) => db.run(
+    `INSERT INTO products (slug, name, summary, placement, price, included_days, extra_day_price, deposit, dimensions, quantity, sort)
+     VALUES (:slug, :name, :name, 'begge', :price, 0, 0, 0, 'Højde 30 cm', :quantity, 90)`,
+    { slug, name, price, quantity }).lastInsertRowid;
+  const lanterner = vare('bordlanterner', 'Bordlanterner til ét bord', 110, 30);
+  const skilt = vare('skilt-paa-staffeli', 'Skilt på staffeli', 295, 4);
+  const occ = (slug) => db.get('SELECT id FROM occasions WHERE slug = :slug', { slug }).id;
+  const pakke = db.run(
+    `INSERT INTO packages (slug, name, summary, price, included_days, extra_day_price, deposit, occasion_id, tables, keywords, image_alt, sort)
+     VALUES ('lille-bordpakke', 'Lille bordpakke til otte borde', 'Bordlanterner til otte borde og et skilt ved indgangen.', 995, 0, 0, 0, :jul, 8,
+             'bordpynt, pynt til otte borde, julefrokost i firmaet', 'Otte dækkede borde med en lanterne på hvert bord og et skilt ved døren', 90)`,
+    { jul: occ('jul') }).lastInsertRowid;
+  db.run('INSERT INTO package_occasions (package_id, occasion_id) VALUES (:pakke, :jul), (:pakke, :erhverv)', { pakke, jul: occ('jul'), erhverv: occ('erhverv') });
+  db.run('INSERT INTO package_items (package_id, product_id, quantity) VALUES (:pakke, :lanterner, 8), (:pakke, :skilt, 1)', { pakke, lanterner, skilt });
+  db.run(`INSERT INTO package_addons (package_id, product_id, label, sort, quantity, adds_tables, max_count)
+          VALUES (:pakke, :lanterner, 'To ekstra bordlanterner', 0, 2, 2, 4), (:pakke, :lyskaede, 'Tilføj lyskæde over bordene', 1, 1, 0, 1)`,
+  { pakke, lanterner, lyskaede: db.get("SELECT id FROM products WHERE slug = 'lyskaede-20-m'").id });
+  return pakke;
+}
+
 const occasionId = (db, slug) => db.get('SELECT id FROM occasions WHERE slug = :slug', { slug }).id;
 const packageId = (db, slug) => db.get('SELECT id FROM packages WHERE slug = :slug', { slug }).id;
 const stored = (db, key) => db.get('SELECT value FROM settings WHERE key = :key', { key });
@@ -187,7 +211,7 @@ describe('admin: opsætninger', () => {
   test('formularen viser de nye felter med de gemte værdier, og alle felter har en etiket', async () => {
     const ctx = await adminSetup();
     const { db, agent } = ctx;
-    const id = packageId(db, 'lille-festpakke');
+    const id = bordpakke(db);
     const url = `/admin/pakker/${id}`;
     const page = await agent.get(url).expect(200);
     for (const text of ['Primær anledning', 'Antal borde', 'Søgeord', 'Billedbeskrivelse', INSPIRATION, 'Antal pr. valg', 'Dækker ekstra borde', 'Kan vælges op til']) {
@@ -199,22 +223,22 @@ describe('admin: opsætninger', () => {
 
     const fields = formFields(page.text, url);
     assert.equal(valueOf(fields, 'tables'), '8');
-    assert.match(valueOf(fields, 'keywords'), /konfirmationspakke/);
+    assert.match(valueOf(fields, 'keywords'), /pynt til otte borde/);
     assert.equal(valueOf(fields, 'image_alt'), db.get('SELECT image_alt FROM packages WHERE id = :id', { id }).image_alt);
     assert.ok(valueOf(fields, 'image_alt').length > 10);
     assert.equal(valueOf(fields, 'price'), '995');
     assert.equal(valueOf(fields, 'included_days'), '0');
-    assert.equal(valueOf(fields, 'occasion_id'), String(occasionId(db, 'konfirmation')));
-    assert.deepEqual(valuesOf(fields, 'occasions').sort(), [occasionId(db, 'fest'), occasionId(db, 'konfirmation')].map(String).sort());
+    assert.equal(valueOf(fields, 'occasion_id'), String(occasionId(db, 'jul')));
+    assert.deepEqual(valuesOf(fields, 'occasions').sort(), [occasionId(db, 'erhverv'), occasionId(db, 'jul')].map(String).sort());
 
-    const bd = productId(db, 'borddekoration');
+    const bd = productId(db, 'bordlanterner');
     const lk = productId(db, 'lyskaede-20-m');
     assert.equal(valueOf(fields, `addon_${bd}`), '1');
-    assert.deepEqual(['label', 'qty', 'tables', 'max'].map((k) => valueOf(fields, `addon_${k}_${bd}`)), ['To ekstra borddekorationer', '2', '2', '4']);
+    assert.deepEqual(['label', 'qty', 'tables', 'max'].map((k) => valueOf(fields, `addon_${k}_${bd}`)), ['To ekstra bordlanterner', '2', '2', '4']);
     assert.equal(valueOf(fields, `addon_${lk}`), '1');
     assert.deepEqual(['qty', 'tables', 'max'].map((k) => valueOf(fields, `addon_${k}_${lk}`)), ['1', '0', '1']);
     // Et produkt, der ikke er tilvalg, er ikke krydset af og viser de neutrale tal
-    const vs = productId(db, 'velkomstskilt');
+    const vs = productId(db, 'skilt-paa-staffeli');
     assert.equal(valueOf(fields, `addon_${vs}`), undefined);
     assert.deepEqual(['qty', 'tables', 'max'].map((k) => valueOf(fields, `addon_${k}_${vs}`)), ['1', '0', '1']);
 
@@ -238,30 +262,30 @@ describe('admin: opsætninger', () => {
   test('gemmer flere anledninger, og den primære står altid også blandt dem', async () => {
     const ctx = await adminSetup();
     const { db } = ctx;
-    const id = packageId(db, 'bryllupspakke');
+    const id = packageId(db, 'julehuset');
     const url = `/admin/pakker/${id}`;
     const occ = (slug) => occasionId(db, slug);
 
     // Primær valgt uden flueben ved den: den kommer alligevel med
-    await saved(ctx, url, { occasions: [occ('fest'), occ('konfirmation')], occasion_id: occ('bryllup') });
-    assert.equal(primarySlug(db, id), 'bryllup');
-    assert.deepEqual(packageOccasions(db, id), ['bryllup', 'fest', 'konfirmation']);
+    await saved(ctx, url, { occasions: [occ('halloween'), occ('sommer')], occasion_id: occ('jul') });
+    assert.equal(primarySlug(db, id), 'jul');
+    assert.deepEqual(packageOccasions(db, id), ['halloween', 'jul', 'sommer']);
     const pkg = catalog.getPackage(db, { id });
-    assert.equal(pkg.occasions[0].slug, 'bryllup');
-    assert.deepEqual(pkg.groups, ['bryllup', 'fest']);
+    assert.equal(pkg.occasions[0].slug, 'jul');
+    assert.deepEqual(pkg.groups, ['hoejtider', 'have']);
     // Formularen viser bagefter alle tre som valgt
     const page = await ctx.agent.get(url).expect(200);
-    assert.deepEqual(valuesOf(formFields(page.text, url), 'occasions').map(Number).sort((a, b) => a - b), [occ('fest'), occ('bryllup'), occ('konfirmation')].sort((a, b) => a - b));
+    assert.deepEqual(valuesOf(formFields(page.text, url), 'occasions').map(Number).sort((a, b) => a - b), [occ('halloween'), occ('jul'), occ('sommer')].sort((a, b) => a - b));
 
     // Primær skiftes til en af de afkrydsede; den gamle primære falder ud, når den ikke længere er valgt
-    await saved(ctx, url, { occasions: [occ('fest'), occ('konfirmation')], occasion_id: occ('konfirmation') });
-    assert.equal(primarySlug(db, id), 'konfirmation');
-    assert.deepEqual(packageOccasions(db, id), ['fest', 'konfirmation']);
+    await saved(ctx, url, { occasions: [occ('halloween'), occ('sommer')], occasion_id: occ('sommer') });
+    assert.equal(primarySlug(db, id), 'sommer');
+    assert.deepEqual(packageOccasions(db, id), ['halloween', 'sommer']);
 
     // Ingen primær valgt: den første afkrydsede (laveste rækkefølge) bliver primær
-    await saved(ctx, url, { occasions: [occ('sommer'), occ('jul'), occ('fest')], occasion_id: '' });
-    assert.equal(primarySlug(db, id), 'jul');
-    assert.deepEqual(packageOccasions(db, id), ['fest', 'jul', 'sommer']);
+    await saved(ctx, url, { occasions: [occ('sommer'), occ('jul'), occ('halloween')], occasion_id: '' });
+    assert.equal(primarySlug(db, id), 'halloween');
+    assert.deepEqual(packageOccasions(db, id), ['halloween', 'jul', 'sommer']);
 
     // Ukendte anledninger springes over uden fejl
     await saved(ctx, url, { occasions: ['99999', 'abc', occ('erhverv')], occasion_id: '99999' });
@@ -278,10 +302,10 @@ describe('admin: opsætninger', () => {
   test('gemmer antal borde, søgeord og billedbeskrivelse', async () => {
     const ctx = await adminSetup();
     const { db } = ctx;
-    const id = packageId(db, 'havefesten');
-    await saved(ctx, `/admin/pakker/${id}`, { tables: '12', keywords: 'havefest, lysbuer til fest', image_alt: 'Lysbuer langs en havesti ved skumring' });
+    const id = packageId(db, 'sommerfest-lille-have');
+    await saved(ctx, `/admin/pakker/${id}`, { tables: '12', keywords: 'sommerlys, lysbuer i haven', image_alt: 'Lysbuer langs en havesti ved skumring' });
     const row = db.get('SELECT tables, keywords, image_alt FROM packages WHERE id = :id', { id });
-    assert.deepEqual([row.tables, row.keywords, row.image_alt], [12, 'havefest, lysbuer til fest', 'Lysbuer langs en havesti ved skumring']);
+    assert.deepEqual([row.tables, row.keywords, row.image_alt], [12, 'sommerlys, lysbuer i haven', 'Lysbuer langs en havesti ved skumring']);
     assert.equal(catalog.getPackage(db, { id }).imageAlt, 'Lysbuer langs en havesti ved skumring');
     // Tomt eller ugyldigt antal borde bliver 0 (ikke bordbaseret)
     await saved(ctx, `/admin/pakker/${id}`, { tables: '', keywords: '', image_alt: '' });
@@ -294,21 +318,21 @@ describe('admin: opsætninger', () => {
   test('tilvalg gemmes med tekst, antal pr. valg, ekstra borde og højeste antal – hver gang opsætningen gemmes', async () => {
     const ctx = await adminSetup();
     const { db } = ctx;
-    const id = packageId(db, 'lille-festpakke');
+    const id = bordpakke(db);
     const url = `/admin/pakker/${id}`;
-    const bd = productId(db, 'borddekoration');
+    const bd = productId(db, 'bordlanterner');
     const lk = productId(db, 'lyskaede-20-m');
-    const fb = productId(db, 'fotobaggrund');
+    const fb = productId(db, 'juletrae-med-lys');
 
     // Ret tallene på bord-tilvalget, og tilføj et nyt tilvalg
     await saved(ctx, url, {
-      [`addon_label_${bd}`]: 'Tre ekstra borddekorationer', [`addon_qty_${bd}`]: '3', [`addon_tables_${bd}`]: '3', [`addon_max_${bd}`]: '6',
-      [`addon_${fb}`]: '1', [`addon_label_${fb}`]: 'Tilføj fotobaggrund', [`addon_qty_${fb}`]: '1', [`addon_tables_${fb}`]: '0', [`addon_max_${fb}`]: '1',
+      [`addon_label_${bd}`]: 'Tre ekstra bordlanterner', [`addon_qty_${bd}`]: '3', [`addon_tables_${bd}`]: '3', [`addon_max_${bd}`]: '6',
+      [`addon_${fb}`]: '1', [`addon_label_${fb}`]: 'Tilføj juletræ med lys', [`addon_qty_${fb}`]: '1', [`addon_tables_${fb}`]: '0', [`addon_max_${fb}`]: '1',
     });
     assert.deepEqual(addonRows(db, id), [
-      ['borddekoration', 'Tre ekstra borddekorationer', 3, 3, 6],
+      ['bordlanterner', 'Tre ekstra bordlanterner', 3, 3, 6],
       ['lyskaede-20-m', 'Tilføj lyskæde over bordene', 1, 0, 1],
-      ['fotobaggrund', 'Tilføj fotobaggrund', 1, 0, 1], // nye tilvalg lægges sidst
+      ['juletrae-med-lys', 'Tilføj juletræ med lys', 1, 0, 1], // nye tilvalg lægges sidst
     ]);
     const pkg = catalog.getPackage(db, { id });
     assert.deepEqual([pkg.tableAddon.id, pkg.tableAddon.unitQty, pkg.tableAddon.addsTables, pkg.tableAddon.maxCount], [bd, 3, 3, 6]);
@@ -317,28 +341,28 @@ describe('admin: opsætninger', () => {
     // Gem igen med andre tal: de nye tal står der, og de andre tilvalg er uændrede
     await saved(ctx, url, { [`addon_qty_${bd}`]: '2', [`addon_tables_${bd}`]: '2', [`addon_max_${bd}`]: '4' });
     assert.deepEqual(addonRows(db, id), [
-      ['borddekoration', 'Tre ekstra borddekorationer', 2, 2, 4],
+      ['bordlanterner', 'Tre ekstra bordlanterner', 2, 2, 4],
       ['lyskaede-20-m', 'Tilføj lyskæde over bordene', 1, 0, 1],
-      ['fotobaggrund', 'Tilføj fotobaggrund', 1, 0, 1],
+      ['juletrae-med-lys', 'Tilføj juletræ med lys', 1, 0, 1],
     ]);
 
     // Tomme og ugyldige tal bliver til de neutrale: 1 stk., 0 borde, højst 1
     await saved(ctx, url, { [`addon_qty_${bd}`]: '', [`addon_tables_${bd}`]: '', [`addon_max_${bd}`]: '', [`addon_qty_${lk}`]: '0', [`addon_tables_${lk}`]: '-2', [`addon_max_${lk}`]: 'mange' });
     assert.deepEqual(addonRows(db, id).slice(0, 2), [
-      ['borddekoration', 'Tre ekstra borddekorationer', 1, 0, 1],
+      ['bordlanterner', 'Tre ekstra bordlanterner', 1, 0, 1],
       ['lyskaede-20-m', 'Tilføj lyskæde over bordene', 1, 0, 1],
     ]);
     assert.equal(catalog.getPackage(db, { id }).tableAddon, null);
 
     // Fluebenet fjernes: tilvalget forsvinder, uanset hvad der står i felterne
     await saved(ctx, url, { [`addon_${fb}`]: null, [`addon_${lk}`]: null });
-    assert.deepEqual(addonRows(db, id).map((a) => a[0]), ['borddekoration']);
+    assert.deepEqual(addonRows(db, id).map((a) => a[0]), ['bordlanterner']);
   });
 
   test('et tilvalg på et skjult produkt forsvinder ikke, når opsætningen gemmes', async () => {
     const ctx = await adminSetup();
     const { db } = ctx;
-    const id = packageId(db, 'lille-festpakke');
+    const id = bordpakke(db);
     const url = `/admin/pakker/${id}`;
     const lk = productId(db, 'lyskaede-20-m');
     db.run('UPDATE products SET active = 0 WHERE id = :lk', { lk });
@@ -352,16 +376,16 @@ describe('admin: opsætninger', () => {
   test('pris og dage må være 0, og tomme felter betyder 0 for en ny opsætning', async () => {
     const ctx = await adminSetup();
     const { db, agent } = ctx;
-    const vs = productId(db, 'velkomstskilt');
+    const vs = productId(db, 'paaskehare-120-cm');
 
     // Ny opsætning med tomme felter for pris og dage
-    const created = await save(ctx, '/admin/pakker/ny', { name: 'Pynt efter mål', price: '', included_days: '', [`qty_${vs}`]: '1', occasions: [occasionId(db, 'fest')] });
+    const created = await save(ctx, '/admin/pakker/ny', { name: 'Pynt efter mål', price: '', included_days: '', [`qty_${vs}`]: '1', occasions: [occasionId(db, 'paaske')] });
     assert.equal(created.status, 302);
     const id = Number(created.headers.location.split('/').pop());
     const row = db.get('SELECT * FROM packages WHERE id = :id', { id });
     assert.deepEqual([row.price, row.included_days, row.slug], [0, 0, 'pynt-efter-maal']);
-    assert.equal(primarySlug(db, id), 'fest');
-    assert.deepEqual(packageOccasions(db, id), ['fest']);
+    assert.equal(primarySlug(db, id), 'paaske');
+    assert.deepEqual(packageOccasions(db, id), ['paaske']);
     const pkg = catalog.getPackage(db, { id });
     assert.deepEqual([pkg.priceText, pkg.periodLabel], ['Pris efter aftale', 'Lejeperiode efter aftale']);
     // Admin skriver aldrig »0 kr.« for en opsætning uden pris
@@ -386,14 +410,14 @@ describe('admin: opsætninger', () => {
   test('et uploadet billede kan mærkes som inspiration, og mærket følger billedet', async () => {
     const ctx = await adminSetup();
     const { db, agent } = ctx;
-    const id = packageId(db, 'havefesten');
+    const id = packageId(db, 'sommerfest-lille-have');
     const url = `/admin/pakker/${id}`;
 
     // Tegningen fra demo-indholdet er altid inspiration og kræver ingen række
     assert.equal(catalog.getPackage(db, { id }).image.inspiration, true);
 
     // Upload uden flueben: vores eget foto
-    await saved(ctx, url, { image_alt: 'Vores eget foto af havefesten' }, [['image', 'eget.png']]);
+    await saved(ctx, url, { image_alt: 'Vores eget foto af haven med sommerlys' }, [['image', 'eget.png']]);
     const own = db.get('SELECT image_url FROM packages WHERE id = :id', { id }).image_url;
     assert.match(own, /^\/uploads\/.+\.png$/);
     assert.deepEqual(marked(db), []);
@@ -440,21 +464,21 @@ describe('admin: opsætninger', () => {
   test('en fejl i formularen bevarer de nye felter', async () => {
     const ctx = await adminSetup();
     const { db } = ctx;
-    const id = packageId(db, 'lille-festpakke');
+    const id = bordpakke(db);
     const url = `/admin/pakker/${id}`;
-    const bd = productId(db, 'borddekoration');
+    const bd = productId(db, 'bordlanterner');
     const before = packageState(db, id);
     const res = await save(ctx, url, {
-      name: '', tables: '9', keywords: 'ni borde', image_alt: 'Ni dækkede borde', occasions: [occasionId(db, 'bryllup')], occasion_id: occasionId(db, 'bryllup'),
+      name: '', tables: '9', keywords: 'ni borde', image_alt: 'Ni dækkede borde', occasions: [occasionId(db, 'halloween')], occasion_id: occasionId(db, 'halloween'),
       [`addon_qty_${bd}`]: '3', [`addon_tables_${bd}`]: '3', [`addon_max_${bd}`]: '7', image_inspiration: '1',
     }, [['image', 'fejl.png']]);
     assert.equal(res.status, 422);
     assert.match(res.text, /Opsætningen skal have et navn\./);
     assert.match(res.text, /De valgte billeder blev ikke gemt – vælg dem igen\./);
     const fields = formFields(res.text, url);
-    assert.deepEqual(['tables', 'keywords', 'image_alt', 'occasion_id'].map((k) => valueOf(fields, k)), ['9', 'ni borde', 'Ni dækkede borde', String(occasionId(db, 'bryllup'))]);
-    assert.deepEqual(valuesOf(fields, 'occasions'), [String(occasionId(db, 'bryllup'))]);
-    assert.deepEqual(['label', 'qty', 'tables', 'max'].map((k) => valueOf(fields, `addon_${k}_${bd}`)), ['To ekstra borddekorationer', '3', '3', '7']);
+    assert.deepEqual(['tables', 'keywords', 'image_alt', 'occasion_id'].map((k) => valueOf(fields, k)), ['9', 'ni borde', 'Ni dækkede borde', String(occasionId(db, 'halloween'))]);
+    assert.deepEqual(valuesOf(fields, 'occasions'), [String(occasionId(db, 'halloween'))]);
+    assert.deepEqual(['label', 'qty', 'tables', 'max'].map((k) => valueOf(fields, `addon_${k}_${bd}`)), ['To ekstra bordlanterner', '3', '3', '7']);
     // Intet er gemt, og det uploadede billede er hverken taget i brug eller mærket
     assert.deepEqual(packageState(db, id), before);
     assert.deepEqual(marked(db), []);
@@ -467,7 +491,7 @@ describe('admin: produkter', () => {
   test('formularen viser søgeord, forklaringen om 0 og mærket ved upload – og alle felter har en etiket', async () => {
     const ctx = await adminSetup();
     const { db, agent } = ctx;
-    const id = productId(db, 'fotobaggrund');
+    const id = productId(db, 'plantekummer-foraar');
     const url = `/admin/produkter/${id}`;
     const page = await agent.get(url).expect(200);
     assert.ok(page.text.includes('Søgeord'));
@@ -476,7 +500,7 @@ describe('admin: produkter', () => {
     assert.match(page.text, /0 betyder »Lejeperiode efter aftale«/);
     assert.deepEqual(unlabelled(page.text, url), []);
     const fields = formFields(page.text, url);
-    assert.match(valueOf(fields, 'keywords'), /fotovæg/);
+    assert.match(valueOf(fields, 'keywords'), /påskeliljer/);
     assert.equal(valueOf(fields, 'included_days'), '0');
     const blank = await agent.get('/admin/produkter/ny').expect(200);
     assert.deepEqual(unlabelled(blank.text, '/admin/produkter/ny'), []);
@@ -538,7 +562,7 @@ describe('admin: produkter', () => {
   test('nye billeder kan mærkes som inspiration ved upload, og mærket kan rettes for hvert billede', async () => {
     const ctx = await adminSetup();
     const { db, agent } = ctx;
-    const id = productId(db, 'velkomstskilt');
+    const id = productId(db, 'julemand-180-cm');
     const url = `/admin/produkter/${id}`;
     const seedImage = db.get('SELECT id, url FROM product_images WHERE product_id = :id', { id });
 
@@ -599,10 +623,10 @@ describe('admin: produkter', () => {
 // ---------- Anledninger ----------
 
 describe('admin: anledninger', () => {
-  test('formularen har gruppen med de fem grupper og »Ingen«', async () => {
+  test('formularen har gruppen med de tre grupper og »Ingen«', async () => {
     const ctx = await adminSetup();
     const { db, agent } = ctx;
-    const url = `/admin/anledninger/${occasionId(db, 'konfirmation')}`;
+    const url = `/admin/anledninger/${occasionId(db, 'paaske')}`;
     const page = await agent.get(url).expect(200);
     assert.deepEqual(unlabelled(page.text, url), []);
     const select = page.text.match(/<select\b[^>]*name="group_slug"[^>]*>([\s\S]*?)<\/select>/);
@@ -610,7 +634,7 @@ describe('admin: anledninger', () => {
     assert.match(page.text, /<label[^>]*for="group_slug"[^>]*>Gruppe<\/label>/);
     const options = [...select[1].matchAll(/<option value="([^"]*)"[^>]*>([^<]*)</g)].map((m) => [m[1], unescape(m[2]).trim()]);
     assert.deepEqual(options, [['', 'Ingen'], ...catalog.GROUPS.map((g) => [g.slug, g.name])]);
-    assert.equal(valueOf(formFields(page.text, url), 'group_slug'), 'fest');
+    assert.equal(valueOf(formFields(page.text, url), 'group_slug'), 'hoejtider');
     const blank = await agent.get('/admin/anledninger/ny').expect(200);
     assert.equal(valueOf(formFields(blank.text, '/admin/anledninger/ny'), 'group_slug'), '');
     assert.deepEqual(unlabelled(blank.text, '/admin/anledninger/ny'), []);
@@ -704,8 +728,8 @@ describe('admin: anledninger', () => {
   test('en ny anledning kan få et mærket billede med det samme', async () => {
     const ctx = await adminSetup();
     const { db } = ctx;
-    const res = await saved(ctx, '/admin/anledninger/ny', { name: 'Barnedåb', card_image_inspiration: '1' }, [['hero_image', 'top.png'], ['card_image', 'kort.png']]);
-    const occ = db.get("SELECT * FROM occasions WHERE slug = 'barnedaab'");
+    const res = await saved(ctx, '/admin/anledninger/ny', { name: 'Fastelavn', card_image_inspiration: '1' }, [['hero_image', 'top.png'], ['card_image', 'kort.png']]);
+    const occ = db.get("SELECT * FROM occasions WHERE slug = 'fastelavn'");
     assert.equal(res.headers.location, `/admin/anledninger/${occ.id}`);
     assert.deepEqual(marked(db), [occ.card_image]);
     assert.equal(catalog.isInspiration(db, occ.hero_image), false);
@@ -714,72 +738,73 @@ describe('admin: anledninger', () => {
   test('gruppen kan vælges, fjernes og sættes på en ny anledning', async () => {
     const ctx = await adminSetup();
     const { db, agent } = ctx;
-    const id = occasionId(db, 'konfirmation');
+    const id = occasionId(db, 'paaske');
     const url = `/admin/anledninger/${id}`;
     const group = () => db.get('SELECT group_slug FROM occasions WHERE id = :id', { id }).group_slug;
+    // Påskehaven står kun under påske, som hører til højtiderne
+    assert.ok(!catalog.listPackages(db, { group: 'have' }).some((p) => p.slug === 'paaskehaven'));
 
     for (const g of catalog.GROUPS) {
       await saved(ctx, url, { group_slug: g.slug });
       assert.equal(group(), g.slug);
     }
-    // Pakkerne med konfirmation som anledning følger med over i den nye gruppe
+    // Pakkerne med påske som anledning følger med over i den nye gruppe
     await saved(ctx, url, { group_slug: 'have' });
-    assert.ok(catalog.listPackages(db, { group: 'have' }).some((p) => p.slug === 'lille-festpakke'));
-    assert.ok(catalog.listGroups(db).find((g) => g.slug === 'have').occasions.some((o) => o.slug === 'konfirmation'));
+    assert.ok(catalog.listPackages(db, { group: 'have' }).some((p) => p.slug === 'paaskehaven'));
+    assert.ok(catalog.listGroups(db).find((g) => g.slug === 'have').occasions.some((o) => o.slug === 'paaske'));
 
     await saved(ctx, url, { group_slug: '' });
     assert.equal(group(), '');
     assert.equal(catalog.groupOf(db.get('SELECT * FROM occasions WHERE id = :id', { id })), null);
     // En gruppe, der ikke findes, gemmes som ingen gruppe
-    await saved(ctx, url, { group_slug: 'fest' });
+    await saved(ctx, url, { group_slug: 'hoejtider' });
     await saved(ctx, url, { group_slug: 'findes-ikke' });
     assert.equal(group(), '');
 
     // Ny anledning med gruppe
-    const created = await save(ctx, '/admin/anledninger/ny', { name: 'Barnedåb', group_slug: 'fest', active: '1' });
+    const created = await save(ctx, '/admin/anledninger/ny', { name: 'Fastelavn', group_slug: 'hoejtider', active: '1' });
     assert.equal(created.status, 302);
     const nyId = Number(created.headers.location.split('/').pop());
-    assert.deepEqual(Object.values(db.get('SELECT slug, group_slug FROM occasions WHERE id = :nyId', { nyId })), ['barnedaab', 'fest']);
+    assert.deepEqual(Object.values(db.get('SELECT slug, group_slug FROM occasions WHERE id = :nyId', { nyId })), ['fastelavn', 'hoejtider']);
     // Oversigten viser gruppens navn
     const list = await agent.get('/admin/forside').expect(200);
     const line = list.text.split('<tr>').find((tr) => tr.includes(`/admin/anledninger/${nyId}"`));
-    assert.match(line, /Fest og fejring/);
+    assert.match(line, /Højtider/);
   });
 
   test('når en anledning slettes, får dens opsætninger en ny primær anledning – eller ingen', async () => {
     const ctx = await adminSetup();
     const { db, agent } = ctx;
     const occ = (slug) => occasionId(db, slug);
-    const lille = packageId(db, 'lille-festpakke'); // konfirmation (primær) + fest
-    const sommer = packageId(db, 'cafe-indgang-sommer'); // erhverv (primær) + sommer
-    const bryllup = packageId(db, 'bryllupspakke'); // kun bryllup
-    const have = packageId(db, 'havefesten'); // bryllup (primær) + sommer
+    const firma = packageId(db, 'firmaets-indgang'); // erhverv (primær) + jul
+    const paaske = packageId(db, 'paaskehaven'); // kun påske
+    const have = packageId(db, 'sommerfest-lille-have'); // kun sommer
     // Én opsætning med tre anledninger: den første tilbageværende er den med lavest rækkefølge
-    await saved(ctx, `/admin/pakker/${have}`, { occasions: [occ('sommer'), occ('halloween'), occ('bryllup')], occasion_id: occ('bryllup') });
-    db.setSetting('frontpage_occasion', String(occ('bryllup')));
+    await saved(ctx, `/admin/pakker/${have}`, { occasions: [occ('sommer'), occ('halloween'), occ('paaske')], occasion_id: occ('paaske') });
+    db.setSetting('frontpage_occasion', String(occ('paaske')));
 
     const _csrf = await csrfOf(agent, '/admin/forside');
-    await agent.post(`/admin/anledninger/${occ('konfirmation')}/slet`).type('form').send({ _csrf }).expect(302);
-    assert.equal(primarySlug(db, lille), 'fest');
-    assert.deepEqual(packageOccasions(db, lille), ['fest']);
+    await agent.post(`/admin/anledninger/${occ('erhverv')}/slet`).type('form').send({ _csrf }).expect(302);
+    assert.equal(primarySlug(db, firma), 'jul');
+    assert.deepEqual(packageOccasions(db, firma), ['jul']);
 
-    await agent.post(`/admin/anledninger/${occ('bryllup')}/slet`).type('form').send({ _csrf }).expect(302);
-    assert.equal(primarySlug(db, bryllup), null, 'ingen anledninger tilbage');
-    assert.deepEqual(packageOccasions(db, bryllup), []);
+    await agent.post(`/admin/anledninger/${occ('paaske')}/slet`).type('form').send({ _csrf }).expect(302);
+    assert.equal(primarySlug(db, paaske), null, 'ingen anledninger tilbage');
+    assert.deepEqual(packageOccasions(db, paaske), []);
     assert.equal(primarySlug(db, have), 'halloween');
     assert.deepEqual(packageOccasions(db, have), ['halloween', 'sommer']);
     assert.equal(db.getSetting('frontpage_occasion'), 'auto', 'forsiden er ikke længere låst til den slettede anledning');
 
     // En sekundær anledning kan slettes uden at røre den primære
     await agent.post(`/admin/anledninger/${occ('sommer')}/slet`).type('form').send({ _csrf }).expect(302);
-    assert.equal(primarySlug(db, sommer), 'erhverv');
-    assert.deepEqual(packageOccasions(db, sommer), ['erhverv']);
+    assert.equal(primarySlug(db, have), 'halloween');
+    assert.deepEqual(packageOccasions(db, have), ['halloween']);
 
     // Den primære står stadig altid i package_occasions, og siderne virker
     for (const pk of db.all('SELECT id, occasion_id FROM packages WHERE occasion_id IS NOT NULL')) {
       assert.ok(db.get('SELECT 1 AS x FROM package_occasions WHERE package_id = :id AND occasion_id = :occasion_id', pk), `opsætning ${pk.id}`);
     }
-    for (const url of [`/admin/pakker/${lille}`, `/admin/pakker/${bryllup}`, `/admin/pakker/${have}`, '/admin/pakker', '/admin/forside', '/opsaetninger']) {
+    for (const url of [`/admin/pakker/${firma}`, `/admin/pakker/${paaske}`, `/admin/pakker/${have}`, '/admin/pakker', '/admin/forside', '/opsaetninger']) {
       assert.equal((await agent.get(url)).status, 200, url);
     }
   });
@@ -803,7 +828,8 @@ describe('admin: forside', () => {
     assert.deepEqual(unlabelled(page.text, '/admin/forside'), []);
     const fields = formFields(page.text, '/admin/forside');
     assert.equal(valueOf(fields, 'hero_image_alt'), SETTING_DEFAULTS.hero_image_alt);
-    assert.equal(valueOf(fields, 'frontpage_occasion'), 'auto');
+    // Forsiden viser påsken fra start
+    assert.equal(valueOf(fields, 'frontpage_occasion'), String(occasionId(ctx.db, 'paaske')));
     assert.match(formHtml(page.text, '/admin/forside'), /<input[^>]*type="file"[^>]*name="hero_image"/);
   });
 
@@ -849,7 +875,7 @@ describe('admin: forside', () => {
     assert.deepEqual(hero(db), [image, 'Langbord med lyskæder i vores have']);
 
     // Et nyt upload erstatter det gamle
-    await saved(ctx, '/admin/forside', { hero_image_alt: 'Bryllupsbue ved indgangen', hero_image_inspiration: '1' }, [['hero_image', 'nyt.png']]);
+    await saved(ctx, '/admin/forside', { hero_image_alt: 'Påskehare ved indgangen', hero_image_inspiration: '1' }, [['hero_image', 'nyt.png']]);
     const [second] = hero(db);
     assert.notEqual(second, image);
     assert.deepEqual(marked(db), [second]);
@@ -878,15 +904,15 @@ describe('admin: forside', () => {
     const uploads = () => (fs.existsSync(ctx.uploadDir) ? fs.readdirSync(ctx.uploadDir).length : 0);
 
     // Uden beskrivelse
-    const empty = await save(ctx, '/admin/forside', { hero_image_alt: '', frontpage_occasion: occasionId(db, 'paaske') }, [['hero_image', 'forside.png']]);
+    const empty = await save(ctx, '/admin/forside', { hero_image_alt: '', frontpage_occasion: occasionId(db, 'jul') }, [['hero_image', 'forside.png']]);
     assert.equal(empty.status, 422);
     assert.match(empty.text, /Beskriv kort, hvad billedet viser\./);
     assert.match(empty.text, /role="alert"/);
     assert.match(empty.text, /De valgte billeder blev ikke gemt – vælg dem igen\./, 'siden siger, at billedet skal vælges igen');
     // Intet er gemt, og de øvrige valg står stadig i formularen
     assert.deepEqual(hero(db), [SETTING_DEFAULTS.hero_image, SETTING_DEFAULTS.hero_image_alt]);
-    assert.equal(db.getSetting('frontpage_occasion'), 'auto');
-    assert.equal(valueOf(formFields(empty.text, '/admin/forside'), 'frontpage_occasion'), String(occasionId(db, 'paaske')));
+    assert.equal(db.getSetting('frontpage_occasion'), String(occasionId(db, 'paaske')));
+    assert.equal(valueOf(formFields(empty.text, '/admin/forside'), 'frontpage_occasion'), String(occasionId(db, 'jul')));
 
     // Med standardtegningens beskrivelse – den passer ikke til et andet billede
     const same = await save(ctx, '/admin/forside', {}, [['hero_image', 'forside.png']]);
@@ -972,7 +998,7 @@ describe('admin: indstillinger', () => {
     await saveSettings(ctx);
     const after = siteSettings(db);
     for (const key of Object.keys(SETTING_DEFAULTS)) assert.equal(after[key], before[key], key);
-    assert.equal(after.frontpage_occasion, 'auto');
+    assert.equal(after.frontpage_occasion, String(db.get("SELECT id FROM occasions WHERE slug = 'paaske'").id));
     assert.equal(after.seed_version, before.seed_version);
   });
 
@@ -1203,7 +1229,7 @@ describe('admin: skæve værdier fra formularer og adresser', () => {
   test('en ukendt placering eller opsætning gemmes som standardvalget', async () => {
     const ctx = await adminSetup();
     const { db } = ctx;
-    const id = productId(db, 'fotobaggrund');
+    const id = productId(db, 'paaskehare-120-cm');
     const url = `/admin/produkter/${id}`;
     const row = () => db.get('SELECT placement, setup FROM products WHERE id = :id', { id });
     // Navne, alle objekter har i JavaScript, er ikke valg på listen
@@ -1281,7 +1307,7 @@ describe('admin: filer, der ikke skal gemmes', () => {
     const ctx = await adminSetup();
     const { db, agent } = ctx;
     const formularer = [
-      [`/admin/pakker/${packageId(db, 'havefesten')}`, 'image'],
+      [`/admin/pakker/${packageId(db, 'sommerfest-lille-have')}`, 'image'],
       [`/admin/produkter/${productId(db, 'lysbuer')}`, 'images'],
       [`/admin/anledninger/${occasionId(db, 'jul')}`, 'hero_image'],
       ['/admin/forside', 'hero_image'],
@@ -1332,7 +1358,7 @@ describe('admin: filer, der ikke skal gemmes', () => {
   test('et felt med plads til ét billede gemmer kun det første', async () => {
     const ctx = await adminSetup();
     const { db } = ctx;
-    const pid = packageId(db, 'havefesten');
+    const pid = packageId(db, 'sommerfest-lille-have');
     await saved(ctx, `/admin/pakker/${pid}`, {}, [['image', 'et.png'], ['image', 'to.png'], ['images', 'forkert-felt.png']]);
     const oid = occasionId(db, 'jul');
     await saved(ctx, `/admin/anledninger/${oid}`, {}, [['hero_image', 'top.png'], ['card_image', 'kort.png'], ['hero_image', 'top-to.png'], ['image', 'forkert-felt.png']]);
@@ -1355,7 +1381,7 @@ describe('admin: hvert felt har sit eget navn', () => {
     const pid = productId(db, 'lysbuer');
     await saved(ctx, `/admin/produkter/${pid}`, {}, [['images', 'et.png'], ['images', 'to.png']]);
     const urls = [
-      `/admin/pakker/${packageId(db, 'lille-festpakke')}`, '/admin/pakker/ny',
+      `/admin/pakker/${bordpakke(db)}`, '/admin/pakker/ny',
       `/admin/produkter/${pid}`, '/admin/produkter/ny',
       `/admin/anledninger/${occasionId(db, 'jul')}`, '/admin/anledninger/ny',
       '/admin/forside', '/admin/indstillinger',

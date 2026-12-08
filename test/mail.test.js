@@ -1,7 +1,7 @@
 'use strict';
 // Mails og testtilstand (designbeskrivelsens afsnit 3.5 og 8.7): hvornår siden er i testtilstand, hvem mails sendes fra og til,
 // hvad der gemmes om afsendelsen – og indholdet af de fire mails om en forespørgsel (kvittering, besked til teamet, tilbud
-// og bekræftelse) for en fest med dato, en forespørgsel uden dato og et forslag til en virksomhed.
+// og bekræftelse) for en forespørgsel med dato, en forespørgsel uden dato og et forslag til en virksomhed.
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -44,6 +44,7 @@ function start({ env = {}, transport = true, testMode } = {}) {
   }
   if (testMode !== undefined) options.testMode = testMode;
   const app = createApp(options);
+  bordFixtures(db);
   // Filerne i outbox: modtageren står i klartekst i hver fil.
   const outbox = () => {
     const dir = path.join(dataDir, 'outbox');
@@ -51,6 +52,30 @@ function start({ env = {}, transport = true, testMode } = {}) {
     return fs.readdirSync(dir).filter((f) => f.endsWith('.eml')).map((f) => (fs.readFileSync(path.join(dir, f), 'utf8').match(/^To: (.+)$/m) || [])[1]).sort();
   };
   return { app, db, sent, dataDir, outbox, mailer: app.locals.mailer };
+}
+
+// Sæsonpynten i seed-data har hverken bordbaserede pakker, tilvalg med ekstra borde eller ydelser uden fast pris. Mekanismen
+// findes stadig, så testene lægger selv en lille bordpakke ind: otte bordlanterner og et skilt på staffeli, tilvalget
+// »To ekstra bordlanterner« (to borde mere pr. valg) og ydelsen »Opsætning af pynt« uden fast pris. Lejeperiode efter aftale
+// (0 dage) og intet depositum.
+function bordFixtures(db) {
+  const AFTALE = 'included_days, extra_day_price, deposit';
+  const product = (slug, name, price, quantity, extra = {}) => Number(db.run(
+    `INSERT INTO products (slug, name, summary, placement, price, ${AFTALE}, dimensions, quantity, setup_note)
+     VALUES (:slug, :name, :summary, 'begge', :price, 0, 0, 0, :dimensions, :quantity, :setup_note)`,
+    { slug, name, price, quantity, summary: `${name}.`, dimensions: '', setup_note: '', ...extra },
+  ).lastInsertRowid);
+  const lanterne = product('bordlanterne', 'Bordlanterne til ét bord', 110, 30, { dimensions: 'Højde 28 cm' });
+  const skilt = product('skilt-paa-staffeli', 'Skilt på staffeli', 295, 4, { dimensions: 'Højde 150 cm · bredde 60 cm' });
+  product('opsaetning-af-pynt', 'Opsætning af pynt', 0, 5, { setup_note: 'Vi sætter pynten op og tager den ned igen.' });
+  const pkg = Number(db.run(
+    `INSERT INTO packages (slug, name, summary, price, ${AFTALE}, tables, sort)
+     VALUES ('lille-bordpakke', 'Lille bordpakke til otte borde', 'En bordlanterne til hvert af otte borde og et skilt ved indgangen.', 995, 0, 0, 0, 8, 99)`,
+  ).lastInsertRowid);
+  db.run('INSERT INTO package_items (package_id, product_id, quantity) VALUES (:pkg, :pid, 8)', { pkg, pid: lanterne });
+  db.run('INSERT INTO package_items (package_id, product_id, quantity) VALUES (:pkg, :pid, 1)', { pkg, pid: skilt });
+  db.run(`INSERT INTO package_addons (package_id, product_id, label, sort, quantity, adds_tables, max_count)
+          VALUES (:pkg, :pid, 'To ekstra bordlanterner', 0, 2, 2, 4)`, { pkg, pid: lanterne });
 }
 
 const form = (agent, url, data) => agent.post(url).type('form').send(data);
@@ -61,27 +86,27 @@ const logOf = (db, id) => db.all('SELECT status, note FROM status_log WHERE inqu
 
 // De tre slags forespørgsler: hvad kunden lægger i, felterne i trin 1 og det, der er særligt ved kontaktoplysningerne.
 const TYPER = {
-  // Fest med dato: pakken med tilvalget »To ekstra borddekorationer« (fra pakkefinderen), styling uden fast pris
+  // Med dato: bordpakken med tilvalget »To ekstra bordlanterner« (fra pakkefinderen), opsætning uden fast pris
   // og to oplyste rensdyr (depositum og strøm) – med levering, opsætning og nedtagning.
-  fest: {
+  medDato: {
     async fill({ agent, _csrf, db }) {
       await form(agent, '/forespoergsel/opsaetning', {
-        _csrf, id: packageId(db, 'lille-festpakke'), [`addon_count_${productId(db, 'borddekoration')}`]: '1',
-        tables: '10', finder_occasion: 'konfirmation', finder_place: 'inde',
+        _csrf, id: packageId(db, 'lille-bordpakke'), [`addon_count_${productId(db, 'bordlanterne')}`]: '1',
+        tables: '10', finder_occasion: 'erhverv', finder_place: 'inde',
       }).expect(302);
-      await form(agent, '/forespoergsel/tilfoej', { _csrf, kind: 'product', id: productId(db, 'styling-af-festen'), qty: 1 }).expect(302);
+      await form(agent, '/forespoergsel/tilfoej', { _csrf, kind: 'product', id: productId(db, 'opsaetning-af-pynt'), qty: 1 }).expect(302);
       await form(agent, '/forespoergsel/tilfoej', { _csrf, kind: 'product', id: productId(db, 'oplyst-rensdyr'), qty: 2 }).expect(302);
     },
     step1: {
       date_mode: 'dato', start: '2027-05-07', end: '2027-05-09', postcode: '4000', fulfilment: 'levering',
       address: 'Algade 12', city: 'Roskilde', wants_setup: '1', wants_takedown: '1', guests: '60', tables: '10',
     },
-    contact: { message: 'Vi holder konfirmation i forsamlingshuset.\nKan I komme fredag eftermiddag?' },
+    contact: { message: 'Vi holder forårsmarked i forsamlingshuset.\nKan I komme fredag eftermiddag?' },
   },
-  // Uden dato: kun en fotobaggrund, som kunden selv henter.
+  // Uden dato: kun to plantekummer med sommerblomster, som kunden selv henter.
   udenDato: {
     async fill({ agent, _csrf, db }) {
-      await form(agent, '/forespoergsel/tilfoej', { _csrf, kind: 'product', id: productId(db, 'fotobaggrund'), qty: 1 }).expect(302);
+      await form(agent, '/forespoergsel/tilfoej', { _csrf, kind: 'product', id: productId(db, 'plantekummer-sommer'), qty: 1 }).expect(302);
     },
     step1: { date_mode: 'senere', when_text: 'En lørdag i juni 2027', postcode: '4000', fulfilment: 'afhentning' },
     contact: {},
@@ -208,7 +233,7 @@ describe('testtilstand: hvornår, og hvad den betyder', () => {
     const ctx = start({ transport: false });
     assert.deepEqual(ctx.mailer.status(), { testMode: true, missing: ['mailserver'], customerMail: false });
 
-    const k = await prepare(ctx, 'fest');
+    const k = await prepare(ctx, 'medDato');
     assert.match((await k.agent.get('/forespoergsel/oversigt').expect(200)).text, KUNDENS_NOTE);
     await send(k);
     assert.deepEqual(mailMarks(ctx.db, 1), [0, 0]); // gemt i outbox er ikke det samme som sendt
@@ -353,7 +378,7 @@ describe('testtilstand: hvornår, og hvad den betyder', () => {
     const ctx = start({ testMode: true }); // mailserver, afsender og modtager er på plads
     assert.deepEqual(ctx.mailer.status(), { testMode: true, missing: [], customerMail: false });
 
-    const k = await prepare(ctx, 'fest');
+    const k = await prepare(ctx, 'medDato');
     assert.match((await k.agent.get('/forespoergsel/oversigt').expect(200)).text, KUNDENS_NOTE);
     await send(k);
     assert.equal(ctx.sent.length, 0); // siden har lovet, at der ikke sendes mail
@@ -368,7 +393,7 @@ describe('testtilstand: hvornår, og hvad den betyder', () => {
     assert.match((await a.admin.get('/admin/forespoergsler/1')).text, /men mailen blev ikke sendt \(testtilstand\)\. Kontakt kunden direkte\./);
     assert.equal(ctx.sent.length, 0);
     assert.equal(await ctx.mailer.inquiryConfirmed(inquiries.getInquiry(ctx.db, 1)), false);
-    assert.equal(await ctx.mailer.contactMessage({ name: 'Bo', email: 'bo@eksempel.dk', phone: '', topic: 'Fest', message: 'Hej' }), false);
+    assert.equal(await ctx.mailer.contactMessage({ name: 'Bo', email: 'bo@eksempel.dk', phone: '', topic: 'Julepynt', message: 'Hej' }), false);
     assert.equal(ctx.sent.length, 0);
   });
 
@@ -422,8 +447,8 @@ describe('testtilstand: hvornår, og hvad den betyder', () => {
     const a = await login(ctx);
     const sider = [
       '/admin/forespoergsler', '/admin/forespoergsler?status=modtaget', '/admin/forespoergsler/1', '/admin/reservationer',
-      '/admin/produkter', '/admin/produkter/ny', `/admin/produkter/${productId(ctx.db, 'fotobaggrund')}`,
-      '/admin/pakker', '/admin/pakker/ny', `/admin/pakker/${packageId(ctx.db, 'lille-festpakke')}`,
+      '/admin/produkter', '/admin/produkter/ny', `/admin/produkter/${productId(ctx.db, 'paaskehare-120-cm')}`,
+      '/admin/pakker', '/admin/pakker/ny', `/admin/pakker/${packageId(ctx.db, 'paaskehaven')}`,
       '/admin/forside', '/admin/anledninger/ny', '/admin/beskeder', '/admin/indstillinger',
     ];
     for (const url of sider) {
@@ -482,13 +507,13 @@ describe('afsender, modtager og svaradresse', () => {
 
   test('beskeden fra kontaktformularen går til teamet med kundens adresse som svaradresse', async () => {
     const ctx = start();
-    const ok = await ctx.mailer.contactMessage({ name: 'Bo Berg', email: 'bo@eksempel.dk', phone: '', topic: 'Fest', message: 'Hej\nKan I hjælpe med en fest?' });
+    const ok = await ctx.mailer.contactMessage({ name: 'Bo Berg', email: 'bo@eksempel.dk', phone: '', topic: 'Julepynt', message: 'Hej\nKan I pynte butikken op til jul?' });
     assert.equal(ok, true);
     assert.equal(ctx.sent.length, 1);
     const [m] = ctx.sent;
-    assert.deepEqual([m.from, m.to, m.replyTo, m.subject], [FROM, TEAM, 'bo@eksempel.dk', 'Ny besked fra hjemmesiden: Fest']);
-    assert.match(m.text, /^Ny besked: Fest\n\nBo Berg · bo@eksempel\.dk\n\nHej\nKan I hjælpe med en fest\?\n$/);
-    assert.match(plain(m.html), /Ny besked: Fest Bo Berg bo@eksempel\.dk Hej Kan I hjælpe med en fest\?/);
+    assert.deepEqual([m.from, m.to, m.replyTo, m.subject], [FROM, TEAM, 'bo@eksempel.dk', 'Ny besked fra hjemmesiden: Julepynt']);
+    assert.match(m.text, /^Ny besked: Julepynt\n\nBo Berg · bo@eksempel\.dk\n\nHej\nKan I pynte butikken op til jul\?\n$/);
+    assert.match(plain(m.html), /Ny besked: Julepynt Bo Berg bo@eksempel\.dk Hej Kan I pynte butikken op til jul\?/);
     assertClean(ctx.sent);
   });
 
@@ -498,7 +523,7 @@ describe('afsender, modtager og svaradresse', () => {
     ctx.sent.length = 0;
     const inq = inquiries.getInquiry(ctx.db, 1);
     await ctx.mailer.inquiryReceived({ ...inq, name: 'Mette\r\nBcc: alle@eksempel.dk', email: 'mette@eksempel.dk\nBcc: alle@eksempel.dk' });
-    await ctx.mailer.contactMessage({ name: 'Bo', email: 'bo@eksempel.dk\r\nBcc: alle@eksempel.dk', phone: '', topic: 'Fest\r\nBcc: alle@eksempel.dk', message: 'Hej' });
+    await ctx.mailer.contactMessage({ name: 'Bo', email: 'bo@eksempel.dk\r\nBcc: alle@eksempel.dk', phone: '', topic: 'Julepynt\r\nBcc: alle@eksempel.dk', message: 'Hej' });
     assert.equal(ctx.sent.length, 3);
     for (const m of ctx.sent) {
       for (const felt of [m.subject, m.to, m.replyTo]) assert.doesNotMatch(String(felt), /[\r\n]/, m.subject);
@@ -537,7 +562,7 @@ describe('customer_mail_sent og shop_mail_sent', () => {
   test('en fejl i en skabelon når aldrig kunden: forespørgslen er gemt, og kvitteringen vises', async (t) => {
     const fejl = t.mock.method(console, 'error', () => {});
     const ctx = start();
-    const k = await prepare(ctx, 'fest');
+    const k = await prepare(ctx, 'medDato');
     // Siderne tegnes af Express (ejs.__express); mailene bruger ejs.renderFile – kun mailene rammes her.
     t.mock.method(ejs, 'renderFile', async () => { throw new Error('skabelonen fejler'); });
     await send(k);
@@ -559,18 +584,18 @@ describe('customer_mail_sent og shop_mail_sent', () => {
 
 // ---------- Indholdet af de fire mails ----------
 
-describe('mails om en fest med dato', () => {
+describe('mails om en forespørgsel med dato', () => {
   test('kvittering, besked til teamet, tilbud og bekræftelse', async () => {
     const ctx = start();
-    await inquiry(ctx, 'fest');
+    await inquiry(ctx, 'medDato');
     assert.equal(ctx.sent.length, 2);
     const ref = 'PV-2027-0001';
     const linjer = [
-      '- 1 × Lille festpakke til otte borde: 995 kr.',
-      '  Indeholder: 8 × Borddekoration til ét bord, Velkomstskilt på staffeli',
-      '- 2 × Borddekoration til ét bord: 220 kr.',
+      '- 1 × Lille bordpakke til otte borde: 995 kr.',
+      '  Indeholder: 8 × Bordlanterne til ét bord, Skilt på staffeli',
+      '- 2 × Bordlanterne til ét bord: 220 kr.',
       '  110 kr. pr. stk.',
-      '- 1 × Styling af festlokalet: Kræver tilbud',
+      '- 1 × Opsætning af pynt: Kræver tilbud',
       '- 2 × Oplyst rensdyr: 790 kr.',
       '  395 kr. pr. stk.',
     ];
@@ -608,14 +633,14 @@ describe('mails om en fest med dato', () => {
       '- Levering',
       '- Opsætning',
       '- Nedtagning',
-      '- Styling af festlokalet (Pris efter aftale)',
+      '- Opsætning af pynt (Pris efter aftale)',
       '',
       'Vi sender et tilbud. Intet er aftalt, før du har sagt ja.',
       '',
       'Noget af pynten kræver strøm. Sørg for, at der er en stikkontakt i nærheden.',
       '',
       'Din besked til os:',
-      'Vi holder konfirmation i forsamlingshuset.',
+      'Vi holder forårsmarked i forsamlingshuset.',
       'Kan I komme fredag eftermiddag?',
       '',
       'Har du spørgsmål, så svar på denne mail.',
@@ -627,16 +652,16 @@ describe('mails om en fest med dato', () => {
     const html = plain(kvittering.html);
     for (const stykke of [
       'Vi har modtaget din forespørgsel Hej Mette Forespørgselsnummer: PV-2027-0001',
-      'Der er ikke aftalt noget endnu. Det har du sendt 1 × Lille festpakke til otte borde Indeholder: 8 × Borddekoration til ét bord, Velkomstskilt på staffeli 995 kr.',
-      '2 × Borddekoration til ét bord 110 kr. pr. stk. 220 kr.',
-      '1 × Styling af festlokalet Kræver tilbud',
+      'Der er ikke aftalt noget endnu. Det har du sendt 1 × Lille bordpakke til otte borde Indeholder: 8 × Bordlanterne til ét bord, Skilt på staffeli 995 kr.',
+      '2 × Bordlanterne til ét bord 110 kr. pr. stk. 220 kr.',
+      '1 × Opsætning af pynt Kræver tilbud',
       '2 × Oplyst rensdyr 395 kr. pr. stk. 790 kr.',
       'Lejeperiode 7. maj 2027 – 9. maj 2027 (3 dage) Postnummer 4000 Levering til Algade 12, 4000 Roskilde Opsætning Ja tak Nedtagning Ja tak Antal gæster 60 Antal borde 10',
       'Kendte priser Leje i alt for 3 dage 2.005 kr. Depositum Betales særskilt og fås tilbage 600 kr. Alle beløb er eksempelpriser inkl. moms',
-      'Det kræver et tilbud Levering Opsætning Nedtagning Styling af festlokalet (Pris efter aftale)',
+      'Det kræver et tilbud Levering Opsætning Nedtagning Opsætning af pynt (Pris efter aftale)',
       'Vi sender et tilbud. Intet er aftalt, før du har sagt ja.',
       'Noget af pynten kræver strøm. Sørg for, at der er en stikkontakt i nærheden.',
-      'Din besked til os: Vi holder konfirmation i forsamlingshuset. Kan I komme fredag eftermiddag?',
+      'Din besked til os: Vi holder forårsmarked i forsamlingshuset. Kan I komme fredag eftermiddag?',
       'Har du spørgsmål, så svar på denne mail. Venlig hilsen Pyntvognen',
     ]) assert.ok(html.includes(stykke), `kvitteringen (HTML) mangler: ${stykke}\n\n${html}`);
     // »Kræver tilbud« står som et mærke på linjen – ikke som et beløb
@@ -660,7 +685,7 @@ describe('mails om en fest med dato', () => {
       ...linjer,
       '',
       ...oplysninger,
-      'Fra pakkefinderen: Konfirmation · Indendørs',
+      'Fra pakkefinderen: Butik og erhverv · Indendørs',
       'Noget af pynten kræver strøm.',
       '',
       'KENDTE PRISER',
@@ -671,10 +696,10 @@ describe('mails om en fest med dato', () => {
       '- Levering',
       '- Opsætning',
       '- Nedtagning',
-      '- Styling af festlokalet (Pris efter aftale)',
+      '- Opsætning af pynt (Pris efter aftale)',
       '',
       'Besked fra kunden:',
-      'Vi holder konfirmation i forsamlingshuset.',
+      'Vi holder forårsmarked i forsamlingshuset.',
       'Kan I komme fredag eftermiddag?',
       '',
       'Åbn forespørgslen i administrationen under Forespørgsler for at sende et tilbud.',
@@ -682,19 +707,19 @@ describe('mails om en fest med dato', () => {
     ].join('\n'));
     const teamHtml = plain(besked.html);
     for (const stykke of [
-      'Ny forespørgsel PV-2027-0001 Kontakt Navn Mette Madsen Mail mette@eksempel.dk Telefon 20 30 40 50 Forespørgslen 1 × Lille festpakke til otte borde',
-      'Antal borde 10 Fra pakkefinderen: Konfirmation · Indendørs Noget af pynten kræver strøm. Kendte priser Leje i alt for 3 dage 2.005 kr.',
-      'Kræver tilbud Levering Opsætning Nedtagning Styling af festlokalet (Pris efter aftale) Besked fra kunden: Vi holder konfirmation',
+      'Ny forespørgsel PV-2027-0001 Kontakt Navn Mette Madsen Mail mette@eksempel.dk Telefon 20 30 40 50 Forespørgslen 1 × Lille bordpakke til otte borde',
+      'Antal borde 10 Fra pakkefinderen: Butik og erhverv · Indendørs Noget af pynten kræver strøm. Kendte priser Leje i alt for 3 dage 2.005 kr.',
+      'Kræver tilbud Levering Opsætning Nedtagning Opsætning af pynt (Pris efter aftale) Besked fra kunden: Vi holder forårsmarked',
     ]) assert.ok(teamHtml.includes(stykke), `beskeden til teamet (HTML) mangler: ${stykke}\n\n${teamHtml}`);
     assert.match(besked.html, /<a href="tel:20304050"[^>]*>20 30 40 50<\/a>/);
     assert.doesNotMatch(besked.text + besked.html, /eksempelpris|optaget/i); // prismærket står kun i kvitteringen
 
     // Tilbuddet: de priser og den besked, teamet har skrevet
     const a = await login(ctx);
-    const note = 'Vi leverer fredag den 7. maj mellem kl. 15 og 17.\nStyling af lokalet er med i den samlede pris.';
+    const note = 'Vi leverer fredag den 7. maj mellem kl. 15 og 17.\nOpsætningen er med i den samlede pris.';
     await offer(a, 1, { delivery_price: '350', setup_price: '600', takedown_price: '400', final_total: '4.855', customer_note: note }).expect(302);
     const tilbud = bySubject(ctx.sent, /^Tilbud på din forespørgsel \(PV-2027-0001\)$/);
-    const aftalt = linjer.map((l) => l.replace('Styling af festlokalet: Kræver tilbud', 'Styling af festlokalet: Indgår i den samlede pris'));
+    const aftalt = linjer.map((l) => l.replace('Opsætning af pynt: Kræver tilbud', 'Opsætning af pynt: Indgår i den samlede pris'));
     const priser = [
       'PRIS',
       'Leje i alt (for 3 dage): 2.005 kr.',
@@ -726,8 +751,8 @@ describe('mails om en fest med dato', () => {
     ].join('\n'));
     const tilbudHtml = plain(tilbud.html);
     for (const stykke of [
-      'Tilbud på din forespørgsel Hej Mette Tak for din forespørgsel PV-2027-0001 . Her er vores tilbud. Vi leverer fredag den 7. maj mellem kl. 15 og 17. Styling af lokalet er med i den samlede pris. Det gælder tilbuddet',
-      '1 × Styling af festlokalet Indgår i den samlede pris',
+      'Tilbud på din forespørgsel Hej Mette Tak for din forespørgsel PV-2027-0001 . Her er vores tilbud. Vi leverer fredag den 7. maj mellem kl. 15 og 17. Opsætningen er med i den samlede pris. Det gælder tilbuddet',
+      '1 × Opsætning af pynt Indgår i den samlede pris',
       'Pris Leje i alt for 3 dage 2.005 kr. Levering 350 kr. Opsætning 600 kr. Nedtagning 400 kr. Samlet pris 4.855 kr. Depositum Betales særskilt og fås tilbage 600 kr.',
       'Intet er aftalt, før du har svaret ja. Svar på denne mail, hvis du vil sige ja eller har spørgsmål. Venlig hilsen Pyntvognen',
     ]) assert.ok(tilbudHtml.includes(stykke), `tilbuddet (HTML) mangler: ${stykke}\n\n${tilbudHtml}`);
@@ -762,7 +787,7 @@ describe('mails om en fest med dato', () => {
     const bekraeftetHtml = plain(bekraeftelse.html);
     for (const stykke of [
       'Din booking er bekræftet Hej Mette Tak, fordi du sagde ja. Booking PV-2027-0001 er bekræftet – her er den endelige aftale.',
-      'Aftalen 1 × Lille festpakke til otte borde',
+      'Aftalen 1 × Lille bordpakke til otte borde',
       'Samlet pris 4.855 kr. Depositum Betales særskilt og fås tilbage 600 kr. Du betaler først, når du har sagt ja til vores tilbud.',
       'Har du spørgsmål, så svar på denne mail. Venlig hilsen Pyntvognen',
     ]) assert.ok(bekraeftetHtml.includes(stykke), `bekræftelsen (HTML) mangler: ${stykke}\n\n${bekraeftetHtml}`);
@@ -774,16 +799,16 @@ describe('mails om en fest med dato', () => {
 
   test('det, der ser optaget ud, står kun i beskeden til teamet', async () => {
     const ctx = start();
-    // Begge fotobaggrunde er booket 7.–9. maj
+    // Alle fire sæt plantekummer er booket 7.–9. maj
     await inquiry(ctx, 'udenDato', { step1: { date_mode: 'dato', start: '2027-05-07', end: '2027-05-09', when_text: '' } });
-    ctx.db.run("UPDATE inquiry_items SET quantity = 2 WHERE inquiry_id = 1");
+    ctx.db.run("UPDATE inquiry_items SET quantity = 4 WHERE inquiry_id = 1");
     assert.equal(inquiries.changeStatus(ctx.db, 1, 'bekraeftet').ok, true);
     ctx.sent.length = 0;
 
     await inquiry(ctx, 'udenDato', { step1: { date_mode: 'dato', start: '2027-05-08', end: '2027-05-10', when_text: '' } });
     const besked = bySubject(ctx.sent, /^Ny forespørgsel PV-2027-0002/);
-    assert.match(besked.text, /\nSER OPTAGET UD I PERIODEN\n- Fotobaggrund med blomster og lys: ønsker 1, ledige 0 af 2\n\nKENDTE PRISER\n/);
-    assert.ok(plain(besked.html).includes('Ser optaget ud i perioden Fotobaggrund med blomster og lys: ønsker 1, ledige 0 af 2 Kendte priser'));
+    assert.match(besked.text, /\nSER OPTAGET UD I PERIODEN\n- Plantekummer med sommerblomster \(sæt af 2\): ønsker 1, ledige 0 af 4\n\nKENDTE PRISER\n/);
+    assert.ok(plain(besked.html).includes('Ser optaget ud i perioden Plantekummer med sommerblomster (sæt af 2): ønsker 1, ledige 0 af 4 Kendte priser'));
     const kvittering = bySubject(ctx.sent, /^Vi har modtaget din forespørgsel \(PV-2027-0002\)$/);
     assert.doesNotMatch(kvittering.text + kvittering.html, /optaget|ledige/i); // kunden får tilbuddet fra teamet, ikke en dom fra siden
     assert.match(besked.text, /\nAfhentning: Kunden henter selv\n/);
@@ -806,14 +831,14 @@ describe('mails om en forespørgsel uden dato', () => {
       'Vi vurderer nu opgaven: vi tjekker dato, lager og bemanding og vender tilbage med et tilbud. Der er ikke aftalt noget endnu.',
       '',
       'DET HAR DU SENDT',
-      '- 1 × Fotobaggrund med blomster og lys: 895 kr.',
+      '- 1 × Plantekummer med sommerblomster (sæt af 2): 395 kr.',
       '',
       'Hvornår: En lørdag i juni 2027',
       'Postnummer: 4000',
       'Afhentning: Du henter selv – Roskilde',
       '',
       'KENDTE PRISER',
-      'Leje i alt (lejeperioden er ikke fastlagt endnu – den endelige pris står i tilbuddet): 895 kr.',
+      'Leje i alt (lejeperioden er ikke fastlagt endnu – den endelige pris står i tilbuddet): 395 kr.',
       'Alle beløb er eksempelpriser inkl. moms',
       '',
       'DET KRÆVER ET TILBUD',
@@ -829,8 +854,8 @@ describe('mails om en forespørgsel uden dato', () => {
     ].join('\n'));
     const html = plain(kvittering.html);
     for (const stykke of [
-      'Det har du sendt 1 × Fotobaggrund med blomster og lys 895 kr. Hvornår En lørdag i juni 2027 Postnummer 4000 Afhentning Du henter selv – Roskilde',
-      'Kendte priser Leje i alt Lejeperioden er ikke fastlagt endnu – den endelige pris står i tilbuddet 895 kr. Alle beløb er eksempelpriser inkl. moms',
+      'Det har du sendt 1 × Plantekummer med sommerblomster (sæt af 2) 395 kr. Hvornår En lørdag i juni 2027 Postnummer 4000 Afhentning Du henter selv – Roskilde',
+      'Kendte priser Leje i alt Lejeperioden er ikke fastlagt endnu – den endelige pris står i tilbuddet 395 kr. Alle beløb er eksempelpriser inkl. moms',
       'Det kræver et tilbud Alt i forespørgslen har en kendt pris.',
     ]) assert.ok(html.includes(stykke), `kvitteringen (HTML) mangler: ${stykke}\n\n${html}`);
 
@@ -844,14 +869,14 @@ describe('mails om en forespørgsel uden dato', () => {
       'Telefon: 20 30 40 50',
       '',
       'FORESPØRGSLEN',
-      '- 1 × Fotobaggrund med blomster og lys: 895 kr.',
+      '- 1 × Plantekummer med sommerblomster (sæt af 2): 395 kr.',
       '',
       'Hvornår: En lørdag i juni 2027',
       'Postnummer: 4000',
       'Afhentning: Kunden henter selv',
       '',
       'KENDTE PRISER',
-      'Leje i alt (lejeperioden er ikke fastlagt endnu – den endelige pris står i tilbuddet): 895 kr.',
+      'Leje i alt (lejeperioden er ikke fastlagt endnu – den endelige pris står i tilbuddet): 395 kr.',
       '',
       'KRÆVER TILBUD',
       'Intet – alt i forespørgslen har en kendt pris.',
@@ -863,25 +888,25 @@ describe('mails om en forespørgsel uden dato', () => {
 
     // Tilbuddet kan sendes, før datoen er kendt
     const a = await login(ctx);
-    await offer(a, 1, { final_total: '895', customer_note: 'Fotobaggrunden er ledig alle lørdage i juni.' }).expect(302);
+    await offer(a, 1, { final_total: '395', customer_note: 'Plantekummerne er ledige alle lørdage i juni.' }).expect(302);
     const tilbud = bySubject(ctx.sent, /^Tilbud på din forespørgsel \(PV-2026-0001\)$/);
     assert.equal(tilbud.text, [
       'Hej Mette',
       '',
       `Tak for din forespørgsel ${ref}. Her er vores tilbud.`,
       '',
-      'Fotobaggrunden er ledig alle lørdage i juni.',
+      'Plantekummerne er ledige alle lørdage i juni.',
       '',
       'DET GÆLDER TILBUDDET',
-      '- 1 × Fotobaggrund med blomster og lys: 895 kr.',
+      '- 1 × Plantekummer med sommerblomster (sæt af 2): 395 kr.',
       '',
       'Hvornår: En lørdag i juni 2027',
       'Postnummer: 4000',
       'Afhentning: Du henter selv – Roskilde',
       '',
       'PRIS',
-      'Leje i alt: 895 kr.',
-      'Samlet pris: 895 kr.',
+      'Leje i alt: 395 kr.',
+      'Samlet pris: 395 kr.',
       '',
       'Intet er aftalt, før du har svaret ja. Svar på denne mail, hvis du vil sige ja eller har spørgsmål.',
       '',
@@ -897,8 +922,8 @@ describe('mails om en forespørgsel uden dato', () => {
     await period(a, 1, '2027-06-12', '2027-06-13').expect(302);
     await confirm(a, 1).expect(302);
     const bekraeftelse = bySubject(ctx.sent, /^Din booking er bekræftet \(PV-2026-0001\)$/);
-    assert.match(bekraeftelse.text, /\nAFTALEN\n- 1 × Fotobaggrund med blomster og lys: 895 kr\.\n\nLejeperiode: 12\. juni 2027 – 13\. juni 2027 \(2 dage\)\n/);
-    assert.match(bekraeftelse.text, /\nPRIS\nLeje i alt \(for 2 dage\): 895 kr\.\nSamlet pris: 895 kr\.\n/);
+    assert.match(bekraeftelse.text, /\nAFTALEN\n- 1 × Plantekummer med sommerblomster \(sæt af 2\): 395 kr\.\n\nLejeperiode: 12\. juni 2027 – 13\. juni 2027 \(2 dage\)\n/);
+    assert.match(bekraeftelse.text, /\nPRIS\nLeje i alt \(for 2 dage\): 395 kr\.\nSamlet pris: 395 kr\.\n/);
     assert.ok(plain(bekraeftelse.html).includes('Lejeperiode 12. juni 2027 – 13. juni 2027 (2 dage)'));
     assert.equal(ctx.sent.length, 4);
     assertClean(ctx.sent);
@@ -1060,7 +1085,7 @@ describe('mails om et forslag til en virksomhed', () => {
     await TYPER.forslag.fill({ agent: k.agent, _csrf: k._csrf });
     await send(k, { company: 'Café Kornblomst' });
     const kvittering = bySubject(ctx.sent, /^Vi har modtaget din forespørgsel \(PV-2026-0001\)$/);
-    assert.match(kvittering.text, /\nDET HAR DU SENDT\n- 1 × Fotobaggrund med blomster og lys: 895 kr\.\n- Sæsonaftale med 4 årlige skift: Kræver tilbud\n/);
+    assert.match(kvittering.text, /\nDET HAR DU SENDT\n- 1 × Plantekummer med sommerblomster \(sæt af 2\): 395 kr\.\n- Sæsonaftale med 4 årlige skift: Kræver tilbud\n/);
     assert.match(kvittering.text, /\nDET KRÆVER ET TILBUD\n- Sæsonaftale med 4 årlige skift \(Forslag til virksomhed\)\n/);
     assert.match(kvittering.text, /Intet er aftalt, før du har sagt ja\./);
     assert.match(bySubject(ctx.sent, /^Ny forespørgsel/).text, /\nVirksomhed: Café Kornblomst\n/);
@@ -1084,7 +1109,7 @@ async function allFour(ctx, id) {
 describe('kun det, der er udfyldt', () => {
   test('ingen mail skriver »ring«, før der er et telefonnummer under Indstillinger', async () => {
     const ctx = start();
-    await inquiry(ctx, 'fest');
+    await inquiry(ctx, 'medDato');
     await inquiry(ctx, 'udenDato');
     await inquiry(ctx, 'forslag');
     for (const id of [1, 2, 3]) {
@@ -1127,7 +1152,7 @@ describe('kun det, der er udfyldt', () => {
 
   test('prismærket står én gang i kvitteringen – og følger »Priserne er godkendt«', async () => {
     const ctx = start();
-    await inquiry(ctx, 'fest');
+    await inquiry(ctx, 'medDato');
     ctx.db.run("UPDATE inquiries SET final_total = 4855, delivery_price = 350 WHERE id = 1");
     let [kvittering, besked, tilbud, bekraeftelse] = await allFour(ctx, 1);
     for (const body of [kvittering.text, kvittering.html]) {
@@ -1149,19 +1174,19 @@ describe('kun det, der er udfyldt', () => {
     const ctx = start();
     const agent = request.agent(ctx.app);
     const _csrf = await csrfOf(agent);
-    await form(agent, '/forespoergsel/tilfoej', { _csrf, kind: 'product', id: productId(ctx.db, 'styling-af-festen'), qty: 1 }).expect(302);
+    await form(agent, '/forespoergsel/tilfoej', { _csrf, kind: 'product', id: productId(ctx.db, 'opsaetning-af-pynt'), qty: 1 }).expect(302);
     await form(agent, '/forespoergsel', { _csrf, action: 'continue', date_mode: 'dato', start: '2027-05-07', end: '2027-05-08', postcode: '4000', fulfilment: 'afhentning' }).expect(302);
     await form(agent, '/forespoergsel/send', { _csrf, ...KONTAKT }).expect(302);
     const [kvittering, besked] = [bySubject(ctx.sent, /^Vi har modtaget/), bySubject(ctx.sent, /^Ny forespørgsel/)];
-    assert.match(kvittering.text, /\n- 1 × Styling af festlokalet: Kræver tilbud\n\nLejeperiode: 7\. maj 2027 – 8\. maj 2027 \(2 dage\)\n/);
-    assert.match(kvittering.text, /\nKENDTE PRISER\nIngen endnu\. Du får prisen i tilbuddet\.\n\nDET KRÆVER ET TILBUD\n- Styling af festlokalet \(Pris efter aftale\)\n/);
+    assert.match(kvittering.text, /\n- 1 × Opsætning af pynt: Kræver tilbud\n\nLejeperiode: 7\. maj 2027 – 8\. maj 2027 \(2 dage\)\n/);
+    assert.match(kvittering.text, /\nKENDTE PRISER\nIngen endnu\. Du får prisen i tilbuddet\.\n\nDET KRÆVER ET TILBUD\n- Opsætning af pynt \(Pris efter aftale\)\n/);
     assert.match(besked.text, /\nKENDTE PRISER\nIngen – alt kræver tilbud\.\n/);
     for (const m of ctx.sent) assert.doesNotMatch(m.text + m.html, /\d kr\.|moms/, m.subject);
 
     // Uden samlet pris henviser tilbuddet til beskeden
-    ctx.db.run("UPDATE inquiries SET customer_note = 'Styling af lokalet koster 1.500 kr.' WHERE id = 1");
+    ctx.db.run("UPDATE inquiries SET customer_note = 'Opsætningen koster 1.500 kr.' WHERE id = 1");
     const [, , tilbud] = await allFour(ctx, 1);
-    assert.match(tilbud.text, /\n- 1 × Styling af festlokalet: Se vores besked\n/);
+    assert.match(tilbud.text, /\n- 1 × Opsætning af pynt: Se vores besked\n/);
     assert.doesNotMatch(tilbud.text, /\nPRIS\n/);
     assertClean(ctx.sent);
   });
@@ -1188,12 +1213,12 @@ describe('mailserveren får ikke lov at hænge', () => {
 describe('en bekræftelse uden pris eller besked', () => {
   test('henviser ikke til en besked, der ikke findes: linjen uden fast pris får »Pris efter aftale«', async () => {
     const ctx = start();
-    await inquiry(ctx, 'fest');
+    await inquiry(ctx, 'medDato');
     const a = await login(ctx);
     ctx.sent.length = 0;
     await confirm(a, 1).expect(302); // direkte fra »Modtaget« – alle prisfelter og beskeden er tomme
     const mail = bySubject(ctx.sent, /^Din booking er bekræftet/);
-    assert.match(mail.text, /\n- 1 × Styling af festlokalet: Pris efter aftale\n/);
+    assert.match(mail.text, /\n- 1 × Opsætning af pynt: Pris efter aftale\n/);
     assert.doesNotMatch(mail.text, /Se vores besked|Indgår i den samlede pris/);
     assert.doesNotMatch(plain(mail.html), /Se vores besked/);
     assertClean(ctx.sent);

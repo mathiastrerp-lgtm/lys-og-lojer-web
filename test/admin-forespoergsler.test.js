@@ -27,9 +27,34 @@ const lines = (db, id) => db.all('SELECT name, quantity, unit_price, line_price,
 const logOf = (db, id) => db.all('SELECT status, note FROM status_log WHERE inquiry_id = :id ORDER BY id', { id }).map((l) => `${l.status}: ${l.note}`);
 const reserved = (db, slug, from, to) => peakReserved(db, from, to).get(productId(db, slug)) || 0;
 
+// Teamets håndtering af borde, ydelser uden fast pris og varer med få på lager bruges ikke af sæsonpynten i kataloget,
+// men maskineriet findes stadig. Testene lægger derfor selv deres varer ind: bordlanterner (bord-tilvalget), et skilt,
+// en lysvæg (to på lager, lejeperiode efter aftale), en ydelse uden fast pris og en pakke til otte borde.
+function bordpynt(db) {
+  const vare = (slug, name, price, quantity, dimensions, placement = 'begge') => db.run(
+    `INSERT INTO products (slug, name, summary, placement, price, included_days, extra_day_price, deposit, dimensions, quantity, sort)
+     VALUES (:slug, :name, :name, :placement, :price, 0, 0, 0, :dimensions, :quantity, 90)`,
+    { slug, name, price, quantity, dimensions, placement }).lastInsertRowid;
+  const lanterner = vare('bordlanterner', 'Bordlanterner til ét bord', 110, 30, 'Højde 28 cm');
+  const skilt = vare('skilt-paa-staffeli', 'Skilt på staffeli', 295, 4, 'Højde 150 cm · bredde 60 cm');
+  vare('lysvaeg', 'Lysvæg med blomster og lys', 895, 2, 'Bredde 220 cm · højde 220 cm', 'indendoers');
+  vare('opsaetning-af-pynt', 'Opsætning af pynten', 0, 5, ''); // en ydelse: ingen pris, ingen lejeperiode, ingen mål
+  const erhverv = db.get("SELECT id FROM occasions WHERE slug = 'erhverv'").id;
+  const pakke = db.run(
+    `INSERT INTO packages (slug, name, summary, price, included_days, extra_day_price, deposit, occasion_id, tables, sort)
+     VALUES ('lille-bordpakke', 'Lille bordpakke til otte borde', 'Bordlanterner til otte borde og et skilt ved indgangen.', 995, 0, 0, 0, :erhverv, 8, 90)`,
+    { erhverv }).lastInsertRowid;
+  db.run('INSERT INTO package_occasions (package_id, occasion_id) VALUES (:pakke, :erhverv)', { pakke, erhverv });
+  db.run('INSERT INTO package_items (package_id, product_id, quantity) VALUES (:pakke, :lanterner, 8), (:pakke, :skilt, 1)', { pakke, lanterner, skilt });
+  db.run(`INSERT INTO package_addons (package_id, product_id, label, sort, quantity, adds_tables, max_count)
+          VALUES (:pakke, :lanterner, 'To ekstra bordlanterner', 0, 2, 2, 4), (:pakke, :lyskaede, 'Tilføj lyskæde over bordene', 1, 1, 0, 1)`,
+  { pakke, lanterner, lyskaede: db.get("SELECT id FROM products WHERE slug = 'lyskaede-20-m'").id });
+}
+
 // Teamet er logget ind (ctx.agent); kunderne får hver deres egen browser.
 async function adminSetup() {
   const ctx = setup();
+  bordpynt(ctx.db);
   const _csrf = await csrfOf(ctx.agent, '/admin/login');
   await form(ctx.agent, '/admin/login', { _csrf, password: 'hemmelig' }).expect(302);
   ctx._csrf = await csrfOf(ctx.agent, '/admin/indstillinger');
@@ -54,28 +79,28 @@ async function forespoergsel(ctx, { pakke = null, varer = [], forslag = false, s
 
 const periode = (start, end) => ({ date_mode: 'dato', start, end, postcode: '4000', fulfilment: 'afhentning' });
 
-// Fest med dato: pakken med tilvalget »To ekstra borddekorationer« (fra pakkefinderen), styling uden fast pris og to oplyste
+// Pakke med dato: bordpakken med tilvalget »To ekstra bordlanterner« (fra pakkefinderen), opsætning uden fast pris og to oplyste
 // rensdyr (depositum) – med levering, opsætning og nedtagning.
-const fest = (ctx) => forespoergsel(ctx, {
-  pakke: { slug: 'lille-festpakke', felter: (db) => ({ [`addon_count_${productId(db, 'borddekoration')}`]: '1', tables: '10', finder_occasion: 'konfirmation', finder_place: 'inde' }) },
-  varer: [['styling-af-festen', 1], ['oplyst-rensdyr', 2]],
+const medPakke = (ctx) => forespoergsel(ctx, {
+  pakke: { slug: 'lille-bordpakke', felter: (db) => ({ [`addon_count_${productId(db, 'bordlanterner')}`]: '1', tables: '10', finder_occasion: 'erhverv', finder_place: 'inde' }) },
+  varer: [['opsaetning-af-pynt', 1], ['oplyst-rensdyr', 2]],
   step1: {
     date_mode: 'dato', start: '2027-05-07', end: '2027-05-09', postcode: '4000', fulfilment: 'levering',
     address: 'Algade 12', city: 'Roskilde', wants_setup: '1', wants_takedown: '1', guests: '60', tables: '10',
   },
-  contact: { company: 'Madsen ApS', message: 'Vi holder konfirmation i forsamlingshuset.' },
+  contact: { company: 'Madsen ApS', message: 'Vi vil have pynt i butikken og ved indgangen.' },
 });
-// Uden dato: en fotobaggrund, som kunden selv henter.
+// Uden dato: en lysvæg, som kunden selv henter.
 const udenDato = (ctx) => forespoergsel(ctx, {
-  varer: [['fotobaggrund', 1]],
+  varer: [['lysvaeg', 1]],
   step1: { date_mode: 'senere', when_text: 'En lørdag i juni 2027', postcode: '4000', fulfilment: 'afhentning' },
 });
 // Kun et forslag til en virksomhed.
 const forslag = (ctx) => forespoergsel(ctx, {
   forslag: true, step1: { postcode: '4000', when_text: 'Gerne fra foråret' }, contact: { company: 'Café Kornblomst' },
 });
-// Fotobaggrunde (der er to på lager) i en periode.
-const fotobaggrund = (ctx, qty, start, end) => forespoergsel(ctx, { varer: [['fotobaggrund', qty]], step1: periode(start, end) });
+// Lysvægge (der er to på lager) i en periode.
+const lysvaeg = (ctx, qty, start, end) => forespoergsel(ctx, { varer: [['lysvaeg', qty]], step1: periode(start, end) });
 
 const post = (ctx, id, action, data = {}) => form(ctx.agent, `/admin/forespoergsler/${id}/${action}`, { _csrf: ctx._csrf, ...data });
 // »Kunden har sagt ja – bekræft booking«, som browseren sender det: det skjulte felt send_mail=0 og fluebenet send_mail=1.
@@ -117,31 +142,31 @@ function assertClean(html) {
 // ---------- Siden om en forespørgsel ----------
 
 describe('siden om en forespørgsel', () => {
-  test('en fest med dato: kunde, virksomhed, sted, service, pakkefinderens valg, linjer og hvad der kræver tilbud', async () => {
+  test('en pakke med dato: kunde, virksomhed, sted, service, pakkefinderens valg, linjer og hvad der kræver tilbud', async () => {
     const ctx = await adminSetup();
-    const id = await fest(ctx);
+    const id = await medPakke(ctx);
     const html = await page(ctx, id);
     assert.match(html, /<title>Forespørgsel PV-2027-0001 – Administration – Pyntvognen<\/title>/);
     assert.match(html, /<h1>Forespørgsel <span class="fqa-nowrap">PV-2027-0001<\/span><\/h1>/);
     assert.match(html, /<span class="status status-modtaget"><span class="visually-hidden">Status: <\/span>Modtaget<\/span>/);
     includes(plain(html), [
       'Kunde Navn Mette Madsen Virksomhed Madsen ApS Mail mette@eksempel.dk Telefon 20 30 40 50 Modtaget',
-      'Besked fra kunden Vi holder konfirmation i forsamlingshuset.',
+      'Besked fra kunden Vi vil have pynt i butikken og ved indgangen.',
       'Mails ved modtagelsen Kvittering til kunden Sendt Besked til teamet Sendt',
-      'Hvornår, hvor og hvordan Lejeperiode fredag den 7. maj 2027 – søndag den 9. maj 2027 (3 dage) Postnummer 4000 Levering til Algade 12, 4000 Roskilde Opsætning Ja tak Nedtagning Ja tak Antal gæster 60 Antal borde 10 Fra pakkefinderen Konfirmation · Indendørs',
-      'Indhold 1 × Lille festpakke til otte borde Indeholder: 8 × Borddekoration til ét bord, Velkomstskilt på staffeli 995 kr.',
-      '2 × Borddekoration til ét bord 110 kr. pr. stk. 220 kr.',
-      '1 × Styling af festlokalet Kræver tilbud',
+      'Hvornår, hvor og hvordan Lejeperiode fredag den 7. maj 2027 – søndag den 9. maj 2027 (3 dage) Postnummer 4000 Levering til Algade 12, 4000 Roskilde Opsætning Ja tak Nedtagning Ja tak Antal gæster 60 Antal borde 10 Fra pakkefinderen Butik og erhverv · Indendørs',
+      'Indhold 1 × Lille bordpakke til otte borde Indeholder: 8 × Bordlanterner til ét bord, Skilt på staffeli 995 kr.',
+      '2 × Bordlanterner til ét bord 110 kr. pr. stk. 220 kr.',
+      '1 × Opsætning af pynten Kræver tilbud',
       '2 × Oplyst rensdyr 395 kr. pr. stk. Depositum: 600 kr. 790 kr.',
       'Leje i alt (kendte priser) 2.005 kr. Depositum i alt 600 kr.',
-      'Kræver tilbud Levering Opsætning Nedtagning Styling af festlokalet (Pris efter aftale)',
+      'Kræver tilbud Levering Opsætning Nedtagning Opsætning af pynten (Pris efter aftale)',
       'Leje i alt er 2.005 kr. (kendte priser). Kunden har bedt om levering, opsætning og nedtagning. Depositum (600 kr.) står særskilt. Lad et felt stå tomt, hvis det ikke er med.',
       'Kunden får tilbuddet på mail (mette@eksempel.dk). Status bliver »Tilbud sendt«. Intet er aftalt, før kunden har svaret ja.',
       'Bekræftelsen bruger priserne og beskeden ovenfor. Lageret tjekkes, og pynten reserveres i perioden.',
       'Historik Modtaget',
     ]);
     // En linje uden fast pris får mærket »Kræver tilbud« – aldrig et beløb
-    assert.match(html, /<strong class="fq-sumline-name">1 × Styling af festlokalet<\/strong>\s*<\/div>\s*<div class="fq-sumline-price"><span class="mark-quote">Kræver tilbud<\/span><\/div>/);
+    assert.match(html, /<strong class="fq-sumline-name">1 × Opsætning af pynten<\/strong>\s*<\/div>\s*<div class="fq-sumline-price"><span class="mark-quote">Kræver tilbud<\/span><\/div>/);
     assert.match(html, /<a href="mailto:mette@eksempel\.dk">mette@eksempel\.dk<\/a>/);
     assert.match(html, /<a class="fqa-nowrap" href="tel:20304050">20 30 40 50<\/a>/);
     assert.deepEqual(buttons(html), ['Send tilbud', 'Kunden har sagt ja – bekræft booking', 'Ret lejeperiode', 'Annullér forespørgslen', 'Gem note']);
@@ -164,7 +189,7 @@ describe('siden om en forespørgsel', () => {
     const html = await page(ctx, id);
     includes(plain(html), [
       'Lejeperiode Ikke fastlagt endnu Kundens »hvornår« En lørdag i juni 2027 Postnummer 4000 Afhentning Kunden henter selv Opsætning Nej Nedtagning Nej',
-      'Indhold 1 × Fotobaggrund med blomster og lys 895 kr. Leje i alt (kendte priser) 895 kr. Kræver tilbud Intet – alt i forespørgslen har en kendt pris.',
+      'Indhold 1 × Lysvæg med blomster og lys 895 kr. Leje i alt (kendte priser) 895 kr. Kræver tilbud Intet – alt i forespørgslen har en kendt pris.',
       'Kunden har sagt ja Sæt lejeperioden, før bookingen kan bekræftes. Uden datoer kan pynten ikke reserveres.',
       'Sæt lejeperiode Første dag Sidste dag Sæt lejeperiode',
     ]);
@@ -195,14 +220,14 @@ describe('siden om en forespørgsel', () => {
 
   test('det, der ser optaget ud i perioden, står øverst og på linjen – så længe forespørgslen ikke er bekræftet', async () => {
     const ctx = await adminSetup();
-    const a = await fotobaggrund(ctx, 2, '2027-05-07', '2027-05-09'); // begge fotobaggrunde
-    const b = await fotobaggrund(ctx, 1, '2027-05-09', '2027-05-10'); // overlapper den sidste dag
+    const a = await lysvaeg(ctx, 2, '2027-05-07', '2027-05-09'); // begge lysvægge
+    const b = await lysvaeg(ctx, 1, '2027-05-09', '2027-05-10'); // overlapper den sidste dag
     assert.doesNotMatch(await page(ctx, b), /Ser optaget ud/); // en forespørgsel reserverer intet
     await sigJa(ctx, a).expect(302);
 
     const html = await page(ctx, b);
-    assert.match(html, /<div class="note note-warning" role="note">\s*<strong>Ser optaget ud i perioden\.<\/strong> Bookingen kan ikke bekræftes, før der er nok ledige – ret perioden, eller foreslå kunden et alternativ i tilbuddet\.\s*<ul><li>Fotobaggrund med blomster og lys: ønsker 1, ledige 0 af 2<\/li><\/ul>/);
-    assert.match(html, /<strong class="fq-sumline-name">1 × Fotobaggrund med blomster og lys<\/strong>\s*<span class="fqa-busy">Ser optaget ud i perioden<\/span>/);
+    assert.match(html, /<div class="note note-warning" role="note">\s*<strong>Ser optaget ud i perioden\.<\/strong> Bookingen kan ikke bekræftes, før der er nok ledige – ret perioden, eller foreslå kunden et alternativ i tilbuddet\.\s*<ul><li>Lysvæg med blomster og lys: ønsker 1, ledige 0 af 2<\/li><\/ul>/);
+    assert.match(html, /<strong class="fq-sumline-name">1 × Lysvæg med blomster og lys<\/strong>\s*<span class="fqa-busy">Ser optaget ud i perioden<\/span>/);
     assert.equal(errorOf(html), null); // en venlig besked, ikke en fejl
     assert.deepEqual(buttons(html).slice(0, 2), ['Send tilbud', 'Kunden har sagt ja – bekræft booking']); // teamet kan stadig sende et tilbud
     assertClean(html);
@@ -256,11 +281,11 @@ describe('siden om en forespørgsel', () => {
 describe('listen over forespørgsler', () => {
   test('viser hver slags forespørgsel uden »0 dage« og »0 kr.« – og sorterer efter startdato inden for en status', async () => {
     const ctx = await adminSetup();
-    const maj = await fotobaggrund(ctx, 1, '2027-05-07', '2027-05-09'); // PV-2027-0001
+    const maj = await lysvaeg(ctx, 1, '2027-05-07', '2027-05-09'); // PV-2027-0001
     const senere = await udenDato(ctx); // PV-2026-0002
-    const december = await fotobaggrund(ctx, 1, '2026-12-05', '2026-12-06'); // PV-2026-0003
+    const december = await lysvaeg(ctx, 1, '2026-12-05', '2026-12-06'); // PV-2026-0003
     const cafe = await forslag(ctx); // PV-2026-0004
-    const party = await fest(ctx); // PV-2027-0005
+    const pakke = await medPakke(ctx); // PV-2027-0005
 
     const html = (await ctx.agent.get('/admin/forespoergsler').expect(200)).text;
     assert.match(html, /<h1>Forespørgsler<\/h1>/);
@@ -270,21 +295,21 @@ describe('listen over forespørgsler', () => {
     const rowOf = (ref) => rows.find((r) => r.startsWith(ref));
     // Uden filter: nyeste først
     assert.deepEqual(rows.map((r) => r.slice(0, 12)), ['PV-2027-0005', 'PV-2026-0004', 'PV-2026-0003', 'PV-2026-0002', 'PV-2027-0001']);
-    assert.deepEqual(inquiries.listInquiries(ctx.db).map((i) => i.id), [party, cafe, december, senere, maj]);
+    assert.deepEqual(inquiries.listInquiries(ctx.db).map((i) => i.id), [pakke, cafe, december, senere, maj]);
 
-    includes(rowOf('PV-2027-0001'), ['PV-2027-0001 Modtaget Mette Madsen 20 30 40 50 7. maj – 9. maj 3 dage 1 × Fotobaggrund med blomster og lys Afhentning 895 kr.']);
-    includes(rowOf('PV-2026-0002'), ['Mette Madsen 20 30 40 50 En lørdag i juni 2027 Ingen dato endnu 1 × Fotobaggrund med blomster og lys Afhentning 895 kr.']);
+    includes(rowOf('PV-2027-0001'), ['PV-2027-0001 Modtaget Mette Madsen 20 30 40 50 7. maj – 9. maj 3 dage 1 × Lysvæg med blomster og lys Afhentning 895 kr.']);
+    includes(rowOf('PV-2026-0002'), ['Mette Madsen 20 30 40 50 En lørdag i juni 2027 Ingen dato endnu 1 × Lysvæg med blomster og lys Afhentning 895 kr.']);
     includes(rowOf('PV-2026-0004'), ['Mette Madsen Café Kornblomst 20 30 40 50 Gerne fra foråret Sæsonaftale med 4 årlige skift Indgår i forslaget Kræver tilbud']);
     assert.doesNotMatch(rowOf('PV-2026-0004'), /Ingen dato endnu|kr\./); // en sæsonaftale har ingen lejeperiode og ingen leje
     includes(rowOf('PV-2027-0005'), [
       'Mette Madsen Madsen ApS 20 30 40 50 7. maj – 9. maj 3 dage',
-      '1 × Lille festpakke til otte borde, 2 × Borddekoration til ét bord, 1 × Styling af festlokalet, 2 × Oplyst rensdyr Levering + opsætning og nedtagning 2.005 kr.',
+      '1 × Lille bordpakke til otte borde, 2 × Bordlanterner til ét bord, 1 × Opsætning af pynten, 2 × Oplyst rensdyr Levering + opsætning og nedtagning 2.005 kr.',
     ]);
     assert.match(html, /<a class="fqa-ref" href="\/admin\/forespoergsler\/4">PV-2026-0004<\/a> <span class="status status-modtaget">Modtaget<\/span>/);
     assertClean(html);
 
     // Med en status: efter startdato, og dem uden dato til sidst
-    assert.deepEqual(inquiries.listInquiries(ctx.db, { status: 'modtaget' }).map((i) => i.id), [december, maj, party, senere, cafe]);
+    assert.deepEqual(inquiries.listInquiries(ctx.db, { status: 'modtaget' }).map((i) => i.id), [december, maj, pakke, senere, cafe]);
     const filtered = (await ctx.agent.get('/admin/forespoergsler?status=modtaget').expect(200)).text;
     assert.deepEqual(
       filtered.split('<tr role="row">').slice(2).map((r) => plain(`<main>${r}`).slice(0, 12)),
@@ -321,7 +346,7 @@ describe('listen over forespørgsler', () => {
 describe('»Send tilbud«', () => {
   test('gemmer priserne og beskeden, sætter status til »Tilbud sendt«, sender mailen og skriver i historikken – og kan sendes igen', async () => {
     const ctx = await adminSetup();
-    const id = await fest(ctx);
+    const id = await medPakke(ctx);
     const res = await post(ctx, id, 'tilbud', {
       delivery_price: '350', setup_price: '600', takedown_price: '400', final_total: '4.855', customer_note: 'Vi leverer fredag eftermiddag.',
     }).expect(302);
@@ -371,15 +396,15 @@ describe('»Send tilbud«', () => {
     assert.equal(logOf(ctx.db, cafe)[1], 'tilbud: Tilbud sendt til mette@eksempel.dk.'); // uden samlet pris nævnes ingen
     assertClean(await page(ctx, cafe));
 
-    const party = await fest(ctx);
-    await post(ctx, party, 'tilbud', { delivery_price: '250 kr.', setup_price: '1 200', takedown_price: ' 400 ', final_total: '4.855' }).expect(302);
-    const p = row(ctx.db, party);
+    const pakke = await medPakke(ctx);
+    await post(ctx, pakke, 'tilbud', { delivery_price: '250 kr.', setup_price: '1 200', takedown_price: ' 400 ', final_total: '4.855' }).expect(302);
+    const p = row(ctx.db, pakke);
     assert.deepEqual([p.delivery_price, p.setup_price, p.takedown_price, p.final_total, p.customer_note], [250, 1200, 400, 4855, '']);
   });
 
   test('forkerte beløb og et tomt tilbud afvises på dansk – intet gemmes, intet sendes, og det indtastede står der stadig', async () => {
     const ctx = await adminSetup();
-    const id = await fest(ctx);
+    const id = await medPakke(ctx);
     const bad = await post(ctx, id, 'tilbud', { delivery_price: 'abc', setup_price: '12,50', takedown_price: '-5', final_total: '1300', customer_note: 'Hej Mette' }).expect(422);
     assert.equal(errorOf(bad.text), 'Tilbuddet blev ikke sendt. Ret felterne, og prøv igen.');
     for (const [felt, label, value] of [['delivery_price', 'Levering', 'abc'], ['setup_price', 'Opsætning', '12,50'], ['takedown_price', 'Nedtagning', '-5']]) {
@@ -407,7 +432,7 @@ describe('»Send tilbud«', () => {
     const ctx = await adminSetup();
     const id = await udenDato(ctx);
     ctx.app.locals.mailer.inquiryOffer = async () => false;
-    await post(ctx, id, 'tilbud', { final_total: '895', customer_note: 'Fotobaggrunden er ledig.' }).expect(302);
+    await post(ctx, id, 'tilbud', { final_total: '895', customer_note: 'Lysvæggen er ledig.' }).expect(302);
     assert.deepEqual([row(ctx.db, id).status, row(ctx.db, id).final_total], ['tilbud', 895]);
     assert.equal(logOf(ctx.db, id)[1], 'tilbud: Tilbud gemt – mailen blev ikke sendt. Samlet pris: 895 kr.');
     assert.deepEqual(flashOf(await page(ctx, id)), ['error', 'Tilbuddet er gemt, og status er »Tilbud sendt« – men mailen blev ikke sendt. Kontakt kunden direkte.']);
@@ -417,7 +442,7 @@ describe('»Send tilbud«', () => {
 
   test('der kan ikke sendes et tilbud, når kunden har sagt ja, eller forespørgslen er annulleret', async () => {
     const ctx = await adminSetup();
-    const a = await fotobaggrund(ctx, 1, '2027-05-07', '2027-05-09');
+    const a = await lysvaeg(ctx, 1, '2027-05-07', '2027-05-09');
     await sigJa(ctx, a, { final_total: '895' }).expect(302);
     const b = await udenDato(ctx);
     await post(ctx, b, 'status', { status: 'annulleret' }).expect(302);
@@ -438,7 +463,7 @@ describe('»Send tilbud«', () => {
 describe('»Kunden har sagt ja – bekræft booking«', () => {
   test('med dato: status »Bekræftet«, pynten er reserveret, bekræftelsen er sendt – og historikken har én linje om det', async () => {
     const ctx = await adminSetup();
-    const id = await fest(ctx);
+    const id = await medPakke(ctx);
     await post(ctx, id, 'tilbud', { delivery_price: '350', setup_price: '600', takedown_price: '400', final_total: '4855', customer_note: 'Vi leverer fredag eftermiddag.' }).expect(302);
     ctx.sent.length = 0;
 
@@ -455,8 +480,8 @@ describe('»Kunden har sagt ja – bekræft booking«', () => {
       'tilbud: Tilbud sendt til mette@eksempel.dk. Samlet pris: 4.855 kr.',
       'bekraeftet: Kunden har sagt ja. Bekræftelse sendt til mette@eksempel.dk.',
     ]);
-    // Nu – og først nu – er pynten reserveret i perioden: pakkens 8 borddekorationer + de 2 ekstra, og de to rensdyr
-    assert.equal(reserved(ctx.db, 'borddekoration', '2027-05-07', '2027-05-09'), 10);
+    // Nu – og først nu – er pynten reserveret i perioden: pakkens 8 bordlanterner + de 2 ekstra, og de to rensdyr
+    assert.equal(reserved(ctx.db, 'bordlanterner', '2027-05-07', '2027-05-09'), 10);
     assert.equal(reserved(ctx.db, 'oplyst-rensdyr', '2027-05-09', '2027-05-09'), 2);
     assert.equal(reserved(ctx.db, 'oplyst-rensdyr', '2027-05-10', '2027-05-12'), 0);
 
@@ -481,7 +506,7 @@ describe('»Kunden har sagt ja – bekræft booking«', () => {
 
   test('uden flueben sendes ingen mail – og historikken siger, at kunden ikke har fået en bekræftelse', async () => {
     const ctx = await adminSetup();
-    const id = await fotobaggrund(ctx, 1, '2027-05-07', '2027-05-09');
+    const id = await lysvaeg(ctx, 1, '2027-05-07', '2027-05-09');
     await post(ctx, id, 'status', { status: 'bekraeftet', send_mail: '0', note: 'Aftalt i telefonen.' }).expect(302);
     assert.equal(row(ctx.db, id).status, 'bekraeftet');
     assert.equal(ctx.sent.length, 0);
@@ -489,7 +514,7 @@ describe('»Kunden har sagt ja – bekræft booking«', () => {
     assert.deepEqual(flashOf(await page(ctx, id)), ['success', 'Bookingen er bekræftet. Der er ikke sendt en mail til kunden.']);
 
     // Kunne mailen ikke sendes, er bookingen bekræftet alligevel – og det står der
-    const b = await fotobaggrund(ctx, 1, '2027-06-04', '2027-06-06');
+    const b = await lysvaeg(ctx, 1, '2027-06-04', '2027-06-06');
     ctx.app.locals.mailer.inquiryConfirmed = async () => false;
     await sigJa(ctx, b).expect(302);
     assert.equal(row(ctx.db, b).status, 'bekraeftet');
@@ -520,7 +545,7 @@ describe('»Kunden har sagt ja – bekræft booking«', () => {
     assert.equal(row(ctx.db, id).status, 'bekraeftet');
     assert.equal(ctx.sent.length, 1);
     assert.match(ctx.sent[0].text, /\nLejeperiode: 12\. juni 2027 – 13\. juni 2027 \(2 dage\)\n/);
-    assert.equal(reserved(ctx.db, 'fotobaggrund', '2027-06-12', '2027-06-13'), 1);
+    assert.equal(reserved(ctx.db, 'lysvaeg', '2027-06-12', '2027-06-13'), 1);
   });
 
   test('et forslag til en virksomhed kan bekræftes uden dato: der er ingen varer at reservere', async () => {
@@ -544,14 +569,14 @@ describe('»Kunden har sagt ja – bekræft booking«', () => {
 
   test('afvises, når den ville give dobbeltbooking – indtil pynten er fri igen', async () => {
     const ctx = await adminSetup();
-    const a = await fotobaggrund(ctx, 2, '2027-05-07', '2027-05-09'); // begge fotobaggrunde
-    const b = await fotobaggrund(ctx, 1, '2027-05-09', '2027-05-10'); // overlapper den sidste dag
+    const a = await lysvaeg(ctx, 2, '2027-05-07', '2027-05-09'); // begge lysvægge
+    const b = await lysvaeg(ctx, 1, '2027-05-09', '2027-05-10'); // overlapper den sidste dag
     await sigJa(ctx, a).expect(302);
     ctx.sent.length = 0;
 
     const refused = await sigJa(ctx, b, { final_total: '895' }).expect(409);
     assert.equal(errorOf(refused.text), 'Der er ikke nok ledige i perioden.');
-    assert.match(refused.text, /<div class="error-summary" role="alert">\s*<h2>[^<]*<\/h2>\s*<ul><li>Fotobaggrund med blomster og lys: ønsker 1, ledige 0 af 2<\/li><\/ul>/);
+    assert.match(refused.text, /<div class="error-summary" role="alert">\s*<h2>[^<]*<\/h2>\s*<ul><li>Lysvæg med blomster og lys: ønsker 1, ledige 0 af 2<\/li><\/ul>/);
     assert.match(refused.text, /<span class="fqa-busy">Ser optaget ud i perioden<\/span>/);
     assert.match(refused.text, /name="final_total" value="895"/);
     assertClean(refused.text);
@@ -562,25 +587,25 @@ describe('»Kunden har sagt ja – bekræft booking«', () => {
     for (const status of ['bekraeftet', 'afsluttet']) {
       const direct = inquiries.changeStatus(ctx.db, b, status);
       assert.deepEqual([direct.ok, direct.error], [false, 'Der er ikke nok ledige i perioden.']);
-      assert.deepEqual(direct.conflicts.map((c) => [c.name, c.requested, c.available, c.stock]), [['Fotobaggrund med blomster og lys', 1, 0, 2]]);
+      assert.deepEqual(direct.conflicts.map((c) => [c.name, c.requested, c.available, c.stock]), [['Lysvæg med blomster og lys', 1, 0, 2]]);
     }
-    assert.equal(reserved(ctx.db, 'fotobaggrund', '2027-05-09', '2027-05-10'), 2); // kun A
+    assert.equal(reserved(ctx.db, 'lysvaeg', '2027-05-09', '2027-05-10'), 2); // kun A
 
     // Teamet kan stadig sende et tilbud med et alternativ
-    await post(ctx, b, 'tilbud', { customer_note: 'Fotobaggrunden er optaget den 9. maj. Vi kan tilbyde den fra den 10. maj.' }).expect(302);
+    await post(ctx, b, 'tilbud', { customer_note: 'Lysvæggen er optaget den 9. maj. Vi kan tilbyde den fra den 10. maj.' }).expect(302);
     assert.equal(row(ctx.db, b).status, 'tilbud');
     await sigJa(ctx, b).expect(409);
 
     // Når A annulleres, er pynten fri – og B kan bekræftes
     await post(ctx, a, 'status', { status: 'annulleret', note: 'Kunden aflyste.' }).expect(302);
-    assert.equal(reserved(ctx.db, 'fotobaggrund', '2027-05-07', '2027-05-10'), 0);
+    assert.equal(reserved(ctx.db, 'lysvaeg', '2027-05-07', '2027-05-10'), 0);
     await sigJa(ctx, b).expect(302);
     assert.equal(row(ctx.db, b).status, 'bekraeftet');
     // … og så kan A ikke bekræftes oven i, selvom den åbnes igen
     await post(ctx, a, 'status', { status: 'modtaget' }).expect(302);
     const again = await sigJa(ctx, a).expect(409);
     assert.equal(errorOf(again.text), 'Der er ikke nok ledige i perioden.');
-    assert.match(again.text, /Fotobaggrund med blomster og lys: ønsker 2, ledige 1 af 2/);
+    assert.match(again.text, /Lysvæg med blomster og lys: ønsker 2, ledige 1 af 2/);
     assert.equal(row(ctx.db, a).status, 'modtaget');
   });
 });
@@ -590,14 +615,14 @@ describe('»Kunden har sagt ja – bekræft booking«', () => {
 describe('afslut, annullér, genåbn – og statusser, der ikke findes', () => {
   test('en bekræftet booking kan afsluttes, åbnes igen og annulleres – uden nye mails til kunden', async () => {
     const ctx = await adminSetup();
-    const id = await fotobaggrund(ctx, 1, '2027-05-07', '2027-05-09');
+    const id = await lysvaeg(ctx, 1, '2027-05-07', '2027-05-09');
     await sigJa(ctx, id, { final_total: '895' }).expect(302);
     ctx.sent.length = 0;
 
     // Afslut: pynten er afleveret. Bookingen står stadig i kalenderen for perioden.
     await post(ctx, id, 'status', { status: 'afsluttet', note: 'Pynten er afleveret.' }).expect(302);
     assert.equal(row(ctx.db, id).status, 'afsluttet');
-    assert.equal(reserved(ctx.db, 'fotobaggrund', '2027-05-07', '2027-05-09'), 1);
+    assert.equal(reserved(ctx.db, 'lysvaeg', '2027-05-07', '2027-05-09'), 1);
     let html = await page(ctx, id);
     assert.deepEqual(flashOf(html), ['success', 'Status er ændret til Afsluttet.']);
     assert.deepEqual(buttons(html), ['Åbn bookingen igen', 'Gem note']); // hverken tilbud, periode eller annullering
@@ -612,7 +637,7 @@ describe('afslut, annullér, genåbn – og statusser, der ikke findes', () => {
 
     // Annullér: pynten er fri igen, og forespørgslen kan genåbnes som »Modtaget«
     await post(ctx, id, 'status', { status: 'annulleret', note: 'Kunden aflyste.' }).expect(302);
-    assert.equal(reserved(ctx.db, 'fotobaggrund', '2027-05-07', '2027-05-09'), 0);
+    assert.equal(reserved(ctx.db, 'lysvaeg', '2027-05-07', '2027-05-09'), 0);
     html = await page(ctx, id);
     assert.deepEqual(buttons(html), ['Genåbn forespørgslen', 'Gem note']);
     includes(plain(html), ['Seneste tilbud Samlet pris 895 kr.', 'Forespørgslen får status »Modtaget« igen. Der sendes ingen mail.']);
@@ -632,7 +657,7 @@ describe('afslut, annullér, genåbn – og statusser, der ikke findes', () => {
 
   test('en ukendt status afvises i inquiries.js – og et tilbud kan kun sendes med »Send tilbud«', async () => {
     const ctx = await adminSetup();
-    const id = await fotobaggrund(ctx, 1, '2027-05-07', '2027-05-09');
+    const id = await lysvaeg(ctx, 1, '2027-05-07', '2027-05-09');
     for (const skaev of ['ukendt', '', 'constructor', '__proto__', 'toString', 'Bekræftet', 'bekraeftet ', undefined, null, 42, ['bekraeftet']]) {
       assert.deepEqual(inquiries.changeStatus(ctx.db, id, skaev), { ok: false, error: 'Ukendt status.' }, `status »${skaev}«`);
       assert.equal(inquiries.isStatus(skaev), false);
@@ -673,7 +698,7 @@ describe('»Sæt/ret lejeperiode«', () => {
     assert.equal(ctx.sent.length, 0); // kunden får først besked med tilbuddet eller bekræftelsen
 
     const html = await page(ctx, id);
-    assert.deepEqual(flashOf(html), ['success', 'Lejeperioden er sat til 12. juni 2027 – 13. juni 2027 (2 dage). Prisen er genberegnet for: Fotobaggrund med blomster og lys.']);
+    assert.deepEqual(flashOf(html), ['success', 'Lejeperioden er sat til 12. juni 2027 – 13. juni 2027 (2 dage). Prisen er genberegnet for: Lysvæg med blomster og lys.']);
     includes(plain(html), ['Lejeperiode lørdag den 12. juni 2027 – søndag den 13. juni 2027 (2 dage) Kundens »hvornår« En lørdag i juni 2027']);
     assert.match(html, /<h2 id="periode-titel">Ret lejeperiode<\/h2>/);
     assert.match(html, /name="start_date" value="2027-06-12"/);
@@ -690,13 +715,13 @@ describe('»Sæt/ret lejeperiode«', () => {
 
   test('ret: prisen genberegnes for linjer med fast pris; linjer, der kræver tilbud, røres ikke – og det siges', async () => {
     const ctx = await adminSetup();
-    // To oplyste rensdyr (395 kr. for 14 dage, derefter 15 kr. pr. dag) i 20 dage – og styling uden fast pris
-    const id = await forespoergsel(ctx, { varer: [['oplyst-rensdyr', 2], ['styling-af-festen', 1]], step1: periode('2026-12-01', '2026-12-20') });
+    // To oplyste rensdyr (395 kr. for 14 dage, derefter 15 kr. pr. dag) i 20 dage – og opsætning uden fast pris
+    const id = await forespoergsel(ctx, { varer: [['oplyst-rensdyr', 2], ['opsaetning-af-pynt', 1]], step1: periode('2026-12-01', '2026-12-20') });
     assert.deepEqual(lines(ctx.db, id), [
       { name: 'Oplyst rensdyr', quantity: 2, unit_price: 485, line_price: 970, needs_quote: 0 },
-      { name: 'Styling af festlokalet', quantity: 1, unit_price: 0, line_price: 0, needs_quote: 1 },
+      { name: 'Opsætning af pynten', quantity: 1, unit_price: 0, line_price: 0, needs_quote: 1 },
     ]);
-    await post(ctx, id, 'tilbud', { final_total: '2470', customer_note: 'Styling koster 1.500 kr.' }).expect(302);
+    await post(ctx, id, 'tilbud', { final_total: '2470', customer_note: 'Opsætningen koster 1.500 kr.' }).expect(302);
     ctx.sent.length = 0;
 
     await post(ctx, id, 'periode', { start_date: '2026-12-01', end_date: '2026-12-10' }).expect(302);
@@ -704,12 +729,12 @@ describe('»Sæt/ret lejeperiode«', () => {
     assert.deepEqual([inq.ref, inq.status, inq.start_date, inq.end_date, inq.days, inq.subtotal, inq.deposit_total, inq.final_total], ['PV-2026-0001', 'tilbud', '2026-12-01', '2026-12-10', 10, 790, 600, 2470]);
     assert.deepEqual(lines(ctx.db, id), [
       { name: 'Oplyst rensdyr', quantity: 2, unit_price: 395, line_price: 790, needs_quote: 0 },
-      { name: 'Styling af festlokalet', quantity: 1, unit_price: 0, line_price: 0, needs_quote: 1 },
+      { name: 'Opsætning af pynten', quantity: 1, unit_price: 0, line_price: 0, needs_quote: 1 },
     ]);
     assert.equal(logOf(ctx.db, id)[2], 'tilbud: Lejeperioden er ændret fra 1. december 2026 – 20. december 2026 til 1. december 2026 – 10. december 2026 (10 dage). Leje i alt: 970 kr. → 790 kr.');
     const html = await page(ctx, id);
-    assert.deepEqual(flashOf(html), ['success', 'Lejeperioden er rettet til 1. december 2026 – 10. december 2026 (10 dage). Prisen er genberegnet for: Oplyst rensdyr. Ikke ændret: Styling af festlokalet (kræver tilbud). Lejen har ændret sig – tjek den samlede pris i tilbuddet.']);
-    includes(plain(html), ['2 × Oplyst rensdyr 395 kr. pr. stk. Depositum: 600 kr. 790 kr.', '1 × Styling af festlokalet Kræver tilbud', 'Leje i alt (kendte priser) 790 kr.']);
+    assert.deepEqual(flashOf(html), ['success', 'Lejeperioden er rettet til 1. december 2026 – 10. december 2026 (10 dage). Prisen er genberegnet for: Oplyst rensdyr. Ikke ændret: Opsætning af pynten (kræver tilbud). Lejen har ændret sig – tjek den samlede pris i tilbuddet.']);
+    includes(plain(html), ['2 × Oplyst rensdyr 395 kr. pr. stk. Depositum: 600 kr. 790 kr.', '1 × Opsætning af pynten Kræver tilbud', 'Leje i alt (kendte priser) 790 kr.']);
     assertClean(html);
     assert.equal(ctx.sent.length, 0);
 
@@ -718,7 +743,7 @@ describe('»Sæt/ret lejeperiode«', () => {
     assert.equal(result.ok, true);
     assert.deepEqual(result.previous, { start: '2026-12-01', end: '2026-12-10', days: 10, subtotal: 790 });
     assert.deepEqual(result.recalculated, [{ name: 'Oplyst rensdyr', from: 790, to: 1270 }]);
-    assert.deepEqual(result.untouched, [{ name: 'Styling af festlokalet', reason: 'kræver tilbud' }]);
+    assert.deepEqual(result.untouched, [{ name: 'Opsætning af pynten', reason: 'kræver tilbud' }]);
     assert.deepEqual([result.inquiry.days, result.inquiry.subtotal], [30, 1270]);
 
     // Samme periode igen: prisen er den samme, og historikken nævner ingen ændring i lejen
@@ -729,19 +754,19 @@ describe('»Sæt/ret lejeperiode«', () => {
 
   test('en vare, der ikke længere har en fast pris, beholder sin linje urørt', async () => {
     const ctx = await adminSetup();
-    const id = await forespoergsel(ctx, { varer: [['oplyst-rensdyr', 1], ['fotobaggrund', 1]], step1: periode('2026-12-01', '2026-12-20') });
+    const id = await forespoergsel(ctx, { varer: [['oplyst-rensdyr', 1], ['lysvaeg', 1]], step1: periode('2026-12-01', '2026-12-20') });
     ctx.db.run("UPDATE products SET price = 0 WHERE slug = 'oplyst-rensdyr'"); // nu »Pris efter aftale« i kataloget
     const result = inquiries.setPeriod(ctx.db, id, { start: '2026-12-01', end: '2026-12-10' });
     assert.equal(result.ok, true);
     assert.deepEqual(result.untouched, [{ name: 'Oplyst rensdyr', reason: 'varen har ingen fast pris længere' }]);
-    assert.deepEqual(result.recalculated, [{ name: 'Fotobaggrund med blomster og lys', from: 895, to: 895 }]);
-    assert.deepEqual(lines(ctx.db, id).map((l) => [l.name, l.line_price]), [['Oplyst rensdyr', 485], ['Fotobaggrund med blomster og lys', 895]]); // 20-dages-prisen står der stadig
+    assert.deepEqual(result.recalculated, [{ name: 'Lysvæg med blomster og lys', from: 895, to: 895 }]);
+    assert.deepEqual(lines(ctx.db, id).map((l) => [l.name, l.line_price]), [['Oplyst rensdyr', 485], ['Lysvæg med blomster og lys', 895]]); // 20-dages-prisen står der stadig
     assert.equal(row(ctx.db, id).subtotal, 1380);
   });
 
   test('sidste dag før første dag, tomme felter og vrøvl afvises på dansk – og intet ændres', async () => {
     const ctx = await adminSetup();
-    const id = await fotobaggrund(ctx, 1, '2027-05-07', '2027-05-09');
+    const id = await lysvaeg(ctx, 1, '2027-05-07', '2027-05-09');
     const cases = [
       [{ start_date: '2027-05-10', end_date: '2027-05-08' }, 'end_date', 'Sidste dag', 'Sidste dag må ikke ligge før første dag.'],
       [{ start_date: '', end_date: '2027-05-08' }, 'start_date', 'Første dag', 'Vælg første dag.'],
@@ -765,8 +790,8 @@ describe('»Sæt/ret lejeperiode«', () => {
 
   test('en bekræftet booking flyttes kun, når der er ledigt i den nye periode – uden at tælle bookingen selv', async () => {
     const ctx = await adminSetup();
-    const a = await fotobaggrund(ctx, 1, '2027-05-07', '2027-05-09');
-    const b = await fotobaggrund(ctx, 2, '2027-05-14', '2027-05-16'); // begge fotobaggrunde ugen efter
+    const a = await lysvaeg(ctx, 1, '2027-05-07', '2027-05-09');
+    const b = await lysvaeg(ctx, 2, '2027-05-14', '2027-05-16'); // begge lysvægge ugen efter
     await sigJa(ctx, a).expect(302);
     await sigJa(ctx, b).expect(302);
     ctx.sent.length = 0;
@@ -774,33 +799,33 @@ describe('»Sæt/ret lejeperiode«', () => {
     // Ind i B's periode: afvises, og A står, hvor den stod
     const refused = await post(ctx, a, 'periode', { start_date: '2027-05-15', end_date: '2027-05-17' }).expect(409);
     assert.equal(errorOf(refused.text), 'Lejeperioden blev ikke ændret: der er ikke nok ledige i den nye periode.');
-    assert.match(refused.text, /<ul><li>Fotobaggrund med blomster og lys: ønsker 1, ledige 0 af 2<\/li><\/ul>/);
+    assert.match(refused.text, /<ul><li>Lysvæg med blomster og lys: ønsker 1, ledige 0 af 2<\/li><\/ul>/);
     assert.match(refused.text, /name="start_date" value="2027-05-15"/); // det indtastede står der stadig
     assertClean(refused.text);
     let inq = row(ctx.db, a);
     assert.deepEqual([inq.status, inq.start_date, inq.end_date, inq.days], ['bekraeftet', '2027-05-07', '2027-05-09', 3]);
     assert.equal(logOf(ctx.db, a).length, 2);
-    assert.equal(reserved(ctx.db, 'fotobaggrund', '2027-05-07', '2027-05-09'), 1);
+    assert.equal(reserved(ctx.db, 'lysvaeg', '2027-05-07', '2027-05-09'), 1);
 
     // En dag senere: overlapper kun bookingen selv – det er ikke en konflikt
     await post(ctx, a, 'periode', { start_date: '2027-05-08', end_date: '2027-05-10' }).expect(302);
     inq = row(ctx.db, a);
     assert.deepEqual([inq.status, inq.start_date, inq.end_date], ['bekraeftet', '2027-05-08', '2027-05-10']);
-    assert.equal(reserved(ctx.db, 'fotobaggrund', '2027-05-07', '2027-05-07'), 0);
-    assert.equal(reserved(ctx.db, 'fotobaggrund', '2027-05-10', '2027-05-10'), 1);
+    assert.equal(reserved(ctx.db, 'lysvaeg', '2027-05-07', '2027-05-07'), 0);
+    assert.equal(reserved(ctx.db, 'lysvaeg', '2027-05-10', '2027-05-10'), 1);
     assert.equal(logOf(ctx.db, a)[2], 'bekraeftet: Lejeperioden er ændret fra 7. maj 2027 – 9. maj 2027 til 8. maj 2027 – 10. maj 2027 (3 dage).');
-    // B (begge fotobaggrunde) kan ikke flyttes ind over A
+    // B (begge lysvægge) kan ikke flyttes ind over A
     await post(ctx, b, 'periode', { start_date: '2027-05-10', end_date: '2027-05-12' }).expect(409);
     assert.equal(row(ctx.db, b).start_date, '2027-05-14');
     // B har hele lageret og flyttes én dag inden for sin egen periode: talte bookingen sig selv med, var der ingen ledige
     await post(ctx, b, 'periode', { start_date: '2027-05-15', end_date: '2027-05-17' }).expect(302);
     assert.deepEqual([row(ctx.db, b).status, row(ctx.db, b).start_date, row(ctx.db, b).end_date], ['bekraeftet', '2027-05-15', '2027-05-17']);
-    assert.equal(reserved(ctx.db, 'fotobaggrund', '2027-05-14', '2027-05-14'), 0);
-    assert.equal(reserved(ctx.db, 'fotobaggrund', '2027-05-17', '2027-05-17'), 2);
+    assert.equal(reserved(ctx.db, 'lysvaeg', '2027-05-14', '2027-05-14'), 0);
+    assert.equal(reserved(ctx.db, 'lysvaeg', '2027-05-17', '2027-05-17'), 2);
     assert.equal(ctx.sent.length, 0);
 
     // En forespørgsel, der ikke er bekræftet, må gerne flyttes ind i en optaget periode: den reserverer intet, men siden siger det
-    const c = await fotobaggrund(ctx, 1, '2027-06-04', '2027-06-06');
+    const c = await lysvaeg(ctx, 1, '2027-06-04', '2027-06-06');
     await post(ctx, c, 'periode', { start_date: '2027-05-14', end_date: '2027-05-16' }).expect(302);
     assert.equal(row(ctx.db, c).start_date, '2027-05-14');
     assert.match(await page(ctx, c), /<strong>Ser optaget ud i perioden\.<\/strong>/);
@@ -808,7 +833,7 @@ describe('»Sæt/ret lejeperiode«', () => {
 
   test('perioden kan ikke ændres på en annulleret eller afsluttet forespørgsel – og et forslag har ingen', async () => {
     const ctx = await adminSetup();
-    const a = await fotobaggrund(ctx, 1, '2027-05-07', '2027-05-09');
+    const a = await lysvaeg(ctx, 1, '2027-05-07', '2027-05-09');
     await post(ctx, a, 'status', { status: 'annulleret' }).expect(302);
     const cancelled = await post(ctx, a, 'periode', { start_date: '2027-05-08', end_date: '2027-05-09' }).expect(422);
     assert.equal(errorOf(cancelled.text), 'Lejeperioden kan ikke ændres, når forespørgslen er annulleret.');
@@ -829,10 +854,10 @@ describe('reservationer og ledighed', () => {
 
   test('bekræftede bookinger i perioden, og hvor mange der er ledige på den travleste dag', async () => {
     const ctx = await adminSetup();
-    const a = await fotobaggrund(ctx, 2, '2027-05-07', '2027-05-09');
-    const b = await fest(ctx); // 7.–9. maj
-    await fotobaggrund(ctx, 1, '2027-05-20', '2027-05-21'); // kun en forespørgsel: reserverer intet
-    const d = await fotobaggrund(ctx, 1, '2027-07-02', '2027-07-04'); // bekræftet, men uden for perioden
+    const a = await lysvaeg(ctx, 2, '2027-05-07', '2027-05-09');
+    const b = await medPakke(ctx); // 7.–9. maj
+    await lysvaeg(ctx, 1, '2027-05-20', '2027-05-21'); // kun en forespørgsel: reserverer intet
+    const d = await lysvaeg(ctx, 1, '2027-07-02', '2027-07-04'); // bekræftet, men uden for perioden
     for (const id of [a, b, d]) await sigJa(ctx, id).expect(302);
 
     const html = (await ctx.agent.get('/admin/reservationer?fra=2027-05-01&til=2027-05-31').expect(200)).text;
@@ -842,11 +867,11 @@ describe('reservationer og ledighed', () => {
     const text = tables(html);
     includes(text, [
       'Bekræftede bookinger i perioden Booking Periode Kunde Indhold Hent/lever',
-      'PV-2027-0001 Bekræftet 7. maj – 9. maj 3 dage Mette Madsen 2 × Fotobaggrund med blomster og lys Afhentning',
-      'PV-2027-0002 Bekræftet 7. maj – 9. maj 3 dage Mette Madsen Madsen ApS 1 × Lille festpakke til otte borde, 2 × Borddekoration til ét bord, 1 × Styling af festlokalet, 2 × Oplyst rensdyr Levering: Algade 12, 4000 Roskilde',
+      'PV-2027-0001 Bekræftet 7. maj – 9. maj 3 dage Mette Madsen 2 × Lysvæg med blomster og lys Afhentning',
+      'PV-2027-0002 Bekræftet 7. maj – 9. maj 3 dage Mette Madsen Madsen ApS 1 × Lille bordpakke til otte borde, 2 × Bordlanterner til ét bord, 1 × Opsætning af pynten, 2 × Oplyst rensdyr Levering: Algade 12, 4000 Roskilde',
       'Ledighed pr. produkt Produkt Lager Reserveret Ledige',
-      'Fotobaggrund med blomster og lys 2 2 0',
-      'Borddekoration til ét bord 30 10 20',
+      'Lysvæg med blomster og lys 2 2 0',
+      'Bordlanterner til ét bord 30 10 20',
       'Oplyst rensdyr 4 2 2',
       '»Lager« er det antal, I har i alt. »Reserveret« er det højeste antal, der er reserveret på en enkelt dag i perioden.',
     ]);
@@ -857,14 +882,14 @@ describe('reservationer og ledighed', () => {
 
     // Juli: kun den ene booking
     const juli = tables((await ctx.agent.get('/admin/reservationer?fra=2027-07-01&til=2027-07-31').expect(200)).text);
-    includes(juli, ['PV-2027-0004 Bekræftet 2. jul. – 4. jul. 3 dage', 'Fotobaggrund med blomster og lys 2 1 1']);
+    includes(juli, ['PV-2027-0004 Bekræftet 2. jul. – 4. jul. 3 dage', 'Lysvæg med blomster og lys 2 1 1']);
     assert.doesNotMatch(juli, /PV-2027-0001|PV-2027-0002/);
 
     // En afsluttet booking står der stadig; en annulleret gør ikke
     await post(ctx, a, 'status', { status: 'afsluttet' }).expect(302);
     await post(ctx, b, 'status', { status: 'annulleret' }).expect(302);
     const efter = tables((await ctx.agent.get('/admin/reservationer?fra=2027-05-01&til=2027-05-31').expect(200)).text);
-    includes(efter, ['PV-2027-0001 Afsluttet 7. maj – 9. maj', 'Fotobaggrund med blomster og lys 2 2 0', 'Oplyst rensdyr 4 0 4']);
+    includes(efter, ['PV-2027-0001 Afsluttet 7. maj – 9. maj', 'Lysvæg med blomster og lys 2 2 0', 'Oplyst rensdyr 4 0 4']);
     assert.doesNotMatch(efter, /PV-2027-0002/);
   });
 
@@ -882,7 +907,7 @@ describe('reservationer og ledighed', () => {
       'Bekræftede bookinger i perioden Ingen bekræftede bookinger i perioden.',
       'Bekræftede aftaler uden lejeperiode Fx en sæsonaftale. De reserverer ikke noget på lageret. Aftale Hvornår Kunde Indhold Hent/lever PV-2026-0001 Bekræftet Gerne fra foråret Mette Madsen Café Kornblomst Sæsonaftale med 4 årlige skift Levering og opsætning aftales i forslaget',
       'Ledighed pr. produkt',
-      'Fotobaggrund med blomster og lys 2 0 2',
+      'Lysvæg med blomster og lys 2 0 2',
     ]);
     assertClean(html);
     assert.deepEqual(inquiries.listBookings(ctx.db, { from: '2026-11-20', to: '2026-12-20' }).undated.map((i) => i.id), [cafe]);
@@ -894,10 +919,10 @@ describe('reservationer og ledighed', () => {
     }
 
     // Aftalen står der uanset perioden – også sammen med en almindelig booking
-    const a = await fotobaggrund(ctx, 1, '2027-05-07', '2027-05-09');
+    const a = await lysvaeg(ctx, 1, '2027-05-07', '2027-05-09');
     await sigJa(ctx, a).expect(302);
     const maj = tables((await ctx.agent.get('/admin/reservationer?fra=2027-05-01&til=2027-05-31').expect(200)).text);
-    includes(maj, ['PV-2027-0002 Bekræftet 7. maj – 9. maj 3 dage', 'Bekræftede aftaler uden lejeperiode', 'PV-2026-0001 Bekræftet Gerne fra foråret', 'Fotobaggrund med blomster og lys 2 1 1']);
+    includes(maj, ['PV-2027-0002 Bekræftet 7. maj – 9. maj 3 dage', 'Bekræftede aftaler uden lejeperiode', 'PV-2026-0001 Bekræftet Gerne fra foråret', 'Lysvæg med blomster og lys 2 1 1']);
     // Når aftalen er annulleret, er den væk
     await post(ctx, cafe, 'status', { status: 'annulleret' }).expect(302);
     assert.doesNotMatch((await ctx.agent.get('/admin/reservationer').expect(200)).text, /PV-2026-0001|Bekræftede aftaler uden lejeperiode/);
@@ -913,8 +938,8 @@ describe('reservationer og ledighed', () => {
     includes(tables(html), [
       'Ingen bekræftede bookinger i perioden.',
       'Bekræftede aftaler uden lejeperiode',
-      'PV-2026-0001 Bekræftet En lørdag i juni 2027 Mette Madsen 1 × Fotobaggrund med blomster og lys Afhentning',
-      'Fotobaggrund med blomster og lys 2 0 2', // uden datoer er intet reserveret
+      'PV-2026-0001 Bekræftet En lørdag i juni 2027 Mette Madsen 1 × Lysvæg med blomster og lys Afhentning',
+      'Lysvæg med blomster og lys 2 0 2', // uden datoer er intet reserveret
     ]);
     assertClean(html);
     assertClean(await page(ctx, id));
@@ -967,7 +992,7 @@ describe('uden lejeperiode er lejen en »fra«-pris – også for teamet', () =>
 
   test('en vare uden pris for ekstra dage er ikke en »fra«-pris', async () => {
     const ctx = await adminSetup();
-    const id = await udenDato(ctx); // fotobaggrund: 895 kr. uanset perioden
+    const id = await udenDato(ctx); // lysvæg: 895 kr. uanset perioden
     assert.doesNotMatch(plain(await page(ctx, id)), /fra \d/);
     const inq = inquiries.getInquiry(ctx.db, id);
     assert.deepEqual([inq.subtotalFrom, inq.items[0].fromPrice], [false, false]);
@@ -977,7 +1002,7 @@ describe('uden lejeperiode er lejen en »fra«-pris – også for teamet', () =>
 describe('priserne i tilbuddet', () => {
   test('feltgruppen siger, at beløbene skrives inkl. moms – som alle andre beløb på siden', async () => {
     const ctx = await adminSetup();
-    const id = await fest(ctx);
+    const id = await medPakke(ctx);
     const html = await page(ctx, id);
     assert.match(html, /<legend>Priser i tilbuddet \(hele kroner inkl\. moms\)<\/legend>/);
   });
@@ -985,9 +1010,9 @@ describe('priserne i tilbuddet', () => {
   test('kræver noget et tilbud, minder siden om prisen eller beskeden ved »Kunden har sagt ja«', async () => {
     const ctx = await adminSetup();
     const PAAMINDELSE = 'Noget kræver tilbud: skriv prisen eller en besked ovenfor, før I bekræfter – bekræftelsen er den endelige aftale.';
-    const medLevering = await fest(ctx);
+    const medLevering = await medPakke(ctx);
     includes(plain(await page(ctx, medLevering)), [PAAMINDELSE]);
-    const kunAfhentning = await fotobaggrund(ctx, 1, '2027-06-04', '2027-06-06'); // alt har en kendt pris
+    const kunAfhentning = await lysvaeg(ctx, 1, '2027-06-04', '2027-06-06'); // alt har en kendt pris
     assert.ok(!plain(await page(ctx, kunAfhentning)).includes('Noget kræver tilbud'));
   });
 });

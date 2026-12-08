@@ -27,8 +27,34 @@ const form = (agent, url, data) => agent.post(url).type('form').send(data);
 const KONTAKT = { name: 'Mette Madsen', email: 'mette@eksempel.dk', phone: '20 30 40 50', accept: '1' };
 const AFHENTNING = { action: 'continue', date_mode: 'dato', start: '2027-05-07', end: '2027-05-09', postcode: '4000', fulfilment: 'afhentning' };
 
+// Sæsonpynten i seed-data har hverken bordbaserede pakker, tilvalg med ekstra borde eller ydelser uden fast pris. Mekanismen
+// findes stadig, så testene lægger selv en lille bordpakke ind: otte bordlanterner og et skilt på staffeli, tilvalgene
+// »To ekstra bordlanterner« (to borde mere pr. valg, højst fire gange) og »Tilføj lyskæde over bordene« samt ydelsen
+// »Opsætning af pynt« uden fast pris. Lejeperiode efter aftale (0 dage) og intet depositum.
+function bordFixtures(db) {
+  const product = (slug, name, price, quantity, extra = {}) => Number(db.run(
+    `INSERT INTO products (slug, name, summary, placement, price, included_days, extra_day_price, deposit, dimensions, quantity, setup_note)
+     VALUES (:slug, :name, :summary, 'begge', :price, 0, 0, 0, :dimensions, :quantity, :setup_note)`,
+    { slug, name, price, quantity, summary: `${name}.`, dimensions: '', setup_note: '', ...extra },
+  ).lastInsertRowid);
+  const lanterne = product('bordlanterne', 'Bordlanterne til ét bord', 110, 30, { dimensions: 'Højde 28 cm' });
+  const skilt = product('skilt-paa-staffeli', 'Skilt på staffeli', 295, 4, { dimensions: 'Højde 150 cm · bredde 60 cm' });
+  product('opsaetning-af-pynt', 'Opsætning af pynt', 0, 5, { setup_note: 'Vi sætter pynten op og tager den ned igen.' });
+  const pkg = Number(db.run(
+    `INSERT INTO packages (slug, name, summary, price, included_days, extra_day_price, deposit, tables, sort)
+     VALUES ('lille-bordpakke', 'Lille bordpakke til otte borde', 'En bordlanterne til hvert af otte borde og et skilt ved indgangen.', 995, 0, 0, 0, 8, 99)`,
+  ).lastInsertRowid);
+  db.run('INSERT INTO package_items (package_id, product_id, quantity) VALUES (:pkg, :pid, 8)', { pkg, pid: lanterne });
+  db.run('INSERT INTO package_items (package_id, product_id, quantity) VALUES (:pkg, :pid, 1)', { pkg, pid: skilt });
+  const addon = `INSERT INTO package_addons (package_id, product_id, label, sort, quantity, adds_tables, max_count)
+                 VALUES (:pkg, :pid, :label, :sort, :quantity, :adds, :max)`;
+  db.run(addon, { pkg, pid: lanterne, label: 'To ekstra bordlanterner', sort: 0, quantity: 2, adds: 2, max: 4 });
+  db.run(addon, { pkg, pid: productId(db, 'lyskaede-20-m'), label: 'Tilføj lyskæde over bordene', sort: 1, quantity: 1, adds: 0, max: 1 });
+}
+
 async function start(url = '/kontakt') {
   const ctx = setup();
+  bordFixtures(ctx.db);
   ctx._csrf = await csrfOf(ctx.agent, url);
   return ctx;
 }
@@ -157,30 +183,30 @@ describe('kurvens hjælpere', () => {
   });
 });
 
-describe('forløb 1: festpakken til otte borde med »To ekstra borddekorationer«', () => {
+describe('forløb 1: bordpakken til otte borde med »To ekstra bordlanterner«', () => {
   // Felterne fra pakkesiden: uden ?borde=10 (kunden vælger selv tilvalget) og med (pakkefinderen har valgt det på forhånd).
   const VARIANTER = [
     ['tilvalget valgt på pakkesiden', (bd) => ({ [`addon_count_${bd}`]: '1' }), ''],
-    ['fra en side med ?borde=10', (bd) => ({ [`addon_count_${bd}`]: '1', tables: '10', finder_occasion: 'konfirmation', finder_place: 'inde' }), 'Fra pakkefinderen: Konfirmation · Indendørs'],
+    ['fra en side med ?borde=10', (bd) => ({ [`addon_count_${bd}`]: '1', tables: '10', finder_occasion: 'erhverv', finder_place: 'inde' }), 'Fra pakkefinderen: Butik og erhverv · Indendørs'],
   ];
   for (const [navn, felter, context] of VARIANTER) {
-    test(`${navn}: pakke × 1, borddekoration × 2 og ti borde – helt til den gemte forespørgsel`, async () => {
-      const ctx = await start('/opsaetninger/lille-festpakke');
+    test(`${navn}: pakke × 1, bordlanterne × 2 og ti borde – helt til den gemte forespørgsel`, async () => {
+      const ctx = await start('/opsaetninger/lille-bordpakke');
       const { agent, db, sent } = ctx;
-      const pkg = packageId(db, 'lille-festpakke');
-      const bd = productId(db, 'borddekoration');
+      const pkg = packageId(db, 'lille-bordpakke');
+      const bd = productId(db, 'bordlanterne');
       const added = await form(agent, '/forespoergsel/opsaetning', { _csrf: ctx._csrf, id: pkg, ...felter(bd) }).expect(302);
       assert.equal(added.headers.location, '/forespoergsel'); // altid til trin 1
       const cart = sessionOf(added).data.cart;
       assert.deepEqual(cart.items, [{ kind: 'package', id: pkg, qty: 1 }, { kind: 'product', id: bd, qty: 2 }]);
       assert.equal(cart.tables, 10);
-      assert.deepEqual(cart.finder, context ? { occasion: 'konfirmation', place: 'inde' } : null);
+      assert.deepEqual(cart.finder, context ? { occasion: 'erhverv', place: 'inde' } : null);
 
       const page = await agent.get('/forespoergsel').expect(200);
-      assert.match(page.text, /Lille festpakke til otte borde er føjet til din forespørgsel/);
+      assert.match(page.text, /Lille bordpakke til otte borde er føjet til din forespørgsel/);
       assert.match(page.text, /<h1>Min forespørgsel<\/h1>/);
-      assert.match(page.text, /class="badge">3</); // pakke 1 + borddekoration 2
-      assert.match(page.text, /name="tables" value="10"/); // forudfyldt
+      assert.match(page.text, /class="badge">3</); // pakke 1 + bordlanterne 2
+      assert.doesNotMatch(page.text, /name="tables"/); // trin 1 spørger ikke selv om borde – antallet følger med fra pakkesiden
       assert.match(page.text, /Kendte priser/);
       assert.match(page.text, /1\.215 kr\./); // 995 + 2 × 110
       assert.match(page.text, /Alle beløb er eksempelpriser inkl\. moms/);
@@ -189,15 +215,15 @@ describe('forløb 1: festpakken til otte borde med »To ekstra borddekorationer�
       const next = await step1(ctx, { ...AFHENTNING, guests: '48', tables: '10' }).expect(302);
       assert.equal(next.headers.location, '/forespoergsel/oversigt');
       const overview = await agent.get('/forespoergsel/oversigt').expect(200);
-      assert.match(overview.text, /1 × Lille festpakke til otte borde/);
-      assert.match(overview.text, /2 × Borddekoration til ét bord/);
+      assert.match(overview.text, /1 × Lille bordpakke til otte borde/);
+      assert.match(overview.text, /2 × Bordlanterne til ét bord/);
       assert.match(overview.text, /7\. maj 2027 – 9\. maj 2027 \(3 dage\)/);
       assert.match(overview.text, /<dt>Antal borde<\/dt><dd>10<\/dd>/);
       assert.match(overview.text, /<dt>Antal gæster<\/dt><dd>48<\/dd>/);
       assert.match(overview.text, />Send forespørgsel<\/button>/);
       assert.match(overview.text, /jeg ved, at forespørgslen først er en aftale, når jeg har sagt ja til jeres tilbud/);
 
-      const done = await send(ctx, { ...KONTAKT, message: 'Festen holdes i forsamlingshuset.' }).expect(302);
+      const done = await send(ctx, { ...KONTAKT, message: 'Pynten skal stå i forsamlingshuset.' }).expect(302);
       assert.equal(done.headers.location, '/forespoergsel/tak');
       assert.deepEqual(sessionOf(done).data.cart, { items: [] }); // kurven er tømt
 
@@ -208,7 +234,7 @@ describe('forløb 1: festpakken til otte borde med »To ekstra borddekorationer�
         start_date: '2027-05-07', end_date: '2027-05-09', days: 3, when_text: '',
         fulfilment: 'afhentning', address: '', postcode: '4000', city: '',
         wants_setup: 0, wants_takedown: 0, guests: 48, tables: 10, context,
-        name: 'Mette Madsen', email: 'mette@eksempel.dk', phone: '20 30 40 50', company: '', message: 'Festen holdes i forsamlingshuset.',
+        name: 'Mette Madsen', email: 'mette@eksempel.dk', phone: '20 30 40 50', company: '', message: 'Pynten skal stå i forsamlingshuset.',
         subtotal: 1215, deposit_total: 0,
         delivery_price: null, setup_price: null, takedown_price: null, final_total: null, customer_note: '', internal_note: '',
         customer_mail_sent: 1, shop_mail_sent: 1,
@@ -216,15 +242,15 @@ describe('forløb 1: festpakken til otte borde med »To ekstra borddekorationer�
       const lines = items(db).map(({ id: _id, inquiry_id, components, ...l }) => ({ ...l, components: JSON.parse(components) }));
       assert.deepEqual(lines, [
         {
-          kind: 'package', ref_id: pkg, name: 'Lille festpakke til otte borde', quantity: 1, unit_price: 995, line_price: 995, deposit: 0, note: '', needs_quote: 0,
+          kind: 'package', ref_id: pkg, name: 'Lille bordpakke til otte borde', quantity: 1, unit_price: 995, line_price: 995, deposit: 0, note: '', needs_quote: 0,
           components: [
-            { product_id: bd, quantity: 8, name: 'Borddekoration til ét bord' },
-            { product_id: productId(db, 'velkomstskilt'), quantity: 1, name: 'Velkomstskilt på staffeli' },
+            { product_id: bd, quantity: 8, name: 'Bordlanterne til ét bord' },
+            { product_id: productId(db, 'skilt-paa-staffeli'), quantity: 1, name: 'Skilt på staffeli' },
           ],
         },
         {
-          kind: 'product', ref_id: bd, name: 'Borddekoration til ét bord', quantity: 2, unit_price: 110, line_price: 220, deposit: 0, note: '', needs_quote: 0,
-          components: [{ product_id: bd, quantity: 1, name: 'Borddekoration til ét bord' }],
+          kind: 'product', ref_id: bd, name: 'Bordlanterne til ét bord', quantity: 2, unit_price: 110, line_price: 220, deposit: 0, note: '', needs_quote: 0,
+          components: [{ product_id: bd, quantity: 1, name: 'Bordlanterne til ét bord' }],
         },
       ]);
       assert.deepEqual(db.all('SELECT status, note FROM status_log WHERE inquiry_id = 1').map((l) => ({ ...l })), [{ status: 'modtaget', note: 'Sendt fra hjemmesiden' }]);
@@ -235,9 +261,9 @@ describe('forløb 1: festpakken til otte borde med »To ekstra borddekorationer�
       assert.match(thanks.text, /PV-2027-0001/);
       assert.match(thanks.text, /Vi vurderer nu opgaven: vi tjekker dato, lager og bemanding og vender tilbage med et tilbud\. Der er ikke aftalt noget endnu\./);
       assert.match(thanks.text, /Vi har sendt en kopi til <strong>mette@eksempel\.dk<\/strong>/);
-      assert.match(thanks.text, /2 × Borddekoration til ét bord/);
+      assert.match(thanks.text, /2 × Bordlanterne til ét bord/);
       assert.match(thanks.text, /1\.215 kr\./);
-      assert.match(thanks.text, /Festen holdes i forsamlingshuset\./);
+      assert.match(thanks.text, /Pynten skal stå i forsamlingshuset\./);
       assert.match((await agent.get('/forespoergsel')).text, /Din forespørgsel er tom/);
     });
   }
@@ -245,12 +271,12 @@ describe('forløb 1: festpakken til otte borde med »To ekstra borddekorationer�
   test('pakken lægges kun i én gang, og et tilvalg beholder det største antal', async () => {
     const ctx = await start();
     const { db } = ctx;
-    const pkg = packageId(db, 'lille-festpakke');
-    const bd = productId(db, 'borddekoration');
+    const pkg = packageId(db, 'lille-bordpakke');
+    const bd = productId(db, 'bordlanterne');
     const lk = productId(db, 'lyskaede-20-m');
     const post = (data) => form(ctx.agent, '/forespoergsel/opsaetning', { _csrf: ctx._csrf, id: pkg, ...data }).expect(302);
 
-    // Tre gange »To ekstra borddekorationer« + lyskæden som afkrydsning (et ukendt id gør ingenting)
+    // Tre gange »To ekstra bordlanterner« + lyskæden som afkrydsning (et ukendt id gør ingenting)
     let res = await post({ [`addon_count_${bd}`]: '3', addons: [String(lk), '999'] });
     assert.deepEqual(sessionOf(res).data.cart.items, [{ kind: 'package', id: pkg, qty: 1 }, { kind: 'product', id: bd, qty: 6 }, { kind: 'product', id: lk, qty: 1 }]);
     assert.equal(sessionOf(res).data.cart.tables, 14); // 8 + 3 × 2
@@ -270,8 +296,8 @@ describe('forløb 1: festpakken til otte borde med »To ekstra borddekorationer�
 
     // En linje, kunden selv har lagt i, sættes ikke ned af et mindre tilvalg
     const other = await start();
-    await addProduct(other, 'borddekoration', 5);
-    res = await form(other.agent, '/forespoergsel/opsaetning', { _csrf: other._csrf, id: packageId(other.db, 'lille-festpakke'), [`addon_count_${productId(other.db, 'borddekoration')}`]: '1' }).expect(302);
+    await addProduct(other, 'bordlanterne', 5);
+    res = await form(other.agent, '/forespoergsel/opsaetning', { _csrf: other._csrf, id: packageId(other.db, 'lille-bordpakke'), [`addon_count_${productId(other.db, 'bordlanterne')}`]: '1' }).expect(302);
     assert.deepEqual(sessionOf(res).data.cart.items.map((i) => [i.kind, i.qty]), [['product', 5], ['package', 1]]);
   });
 
@@ -405,19 +431,19 @@ describe('forløb 2: en café beder om forslag til en sæsonaftale', () => {
   });
 });
 
-describe('forløb 3: kun en fotobaggrund', () => {
+describe('forløb 3: kun et sæt plantekummer med sommerblomster', () => {
   test('lagt i med sit id – uden dato, med levering, opsætning og nedtagning', async () => {
-    const ctx = await start('/pynt/fotobaggrund');
+    const ctx = await start('/pynt/plantekummer-sommer');
     const { agent, db } = ctx;
-    const fb = productId(db, 'fotobaggrund');
+    const fb = productId(db, 'plantekummer-sommer');
     const added = await form(agent, '/forespoergsel/tilfoej', { _csrf: ctx._csrf, kind: 'product', id: fb }).expect(302);
-    assert.equal(added.headers.location, '/pynt/fotobaggrund#tilfoejet');
+    assert.equal(added.headers.location, '/pynt/plantekummer-sommer#tilfoejet');
     assert.deepEqual(sessionOf(added).data.cart.items, [{ kind: 'product', id: fb, qty: 1 }]);
-    assert.deepEqual(sessionOf(added).data.flash, { type: 'added', text: 'Fotobaggrund med blomster og lys er føjet til din forespørgsel.' });
+    assert.deepEqual(sessionOf(added).data.flash, { type: 'added', text: 'Plantekummer med sommerblomster (sæt af 2) er føjet til din forespørgsel.' });
 
     const page = await agent.get('/forespoergsel').expect(200);
-    assert.match(page.text, /Fotobaggrund med blomster og lys/);
-    assert.match(page.text, /895 kr\./);
+    assert.match(page.text, /Plantekummer med sommerblomster \(sæt af 2\)/);
+    assert.match(page.text, /395 kr\./);
 
     await step1(ctx, {
       action: 'continue', date_mode: 'senere', when_text: 'En lørdag i maj 2027', postcode: '4000', fulfilment: 'levering',
@@ -437,13 +463,13 @@ describe('forløb 3: kun en fotobaggrund', () => {
       fulfilment: 'levering', address: 'Byvolden 4', postcode: '4000', city: 'Roskilde',
       wants_setup: 1, wants_takedown: 1, guests: null, tables: null, context: '',
       name: 'Mette Madsen', email: 'mette@eksempel.dk', phone: '20 30 40 50', company: '', message: '',
-      subtotal: 895, deposit_total: 0,
+      subtotal: 395, deposit_total: 0,
       delivery_price: null, setup_price: null, takedown_price: null, final_total: null, customer_note: '', internal_note: '',
       customer_mail_sent: 1, shop_mail_sent: 1,
     });
     assert.deepEqual(items(db).map(({ id: _id, inquiry_id, ...l }) => l), [{
-      kind: 'product', ref_id: fb, name: 'Fotobaggrund med blomster og lys', quantity: 1, unit_price: 895, line_price: 895, deposit: 0,
-      components: JSON.stringify([{ product_id: fb, quantity: 1, name: 'Fotobaggrund med blomster og lys' }]), note: '', needs_quote: 0,
+      kind: 'product', ref_id: fb, name: 'Plantekummer med sommerblomster (sæt af 2)', quantity: 1, unit_price: 395, line_price: 395, deposit: 0,
+      components: JSON.stringify([{ product_id: fb, quantity: 1, name: 'Plantekummer med sommerblomster (sæt af 2)' }]), note: '', needs_quote: 0,
     }]);
     const thanks = await agent.get('/forespoergsel/tak').expect(200);
     assert.match(thanks.text, /En lørdag i maj 2027/);
@@ -467,7 +493,7 @@ describe('trin 1 spørger efter indholdet (tabellen i 8.2)', () => {
 
   test('kun varelinjer', async () => {
     const ctx = await start();
-    await addProduct(ctx, 'fotobaggrund');
+    await addProduct(ctx, 'plantekummer-sommer');
     const page = (await ctx.agent.get('/forespoergsel').expect(200)).text;
     // Hvornår: dato eller »kender ikke datoen endnu« + tekst
     assert.match(page, /<strong>Jeg kender datoen<\/strong>/);
@@ -484,8 +510,8 @@ describe('trin 1 spørger efter indholdet (tabellen i 8.2)', () => {
     // Opsætning og nedtagning tilbydes altid – her er de hverken valgt eller låst
     assert.match(page, /id="wants_setup" name="wants_setup" value="1"\s+>/);
     assert.match(page, /id="wants_takedown" name="wants_takedown" value="1"\s+>/);
-    // Gæster og borde
-    assert.ok(felt(page, 'guests') && felt(page, 'tables'));
+    // Gæster og borde spørges der ikke længere om (afsnittet »Om arrangementet« er taget ud)
+    assert.ok(!felt(page, 'guests') && !felt(page, 'tables'));
     // Intet om områder og sæsonskift
     assert.doesNotMatch(page, /Forslag til virksomhed/);
     assert.doesNotMatch(page, /remove:agreement/);
@@ -535,13 +561,14 @@ describe('trin 1 spørger efter indholdet (tabellen i 8.2)', () => {
   test('begge dele: som varelinjer – og forslaget vises som egen linje', async () => {
     const ctx = await start();
     const { db } = ctx;
-    await addProduct(ctx, 'fotobaggrund');
+    await addProduct(ctx, 'plantekummer-sommer');
     await addAgreement(ctx).expect(302);
     const page = (await ctx.agent.get('/forespoergsel').expect(200)).text;
     assert.match(page, /class="badge">2</);
-    for (const name of ['date_mode', 'start', 'end', 'when_text', 'postcode', 'fulfilment', 'address', 'city', 'wants_setup', 'wants_takedown', 'guests', 'tables']) {
+    for (const name of ['date_mode', 'start', 'end', 'when_text', 'postcode', 'fulfilment', 'address', 'city', 'wants_setup', 'wants_takedown']) {
       assert.ok(felt(page, name), name);
     }
+    assert.ok(!felt(page, 'guests') && !felt(page, 'tables'));
     assert.match(page, /Sæsonaftale med 4 årlige skift/);
     assert.match(page, /Så kan vi se, om vi leverer hos dig\./); // »du«, når der også er varelinjer
     assert.match(page, /Intet er aftalt, før du har sagt ja\./);
@@ -553,7 +580,7 @@ describe('trin 1 spørger efter indholdet (tabellen i 8.2)', () => {
 
     await step1(ctx, { ...AFHENTNING, guests: '30' }).expect(302);
     const overview = await ctx.agent.get('/forespoergsel/oversigt').expect(200);
-    assert.match(overview.text, /1 × Fotobaggrund med blomster og lys/);
+    assert.match(overview.text, /1 × Plantekummer med sommerblomster \(sæt af 2\)/);
     assert.match(overview.text, /Forslag til virksomhed · Café eller restaurant/);
     assert.match(overview.text, /Du henter selv – Roskilde/);
     await send(ctx).expect(422); // virksomhed er påkrævet, når der er et forslag
@@ -562,9 +589,9 @@ describe('trin 1 spørger efter indholdet (tabellen i 8.2)', () => {
     const inq = row(db);
     assert.deepEqual(
       [inq.ref, inq.fulfilment, inq.start_date, inq.end_date, inq.days, inq.postcode, inq.guests, inq.company, inq.subtotal],
-      ['PV-2027-0001', 'afhentning', '2027-05-07', '2027-05-09', 3, '4000', 30, 'Café Kornblomst', 895],
+      ['PV-2027-0001', 'afhentning', '2027-05-07', '2027-05-09', 3, '4000', 30, 'Café Kornblomst', 395],
     );
-    assert.deepEqual(items(db).map((l) => [l.kind, l.ref_id, l.quantity, l.line_price, l.needs_quote]), [['product', productId(db, 'fotobaggrund'), 1, 895, 0], ['agreement', 0, 1, 0, 1]]);
+    assert.deepEqual(items(db).map((l) => [l.kind, l.ref_id, l.quantity, l.line_price, l.needs_quote]), [['product', productId(db, 'plantekummer-sommer'), 1, 395, 0], ['agreement', 0, 1, 0, 1]]);
     const thanks = await ctx.agent.get('/forespoergsel/tak').expect(200);
     assert.match(thanks.text, /Vi har modtaget din forespørgsel/);
     assert.match(thanks.text, /<li>Sæsonaftale med 4 årlige skift <span class="fq-sub">\(Forslag til virksomhed\)<\/span><\/li>/);
@@ -701,12 +728,12 @@ describe('trin 1: datoer, postnummer og levering', () => {
     assert.deepEqual([row(ctx2.db).fulfilment, row(ctx2.db).address, row(ctx2.db).postcode, row(ctx2.db).city], ['afhentning', '', '4000', '']);
   });
 
+  // Felterne står ikke længere i trin 1, men serveren tager stadig imod dem (fx fra pakkesiden) og tjekker dem.
   test('gæster og borde er valgfri, men skal være hele tal', async () => {
     const ctx = await withProduct();
     const bad = await step1(ctx, { ...AFHENTNING, guests: 'mange', tables: '-2' }).expect(422);
     assert.match(bad.text, /Skriv antal gæster som et helt tal, fx 40\./);
     assert.match(bad.text, /Skriv antal borde som et helt tal, fx 8\./);
-    assert.match(bad.text, /name="guests" value="mange"/); // det indtastede bevares
     const ok = await step1(ctx, { ...AFHENTNING, guests: '', tables: '12' }).expect(302);
     assert.deepEqual([sessionOf(ok).data.cart.guests, sessionOf(ok).data.cart.tables], [null, 12]);
   });
@@ -748,15 +775,15 @@ describe('trin 1: datoer, postnummer og levering', () => {
 });
 
 describe('højst 30 linjer og en cookie under 3.500 bytes', () => {
-  // 27 produkter + 3 pakker = 30 linjer, hver med det største antal
+  // 25 produkter (22 fra seed-data + testens 3) + 5 pakker = 30 linjer, hver med det største antal
   async function fullCart() {
     const ctx = await start();
     const { db } = ctx;
     const products = db.all('SELECT id FROM products WHERE active = 1 ORDER BY id').map((p) => p.id);
     const packages = db.all('SELECT id FROM packages WHERE active = 1 ORDER BY id').map((p) => p.id);
-    assert.ok(products.length >= 27 && packages.length >= 5);
-    ctx.lines = [...products.slice(0, 27).map((id) => ['product', id]), ...packages.slice(0, 3).map((id) => ['package', id])];
-    ctx.spare = { products: products.slice(27), packages: packages.slice(3) };
+    assert.ok(products.length >= 25 && packages.length >= 7);
+    ctx.lines = [...products.slice(0, 25).map((id) => ['product', id]), ...packages.slice(0, 5).map((id) => ['package', id])];
+    ctx.spare = { products: products.slice(25), packages: packages.slice(5) };
     for (const [kind, id] of ctx.lines) await form(ctx.agent, '/forespoergsel/tilfoej', { _csrf: ctx._csrf, kind, id, qty: 50 }).expect(302);
     return ctx;
   }
@@ -780,9 +807,9 @@ describe('højst 30 linjer og en cookie under 3.500 bytes', () => {
     assert.equal(sessionOf(again).data.cart.items[0].qty, 50);
 
     // En pakke med tilvalg: enten kommer det hele med, eller også kommer intet
-    const pkg = packageId(db, 'lille-festpakke');
+    const pkg = packageId(db, 'lille-bordpakke');
     assert.ok(!ctx.lines.some(([kind, id]) => kind === 'package' && id === pkg));
-    const setupRes = await form(agent, '/forespoergsel/opsaetning', { _csrf: ctx._csrf, id: pkg, [`addon_count_${productId(db, 'borddekoration')}`]: '1' }).expect(302);
+    const setupRes = await form(agent, '/forespoergsel/opsaetning', { _csrf: ctx._csrf, id: pkg, [`addon_count_${productId(db, 'bordlanterne')}`]: '1' }).expect(302);
     assert.equal(setupRes.headers.location, '/forespoergsel');
     assert.equal(sessionOf(setupRes).data.flash.text, cartLib.LINES_FULL);
     assert.equal(sessionOf(setupRes).data.cart.items.length, 30);
@@ -802,8 +829,8 @@ describe('højst 30 linjer og en cookie under 3.500 bytes', () => {
       const { agent, db } = ctx;
       await addAgreement(ctx).expect(302);
       // Pakkefinderens valg og antal borde følger med fra en pakke, der allerede ligger i forespørgslen
-      const withPkg = await form(agent, '/forespoergsel/opsaetning', { _csrf: ctx._csrf, id: ctx.lines[27][1], tables: '40', finder_occasion: 'konfirmation', finder_place: 'inde' }).expect(302);
-      assert.deepEqual(sessionOf(withPkg).data.cart.finder, { occasion: 'konfirmation', place: 'inde' });
+      const withPkg = await form(agent, '/forespoergsel/opsaetning', { _csrf: ctx._csrf, id: ctx.lines[27][1], tables: '40', finder_occasion: 'erhverv', finder_place: 'inde' }).expect(302);
+      assert.deepEqual(sessionOf(withPkg).data.cart.finder, { occasion: 'erhverv', place: 'inde' });
 
       let biggest = 0;
       const measure = (res) => {
@@ -890,7 +917,7 @@ describe('oversigt, afsendelse og kvittering', () => {
     const ctx = await ready();
     const { agent, db, sent } = ctx;
     const log = t.mock.method(console, 'error', () => {});
-    const besked = { ...KONTAKT, company: 'Madsen ApS', message: 'Vi holder festen i haven.\nRing gerne først.' };
+    const besked = { ...KONTAKT, company: 'Madsen ApS', message: 'Pynten skal stå i haven.\nRing gerne først.' };
 
     db.exec('ALTER TABLE inquiries RENAME TO inquiries_vaek');
     const failed = await send(ctx, besked).expect(503);
@@ -904,7 +931,7 @@ describe('oversigt, afsendelse og kvittering', () => {
     assert.match(failed.text, /name="email" value="mette@eksempel\.dk"/);
     assert.match(failed.text, /name="phone" value="20 30 40 50"/);
     assert.match(failed.text, /name="company" value="Madsen ApS"/);
-    assert.match(failed.text, />Vi holder festen i haven\.\nRing gerne først\.<\/textarea>/);
+    assert.match(failed.text, />Pynten skal stå i haven\.\nRing gerne først\.<\/textarea>/);
     assert.match(failed.text, /name="accept" value="1" checked/);
     // Kurven er urørt, og beskeden ligger ikke i cookien
     const session = sessionOf(failed).data;
@@ -922,7 +949,7 @@ describe('oversigt, afsendelse og kvittering', () => {
     const done = await send(ctx, besked).expect(302);
     assert.equal(done.headers.location, '/forespoergsel/tak');
     const inq = row(db);
-    assert.deepEqual([inq.ref, inq.name, inq.company, inq.message, inq.subtotal], ['PV-2027-0001', 'Mette Madsen', 'Madsen ApS', 'Vi holder festen i haven.\nRing gerne først.', 395]);
+    assert.deepEqual([inq.ref, inq.name, inq.company, inq.message, inq.subtotal], ['PV-2027-0001', 'Mette Madsen', 'Madsen ApS', 'Pynten skal stå i haven.\nRing gerne først.', 395]);
     assert.equal(items(db).length, 1);
     assert.equal(sent.length, 2);
     assert.match((await agent.get('/forespoergsel/tak').expect(200)).text, /PV-2027-0001/);
@@ -1014,36 +1041,36 @@ describe('oversigt, afsendelse og kvittering', () => {
   test('en vare uden pris gemmes med needs_quote = 1 og vises som »Pris efter aftale« – aldrig som 0 kr.', async () => {
     const ctx = await start();
     const { agent, db } = ctx;
-    const styling = productId(db, 'styling-af-festen');
-    await addProduct(ctx, 'styling-af-festen');
-    await addProduct(ctx, 'velkomstskilt');
+    const styling = productId(db, 'opsaetning-af-pynt');
+    await addProduct(ctx, 'opsaetning-af-pynt');
+    await addProduct(ctx, 'skilt-paa-staffeli');
 
     const cart = await agent.get('/forespoergsel').expect(200);
     assert.match(cart.text, /<span class="fq-tag">Pris efter aftale<\/span>/);
-    assert.match(cart.text, /<li>Styling af festlokalet <span class="fq-sub">\(Pris efter aftale\)<\/span><\/li>/); // under »Det kræver et tilbud«
+    assert.match(cart.text, /<li>Opsætning af pynt <span class="fq-sub">\(Pris efter aftale\)<\/span><\/li>/); // under »Det kræver et tilbud«
     assert.match(cart.text, /<td data-fq-subtotal>295 kr\.<\/td>/); // kun det, der har en kendt pris
 
     await step1(ctx, AFHENTNING).expect(302);
     const overview = await agent.get('/forespoergsel/oversigt').expect(200);
-    assert.match(overview.text, /1 × Styling af festlokalet/);
+    assert.match(overview.text, /1 × Opsætning af pynt/);
     assert.match(overview.text, /<span class="fq-tag">Pris efter aftale<\/span>/);
     await send(ctx).expect(302);
 
     assert.deepEqual(
       items(db).map((l) => [l.kind, l.ref_id, l.quantity, l.unit_price, l.line_price, l.deposit, l.needs_quote]),
-      [['product', styling, 1, 0, 0, 0, 1], ['product', productId(db, 'velkomstskilt'), 1, 295, 295, 0, 0]],
+      [['product', styling, 1, 0, 0, 0, 1], ['product', productId(db, 'skilt-paa-staffeli'), 1, 295, 295, 0, 0]],
     );
     assert.equal(row(db).subtotal, 295);
     const thanks = await agent.get('/forespoergsel/tak').expect(200);
-    assert.match(thanks.text, /1 × Styling af festlokalet/);
+    assert.match(thanks.text, /1 × Opsætning af pynt/);
     assert.match(thanks.text, /<span class="fq-tag">Pris efter aftale<\/span>/);
-    assert.match(thanks.text, /<li>Styling af festlokalet <span class="fq-sub">\(Pris efter aftale\)<\/span><\/li>/);
+    assert.match(thanks.text, /<li>Opsætning af pynt <span class="fq-sub">\(Pris efter aftale\)<\/span><\/li>/);
     assert.deepEqual(thanks.text.match(/\b0 kr\./g), ['0 kr.']); // kun »Du henter selv«
 
     // Sættes prisen til 0 i admin, mens varen ligger i en forespørgsel, gælder katalogprisen: linjen kræver tilbud
     const ctx2 = await start();
-    await addProduct(ctx2, 'velkomstskilt');
-    ctx2.db.run("UPDATE products SET price = 0 WHERE slug = 'velkomstskilt'");
+    await addProduct(ctx2, 'skilt-paa-staffeli');
+    ctx2.db.run("UPDATE products SET price = 0 WHERE slug = 'skilt-paa-staffeli'");
     await step1(ctx2, AFHENTNING).expect(302);
     assert.match((await ctx2.agent.get('/forespoergsel/oversigt')).text, /Ingen endnu\. Du får prisen i tilbuddet\./);
     await send(ctx2).expect(302);
@@ -1066,10 +1093,10 @@ describe('oversigt, afsendelse og kvittering', () => {
   });
 
   test('referencen bruger startdatoens år – eller årstallet i dag uden dato', async () => {
-    const a = await ready('fotobaggrund', { ...AFHENTNING, start: '2027-01-02', end: '2027-01-03' });
+    const a = await ready('plantekummer-sommer', { ...AFHENTNING, start: '2027-01-02', end: '2027-01-03' });
     await send(a).expect(302);
     assert.equal(row(a.db).ref, 'PV-2027-0001');
-    const b = await ready('fotobaggrund', { ...AFHENTNING, date_mode: 'senere', when_text: 'Engang i 2028' });
+    const b = await ready('plantekummer-sommer', { ...AFHENTNING, date_mode: 'senere', when_text: 'Engang i 2028' });
     await send(b).expect(302);
     assert.equal(row(b.db).ref, 'PV-2026-0001'); // testenes »i dag« er 20. november 2026
   });
@@ -1084,10 +1111,10 @@ describe('ordvalg og opbygning på siderne', () => {
     const keep = (name, res) => pages.push([name, res.text]);
 
     keep('tom forespørgsel', await agent.get('/forespoergsel').expect(200));
-    await addProduct(ctx, 'styling-af-festen');
+    await addProduct(ctx, 'opsaetning-af-pynt');
     await addProduct(ctx, 'lysbuer');
     await addAgreement(ctx).expect(302);
-    await form(agent, '/forespoergsel/opsaetning', { _csrf: ctx._csrf, id: packageId(ctx.db, 'lille-festpakke') }).expect(302);
+    await form(agent, '/forespoergsel/opsaetning', { _csrf: ctx._csrf, id: packageId(ctx.db, 'lille-bordpakke') }).expect(302);
     keep('trin 1', await agent.get('/forespoergsel').expect(200));
     keep('trin 1 med fejl', await step1(ctx, { action: 'continue', date_mode: 'dato', start: 'x', fulfilment: 'levering' }).expect(422));
     await step1(ctx, { ...AFHENTNING, fulfilment: 'levering', address: 'Algade 1', city: 'Roskilde' }).expect(302);
@@ -1360,7 +1387,7 @@ describe('uden dato er prisen en »fra«-pris hele vejen', () => {
   test('oversigt, kvittering og mails siger »fra« – og at lejeperioden ikke er fastlagt', async () => {
     const ctx = await start();
     await addProduct(ctx, 'oplyst-rensdyr', 2); // 395 kr. for 14 dage, derefter 15 kr. pr. dag: en »fra«-pris uden dato
-    await addProduct(ctx, 'fotobaggrund'); // 895 kr. uanset perioden: ikke en »fra«-pris
+    await addProduct(ctx, 'plantekummer-sommer'); // 395 kr. uanset perioden: ikke en »fra«-pris
     await step1(ctx, SENERE).expect(302);
 
     const sider = [(await ctx.agent.get('/forespoergsel/oversigt').expect(200)).text];
@@ -1369,7 +1396,7 @@ describe('uden dato er prisen en »fra«-pris hele vejen', () => {
     for (const html of sider) {
       assert.match(html, /<div class="fq-sumline-price">fra 790 kr\.<\/div>/);
       assert.match(html, /<span class="fq-sub">fra 395 kr\. pr\. stk\.<\/span>/);
-      assert.match(html, /<div class="fq-sumline-price">895 kr\.<\/div>/);
+      assert.match(html, /<div class="fq-sumline-price">395 kr\.<\/div>/);
       assert.ok(html.includes(`>${AABEN}</span></th><td data-fq-subtotal>fra 1.685 kr.</td>`));
     }
     assert.deepEqual([row(ctx.db).subtotal, row(ctx.db).days], [1685, 0]);
@@ -1377,7 +1404,7 @@ describe('uden dato er prisen en »fra«-pris hele vejen', () => {
     const [kvittering, team] = ctx.sent;
     for (const mail of [kvittering, team]) {
       assert.match(mail.text, /\n- 2 × Oplyst rensdyr: fra 790 kr\.\n {2}fra 395 kr\. pr\. stk\.\n/);
-      assert.match(mail.text, /\n- 1 × Fotobaggrund med blomster og lys: 895 kr\.\n/);
+      assert.match(mail.text, /\n- 1 × Plantekummer med sommerblomster \(sæt af 2\): 395 kr\.\n/);
       assert.ok(mail.text.includes(`\nLeje i alt (${AABEN.charAt(0).toLowerCase()}${AABEN.slice(1)}): fra 1.685 kr.\n`));
       assert.match(mail.html, />fra 1\.685 kr\.</);
     }
@@ -1385,13 +1412,13 @@ describe('uden dato er prisen en »fra«-pris hele vejen', () => {
 
   test('også uden »fra«-priser står der på oversigten, at lejeperioden ikke er fastlagt – som på kvitteringen', async () => {
     const ctx = await start();
-    await addProduct(ctx, 'fotobaggrund');
+    await addProduct(ctx, 'plantekummer-sommer');
     await step1(ctx, SENERE).expect(302);
     const overview = (await ctx.agent.get('/forespoergsel/oversigt').expect(200)).text;
-    assert.ok(overview.includes(`>${AABEN}</span></th><td data-fq-subtotal>895 kr.</td>`));
+    assert.ok(overview.includes(`>${AABEN}</span></th><td data-fq-subtotal>395 kr.</td>`));
     await send(ctx).expect(302);
     const thanks = (await ctx.agent.get('/forespoergsel/tak').expect(200)).text;
-    assert.ok(thanks.includes(`>${AABEN}</span></th><td data-fq-subtotal>895 kr.</td>`));
+    assert.ok(thanks.includes(`>${AABEN}</span></th><td data-fq-subtotal>395 kr.</td>`));
   });
 
   test('med dato er der hverken »fra« eller forbehold', async () => {
@@ -1436,15 +1463,15 @@ describe('»Jeg kender ikke datoen endnu« gælder også på pakkesiden', () => 
 });
 
 describe('pakkens valg følger pakken', () => {
-  const FINDER = { finder_occasion: 'konfirmation', finder_place: 'inde' };
+  const FINDER = { finder_occasion: 'erhverv', finder_place: 'inde' };
   // Som browseren sender formularen i trin 1, når der trykkes »Fjern«: alle felter er med.
   const fjern = (ctx, pk, tables) => step1(ctx, { action: `remove:package:${pk}`, date_mode: 'dato', start: '', end: '', when_text: '', postcode: '', guests: '', tables });
 
   test('pakkefinderens valg og pakkens antal borde ryger ud sammen med pakken – og følger ikke en anden forespørgsel', async () => {
     const ctx = await start();
-    const pk = packageId(ctx.db, 'lille-festpakke');
+    const pk = packageId(ctx.db, 'lille-bordpakke');
     const added = await form(ctx.agent, '/forespoergsel/opsaetning', { _csrf: ctx._csrf, id: pk, ...FINDER }).expect(302);
-    assert.deepEqual([sessionOf(added).data.cart.finder, sessionOf(added).data.cart.tables], [{ occasion: 'konfirmation', place: 'inde' }, 8]);
+    assert.deepEqual([sessionOf(added).data.cart.finder, sessionOf(added).data.cart.tables], [{ occasion: 'erhverv', place: 'inde' }, 8]);
     assert.match((await ctx.agent.get('/forespoergsel')).text, /id="tables" name="tables" value="8"/);
 
     const removed = await fjern(ctx, pk, '8').expect(302);
@@ -1452,7 +1479,7 @@ describe('pakkens valg følger pakken', () => {
     assert.deepEqual([cart.items, cart.finder, cart.tables, cart.pkgTables], [[], null, null, undefined]);
 
     // Dagen efter: en helt anden vare
-    await addProduct(ctx, 'fotobaggrund');
+    await addProduct(ctx, 'plantekummer-sommer');
     assert.match((await ctx.agent.get('/forespoergsel')).text, /id="tables" name="tables" value=""/);
     await step1(ctx, { action: 'continue', date_mode: 'senere', when_text: 'Uge 50', postcode: '4000', fulfilment: 'afhentning', guests: '', tables: '' }).expect(302);
     await send(ctx).expect(302);
@@ -1462,12 +1489,12 @@ describe('pakkens valg følger pakken', () => {
 
   test('et antal borde, kunden selv har skrevet, bliver stående – og med pakken i forespørgslen følger valgene med', async () => {
     const ctx = await start();
-    const pk = packageId(ctx.db, 'lille-festpakke');
+    const pk = packageId(ctx.db, 'lille-bordpakke');
     await form(ctx.agent, '/forespoergsel/opsaetning', { _csrf: ctx._csrf, id: pk, ...FINDER }).expect(302);
-    await addProduct(ctx, 'fotobaggrund');
+    await addProduct(ctx, 'plantekummer-sommer');
     const typed = await step1(ctx, { ...AFHENTNING, action: 'update', tables: '12' }).expect(302);
     assert.equal(sessionOf(typed).data.cart.tables, 12);
-    assert.deepEqual(sessionOf(typed).data.cart.finder, { occasion: 'konfirmation', place: 'inde' }); // pakken er der stadig
+    assert.deepEqual(sessionOf(typed).data.cart.finder, { occasion: 'erhverv', place: 'inde' }); // pakken er der stadig
 
     const removed = await step1(ctx, { ...AFHENTNING, action: `remove:package:${pk}`, tables: '12' }).expect(302);
     assert.deepEqual([sessionOf(removed).data.cart.finder, sessionOf(removed).data.cart.tables], [null, 12]);
@@ -1477,16 +1504,16 @@ describe('pakkens valg følger pakken', () => {
     await form(b.agent, '/forespoergsel/opsaetning', { _csrf: b._csrf, id: pk, ...FINDER }).expect(302);
     await step1(b, { ...AFHENTNING, tables: '8' }).expect(302);
     await send(b).expect(302);
-    assert.deepEqual([row(b.db).context, row(b.db).tables], ['Fra pakkefinderen: Konfirmation · Indendørs', 8]);
+    assert.deepEqual([row(b.db).context, row(b.db).tables], ['Fra pakkefinderen: Butik og erhverv · Indendørs', 8]);
   });
 
   test('gæster og borde fra varelinjer, der er fjernet igen, gemmes ikke med et rent forslag til virksomhed', async () => {
     const ctx = await start();
-    await addProduct(ctx, 'fotobaggrund');
+    await addProduct(ctx, 'plantekummer-sommer');
     await addAgreement(ctx).expect(302);
     const filled = await step1(ctx, { ...AFHENTNING, action: 'update', guests: '40', tables: '8' }).expect(302);
     assert.deepEqual([sessionOf(filled).data.cart.guests, sessionOf(filled).data.cart.tables], [40, 8]);
-    await step1(ctx, { action: `remove:product:${productId(ctx.db, 'fotobaggrund')}` }).expect(302);
+    await step1(ctx, { action: `remove:product:${productId(ctx.db, 'plantekummer-sommer')}` }).expect(302);
     await step1(ctx, { action: 'continue', postcode: '4000', when_text: 'Fra foråret' }).expect(302);
     const overview = (await ctx.agent.get('/forespoergsel/oversigt').expect(200)).text;
     assert.doesNotMatch(overview, /Antal gæster|Antal borde/);
@@ -1572,7 +1599,7 @@ describe('det rene virksomhedsforløb siger »I« og »jeres«', () => {
 
   test('med varer i forespørgslen er det stadig »du« og »din«', async () => {
     const ctx = await start();
-    await addProduct(ctx, 'fotobaggrund');
+    await addProduct(ctx, 'plantekummer-sommer');
     const added = await addAgreement(ctx).expect(302);
     assert.equal(sessionOf(added).data.flash.text, 'Forslaget er føjet til din forespørgsel.');
     const trin1 = (await ctx.agent.get('/forespoergsel').expect(200)).text;
@@ -1650,7 +1677,7 @@ describe('formularerne tåler det, en browser – eller en anden – sender', ()
       ['/forespoergsel', { ...AFHENTNING, postcode: '9999' }],
       ['/forespoergsel', { action: `remove:product:${productId(ctx.db, 'oplyst-rensdyr')}` }],
       ['/forespoergsel/tilfoej', { kind: 'product', id: productId(ctx.db, 'bordlys-led'), qty: 2 }],
-      ['/forespoergsel/opsaetning', { id: packageId(ctx.db, 'lille-festpakke') }],
+      ['/forespoergsel/opsaetning', { id: packageId(ctx.db, 'lille-bordpakke') }],
       ['/forespoergsel/aftale', { place: 'cafe', areas: '2', seasons: 'jul' }],
       ['/forespoergsel/send', KONTAKT],
     ];
@@ -1819,7 +1846,7 @@ describe('udtrykket i »Min forespørgsel« følger resten af siden', () => {
 
   test('uden kendte priser er der ikke noget prismærke', async () => {
     const ctx = await start();
-    await addProduct(ctx, 'styling-af-festen'); // »Pris efter aftale«
+    await addProduct(ctx, 'opsaetning-af-pynt'); // »Pris efter aftale«
     const trin1 = (await ctx.agent.get('/forespoergsel').expect(200)).text;
     assert.doesNotMatch(trin1.slice(trin1.indexOf('<main')), /price-note/);
   });

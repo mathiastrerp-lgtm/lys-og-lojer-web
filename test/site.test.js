@@ -43,36 +43,45 @@ function cardFor(html, url) {
 // ---------- Sidehoved (afsnit 5.1) ----------
 
 describe('sidehovedet', () => {
-  test('menuen har de seks punkter med de rigtige adresser – i den rækkefølge', async () => {
+  test('menuen har de otte punkter med de rigtige adresser – i den rækkefølge, og »Få et tilbud« er en knap', async () => {
     const { agent } = setup();
     const res = await agent.get('/').expect(200);
     const nav = cut(headerOf(res.text), '<nav', '</nav>');
     assert.deepEqual(links(nav), [
+      { href: '/pynt?anledning=paaske', text: 'Påskepynt' },
       { href: '/opsaetninger', text: 'Pakker' },
-      { href: '/pynt', text: 'Lej enkeltvis' },
-      { href: '/erhverv', text: 'Erhverv' },
+      { href: '/pynt', text: 'Al pynt' },
+      { href: '/erhverv', text: 'Butik og erhverv' },
       { href: '/inspiration', text: 'Inspiration' },
       { href: '/praktisk-info', text: 'Praktisk info' },
       { href: '/om-os', text: 'Om os' },
+      { href: '/tilbud', text: 'Få et tilbud' },
     ]);
+    assert.match(nav, /<a class="btn btn-primary[^"]*" href="\/tilbud"/);
   });
 
   test('menuen står på alle sider – også på fejlsiden', async () => {
     const { agent } = setup();
     for (const url of ['/pynt', '/opsaetninger', '/kontakt', '/praktisk-info', '/om-os', '/forespoergsel']) {
       const res = await agent.get(url).expect(200);
-      assert.equal(links(cut(headerOf(res.text), '<nav', '</nav>')).length, 6, url);
+      assert.equal(links(cut(headerOf(res.text), '<nav', '</nav>')).length, 8, url);
     }
     const missing = await agent.get('/denne-side-findes-ikke').expect(404);
-    assert.equal(links(cut(headerOf(missing.text), '<nav', '</nav>')).length, 6);
+    assert.equal(links(cut(headerOf(missing.text), '<nav', '</nav>')).length, 8);
     assert.match(footerOf(missing.text), /href="\/kontakt"/);
   });
 
   test('den side, man står på, er markeret i menuen', async () => {
     const { agent } = setup();
     const pynt = headerOf((await agent.get('/pynt')).text);
-    assert.match(pynt, /<a href="\/pynt" aria-current="page">Lej enkeltvis<\/a>/);
+    assert.match(pynt, /<a href="\/pynt" aria-current="page">Al pynt<\/a>/);
     assert.equal(pynt.match(/aria-current="page"/g).length, 1);
+    // Påskepynten har sit eget menupunkt: så er det det, der er markeret – og ikke »Al pynt«.
+    const paaske = headerOf((await agent.get('/pynt?anledning=paaske')).text);
+    assert.match(paaske, /<a href="\/pynt\?anledning=paaske" aria-current="page">Påskepynt<\/a>/);
+    assert.equal(paaske.match(/aria-current="page"/g).length, 1);
+    const tilbud = headerOf((await agent.get('/tilbud')).text);
+    assert.match(tilbud, /href="\/tilbud" aria-current="page">Få et tilbud<\/a>/);
     const info = headerOf((await agent.get('/praktisk-info')).text);
     assert.match(info, /<a href="\/praktisk-info" aria-current="page">Praktisk info<\/a>/);
     const about = headerOf((await agent.get('/om-os')).text);
@@ -126,7 +135,7 @@ describe('sidehovedet', () => {
     const input = form.match(/<input[^>]*>/)[0];
     assert.match(input, /name="q"/);
     assert.match(input, /type="search"/);
-    assert.match(input, /placeholder="Søg, fx fotobaggrund"/);
+    assert.match(input, /placeholder="Søg, fx påskehare"/);
     const id = input.match(/id="([^"]+)"/)[1];
     assert.match(form, new RegExp(`<label[^>]*for="${id}"[^>]*>Søg</label>`));
     // Knappen har også et navn, selv om man kun ser ikonet.
@@ -187,7 +196,7 @@ describe('sidehovedet', () => {
     assert.doesNotMatch(outside, /\.cart-label\s*\{[^}]*(clip|display:\s*none|visibility:\s*hidden)/);
   });
 
-  test('pladsholderen »Søg, fx fotobaggrund« bliver ikke klippet af browserens kryds i et tomt søgefelt', () => {
+  test('pladsholderen »Søg, fx påskehare« bliver ikke klippet af browserens kryds i et tomt søgefelt', () => {
     // Chrome og Safari holder plads til krydset (»ryd feltet«), også mens feltet er tomt. På en smal skærm koster det
     // pladsholderens sidste bogstav – så krydset vises først, når der står noget i feltet.
     const css = read('public/css/site.css');
@@ -199,7 +208,7 @@ describe('sidehovedet', () => {
   test('titlen, temafarven og stilarkene følger det nye udtryk', async () => {
     const { agent } = setup();
     const home = (await agent.get('/')).text;
-    assert.match(home, /<title>Pyntvognen – dekorationer til fest og erhverv i Roskilde<\/title>/);
+    assert.match(home, /<title>Pyntvognen – sæsonpynt til private, butikker og virksomheder i Roskilde<\/title>/);
     assert.match(home, /<meta name="theme-color" content="#ffffff">/);
     // Forespørgslens stilark skal ligge efter det fælles, så det kan bygge oven på det.
     const site = home.indexOf('href="/css/site.css"');
@@ -223,17 +232,17 @@ describe('sidehovedet', () => {
 // ---------- Sidefod (afsnit 5.3) ----------
 
 describe('sidefoden', () => {
-  test('»Find pynt« har de fem grupper og Inspiration', async () => {
+  test('»Find pynt« har sæsonerne, Butik og erhverv og Inspiration', async () => {
     const { agent } = setup();
     const footer = footerOf((await agent.get('/')).text);
     const nav = footer.split('<nav').find((part) => part.includes('>Find pynt<'));
     assert.ok(nav, 'kolonnen »Find pynt« mangler');
     assert.deepEqual(links(nav.slice(0, nav.indexOf('</nav>'))), [
-      { href: '/opsaetninger?gruppe=bryllup', text: 'Bryllup' },
-      { href: '/opsaetninger?gruppe=fest', text: 'Fest og fejring' },
-      { href: '/opsaetninger?gruppe=hoejtider', text: 'Højtider' },
-      { href: '/erhverv', text: 'Erhverv' },
-      { href: '/opsaetninger?gruppe=have', text: 'Have og sommer' },
+      { href: '/pynt?anledning=paaske', text: 'Påske' },
+      { href: '/pynt?anledning=halloween', text: 'Halloween' },
+      { href: '/pynt?anledning=jul', text: 'Jul' },
+      { href: '/pynt?anledning=sommer', text: 'Have og sommer' },
+      { href: '/erhverv', text: 'Butik og erhverv' },
       { href: '/inspiration', text: 'Inspiration' },
     ]);
   });
@@ -283,35 +292,51 @@ describe('sidefoden', () => {
     db.setSetting('tagline', '');
     const footer = footerOf((await agent.get('/').expect(200)).text);
     assert.doesNotMatch(footer, /<p[^>]*>\s*<\/p>/);
-    assert.ok(links(footer).some((l) => l.href === '/kontakt' && l.text === 'Skriv til os'));
+    assert.ok(links(footer).some((l) => l.href === '/tilbud' && l.text === 'Få et tilbud'));
   });
 
-  test('telefon og mail vises ikke, før de er udfyldt – så står der »Skriv til os«', async () => {
+  test('telefon og mail vises ikke, før de er udfyldt – men salgsmailen og »Få et tilbud« står der altid', async () => {
     const { agent } = setup();
     const footer = footerOf((await agent.get('/')).text);
     assert.doesNotMatch(footer, /href="tel:/);
-    assert.doesNotMatch(footer, /href="mailto:/);
-    assert.doesNotMatch(footer, /Telefon|Mail</);
-    assert.ok(links(footer).some((l) => l.href === '/kontakt' && l.text === 'Skriv til os'), '»Skriv til os« mangler');
+    assert.doesNotMatch(footer, /Telefon|>Mail</);
+    // Den eneste mailadresse er salgsmailen fra standardindstillingerne.
+    assert.deepEqual(links(footer).filter((l) => l.href.startsWith('mailto:')), [{ href: 'mailto:salg@pyntvognen.dk', text: 'salg@pyntvognen.dk' }]);
+    assert.match(footer, /<span class="footer-label">Salg<\/span>/);
+    assert.ok(links(footer).some((l) => l.href === '/tilbud' && l.text === 'Få et tilbud'), '»Få et tilbud« mangler');
+    assert.ok(!links(footer).some((l) => l.text === 'Skriv til os'));
   });
 
-  test('telefon og mail vises, når de er udfyldt – og »Skriv til os« forsvinder', async () => {
+  test('telefon og mail vises, når de er udfyldt – ved siden af salgsmailen', async () => {
     const { agent, db } = setup();
     db.setSetting('phone', '12 34 56 78');
     db.setSetting('email', 'hej@lysogloejer.example');
     const footer = footerOf((await agent.get('/')).text);
     assert.ok(links(footer).some((l) => l.href === 'tel:12345678' && l.text === '12 34 56 78'), 'telefonnummeret mangler');
     assert.ok(links(footer).some((l) => l.href === 'mailto:hej@lysogloejer.example' && l.text === 'hej@lysogloejer.example'), 'mailadressen mangler');
-    assert.ok(!links(footer).some((l) => l.text === 'Skriv til os'));
+    assert.ok(links(footer).some((l) => l.href === 'mailto:salg@pyntvognen.dk'), 'salgsmailen mangler');
+    assert.ok(links(footer).some((l) => l.href === '/tilbud' && l.text === 'Få et tilbud'));
   });
 
-  test('kun telefon udfyldt: telefonen vises, mailen gør ikke', async () => {
+  test('salgsmailen står kun én gang, når den er den samme som den almindelige mail – og forsvinder, når den er tom', async () => {
+    const { agent, db } = setup();
+    db.setSetting('email', 'salg@pyntvognen.dk');
+    let footer = footerOf((await agent.get('/')).text);
+    assert.equal(links(footer).filter((l) => l.href === 'mailto:salg@pyntvognen.dk').length, 1);
+    assert.doesNotMatch(footer, />Salg</);
+    db.setSetting('email', '');
+    db.setSetting('sales_email', '');
+    footer = footerOf((await agent.get('/')).text);
+    assert.doesNotMatch(footer, /href="mailto:/);
+  });
+
+  test('kun telefon udfyldt: telefonen vises, den almindelige mail gør ikke', async () => {
     const { agent, db } = setup();
     db.setSetting('phone', '87 65 43 21');
     const footer = footerOf((await agent.get('/')).text);
     assert.match(footer, /href="tel:87654321"/);
-    assert.doesNotMatch(footer, /href="mailto:/);
-    assert.ok(!links(footer).some((l) => l.text === 'Skriv til os'));
+    assert.doesNotMatch(footer, />Mail</);
+    assert.deepEqual(links(footer).filter((l) => l.href.startsWith('mailto:')).map((l) => l.href), ['mailto:salg@pyntvognen.dk']);
   });
 
   test('CVR-nummeret vises kun, når det er udfyldt', async () => {
@@ -342,8 +367,8 @@ describe('prismærket på kortene', () => {
     const product = cardFor((await agent.get('/pynt')).text, '/pynt/oplyst-rensdyr');
     assert.match(product, /395 kr\./);
     assert.match(product, /<span class="price-note price-note-example">Eksempelpris inkl\. moms<\/span>/);
-    const pkg = cardFor((await agent.get('/opsaetninger')).text, '/opsaetninger/lille-festpakke');
-    assert.match(pkg, /995 kr\./);
+    const pkg = cardFor((await agent.get('/opsaetninger')).text, '/opsaetninger/paaskehaven');
+    assert.match(pkg, /525 kr\./);
     assert.match(pkg, /<span class="price-note price-note-example">Eksempelpris inkl\. moms<\/span>/);
   });
 
@@ -356,13 +381,17 @@ describe('prismærket på kortene', () => {
     assert.match(product, /<span class="price-note">inkl\. moms<\/span>/);
     assert.doesNotMatch(pynt, /Eksempelpris/);
     const pakker = (await agent.get('/opsaetninger')).text;
-    assert.match(cardFor(pakker, '/opsaetninger/lille-festpakke'), /<span class="price-note">inkl\. moms<\/span>/);
+    assert.match(cardFor(pakker, '/opsaetninger/paaskehaven'), /<span class="price-note">inkl\. moms<\/span>/);
     assert.doesNotMatch(pakker, /Eksempelpris/);
   });
 
   test('en vare uden fast pris har intet prismærke – der er ikke noget beløb at mærke', async () => {
-    const { agent } = setup();
-    const card = cardFor((await agent.get('/pynt')).text, '/pynt/styling-af-festen');
+    const { agent, db } = setup();
+    // Demo-indholdet har ingen vare uden fast pris længere – så laver testen selv en (pris 0 = »Pris efter aftale«).
+    db.run(`INSERT INTO products (slug, name, summary, price, setup, active, sort)
+      VALUES ('opsaetning-af-pynt', 'Opsætning af pynt', 'Vi sætter pynten op for dig efter aftale.', 0, 'kraeves', 1, 99)`);
+    db.run(`INSERT INTO product_occasions (product_id, occasion_id) SELECT :id, id FROM occasions WHERE slug = 'paaske'`, { id: productId(db, 'opsaetning-af-pynt') });
+    const card = cardFor((await agent.get('/pynt')).text, '/pynt/opsaetning-af-pynt');
     assert.match(card, /Pris efter aftale/);
     assert.doesNotMatch(card, /price-note/);
     assert.doesNotMatch(card, /inkl\. moms/);
@@ -371,12 +400,12 @@ describe('prismærket på kortene', () => {
   test('prismærket står også ved prisen på vare- og pakkesiden', async () => {
     const { agent, db } = setup();
     assert.match((await agent.get('/pynt/oplyst-rensdyr')).text, /Eksempelpris inkl\. moms/);
-    assert.match((await agent.get('/opsaetninger/lille-festpakke')).text, /Eksempelpris inkl\. moms/);
+    assert.match((await agent.get('/opsaetninger/paaskehaven')).text, /Eksempelpris inkl\. moms/);
     db.setSetting('prices_approved', '1');
     const product = (await agent.get('/pynt/oplyst-rensdyr')).text;
     assert.doesNotMatch(product, /Eksempelpris/);
     assert.match(product, /class="price-note">inkl\. moms</);
-    assert.doesNotMatch((await agent.get('/opsaetninger/lille-festpakke')).text, /[Ee]ksempelpris/);
+    assert.doesNotMatch((await agent.get('/opsaetninger/paaskehaven')).text, /[Ee]ksempelpris/);
   });
 
   test('hvert kort har billede med beskrivelse, navn som link og pris', async () => {
@@ -418,7 +447,7 @@ describe('inspirationsmærket', () => {
     const card = cardFor((await agent.get('/pynt')).text, '/pynt/oplyst-rensdyr');
     assert.match(card, /src="\/img\/seed\//);
     assert.match(card, MARK);
-    const pkg = cardFor((await agent.get('/opsaetninger')).text, '/opsaetninger/lille-festpakke');
+    const pkg = cardFor((await agent.get('/opsaetninger')).text, '/opsaetninger/paaskehaven');
     assert.match(pkg, /src="\/img\/seed\//);
     assert.match(pkg, MARK);
   });
@@ -746,7 +775,7 @@ describe('forsiden', () => {
     const html = (await agent.get('/').expect(200)).text;
     assert.match(html, /<html lang="da">/);
     assert.equal(count(html, /<h1[\s>]/g), 1);
-    assert.match(html, /<title>Pyntvognen – dekorationer til fest og erhverv i Roskilde<\/title>/);
+    assert.match(html, /<title>Pyntvognen – sæsonpynt til private, butikker og virksomheder i Roskilde<\/title>/);
     assert.match(html, /<meta name="description" content="[^"]{50,}">/);
   });
 
@@ -809,7 +838,7 @@ describe('forsiden', () => {
     const input = form.match(/<input[^>]*>/)[0];
     assert.match(input, /type="search"/);
     assert.match(input, /name="q"/);
-    assert.match(input, /placeholder="Søg, fx fotobaggrund"/);
+    assert.match(input, /placeholder="Søg, fx påskehare"/);
     const id = input.match(/id="([^"]+)"/)[1];
     assert.match(form, new RegExp(`<label for="${id}">Ved du, hvad du skal bruge\\?</label>`));
     assert.match(form, /<button type="submit">[\s\S]*Søg[\s\S]*<\/button>/);

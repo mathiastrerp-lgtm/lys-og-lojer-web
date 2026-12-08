@@ -1,7 +1,7 @@
 'use strict';
 // Filtre på de to lister (/pynt og /opsaetninger) og sammenligning af pakker (/opsaetninger/sammenlign) –
 // designbeskrivelsens afsnit 6.1 og 6.2 med afklaringerne i afsnit 15 (budgetgrænser, filter på anledning, sted).
-// De forventede varer og pakker er skrevet af efter demo-indholdet i afsnit 4 (seed v3), ikke hentet fra koden.
+// De forventede varer og pakker er skrevet af efter demo-indholdet i afsnit 4 (seed v4: kun sæsonpynt), ikke hentet fra koden.
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -91,10 +91,10 @@ const currentIn = (html, row) => chips(html, row).filter((c) => c.current).map((
 const get = async (agent, url) => (await agent.get(url).expect(200)).text;
 
 // Demo-indholdet (afsnit 4 – og de varer, der var der i forvejen).
-const ALLE_VARER = 27;
+const ALLE_VARER = 22;
 const ALLE_PAKKER = [
-  'bryllupspakke', 'lille-festpakke', 'festpakke-fotobaggrund', 'cafe-indgang-foraar', 'cafe-indgang-sommer', 'cafe-indgang-efteraar',
-  'cafe-indgang-jul', 'sommerfest-lille-have', 'julehuset', 'firmaets-indgang', 'uhyggelig-indkoersel', 'paaskehaven', 'havefesten',
+  'cafe-indgang-foraar', 'cafe-indgang-sommer', 'cafe-indgang-efteraar', 'cafe-indgang-jul', 'sommerfest-lille-have', 'julehuset',
+  'firmaets-indgang', 'uhyggelig-indkoersel', 'paaskehaven',
 ];
 
 // ---------- /pynt: hvert filter for sig ----------
@@ -105,7 +105,7 @@ describe('/pynt – hvert filter for sig', () => {
     const html = await get(agent, '/pynt');
     assert.equal(shown(html).length, ALLE_VARER);
     assert.equal(new Set(shown(html)).size, ALLE_VARER);
-    assert.equal(statusOf(html), '27 varer');
+    assert.equal(statusOf(html), '22 varer');
     assert.equal(h1Of(html), 'Lej enkeltvis');
     assert.equal(titleOf(html), 'Lej pynt enkeltvis – Pyntvognen');
     assert.ok(metaOf(html).length >= 40);
@@ -113,23 +113,30 @@ describe('/pynt – hvert filter for sig', () => {
   });
 
   test('budget: fire intervaller på grundprisen', async () => {
-    const { agent } = setup();
+    const { agent, db } = setup();
     assert.deepEqual(sorted(shown(await get(agent, '/pynt?budget=u250'))), sorted([
-      'borddekoration', 'doerkrans-foraar', 'blomsterguirlande', 'doerkrans-efteraar', 'bordlys-led', 'lysende-gaveaesker',
+      'doerkrans-foraar', 'blomsterguirlande', 'doerkrans-efteraar', 'bordlys-led', 'lysende-gaveaesker',
       'julekrans-med-lys', 'graeskarlygter', 'skelet-160-cm', 'spindelvaev-saet', 'paasketrae', 'lyskaede-20-m',
     ]));
     assert.deepEqual(sorted(shown(await get(agent, '/pynt?budget=250-500'))), sorted([
-      'velkomstskilt', 'plantekummer-foraar', 'plantekummer-sommer', 'plantekummer-efteraar', 'grantraeer-i-krukker',
+      'plantekummer-foraar', 'plantekummer-sommer', 'plantekummer-efteraar', 'grantraeer-i-krukker',
       'oplyst-rensdyr', 'julemand-180-cm', 'lysende-spoegelse', 'paaskehare-120-cm', 'kaempe-paaskeaeg',
     ]));
-    assert.deepEqual(sorted(shown(await get(agent, '/pynt?budget=500-1000'))), ['fotobaggrund', 'juletrae-med-lys', 'lysbuer']);
+    const mellem = await get(agent, '/pynt?budget=500-1000');
+    assert.deepEqual(sorted(shown(mellem)), ['juletrae-med-lys', 'lysbuer']);
+    assert.equal(statusOf(mellem), '2 varer passer til: 500–1.000 kr.');
+    // Ingen vare i demo-indholdet koster over 1.000 kr. – med en dyrere lysbue er den den eneste.
+    assert.deepEqual(shown(await get(agent, '/pynt?budget=o1000')), []);
+    db.run("UPDATE products SET price = 1250 WHERE slug = 'lysbuer'");
     const over = await get(agent, '/pynt?budget=o1000');
-    assert.deepEqual(shown(over), ['bryllupsbue']);
+    assert.deepEqual(shown(over), ['lysbuer']);
     assert.equal(statusOf(over), '1 vare passer til: Over 1.000 kr.');
   });
 
   test('budgetrækken: »Alle« og de fire valg med beløb skrevet som på resten af siden', async () => {
-    const { agent } = setup();
+    const { agent, db } = setup();
+    // Det øverste valg vises kun, når en vare koster over 1.000 kr. (se »budget« nedenfor).
+    db.run("UPDATE products SET price = 1250 WHERE slug = 'lysbuer'");
     const html = await get(agent, '/pynt');
     assert.deepEqual(labels(chips(html, 'budget')), ['Alle', 'Op til 250 kr.', '250–500 kr.', '500–1.000 kr.', 'Over 1.000 kr.']);
     assert.deepEqual(currentIn(html, 'budget'), ['Alle']);
@@ -139,12 +146,6 @@ describe('/pynt – hvert filter for sig', () => {
 
   test('gruppe: en vare er med, når mindst én af dens anledninger hører til gruppen', async () => {
     const { agent } = setup();
-    assert.deepEqual(sorted(shown(await get(agent, '/pynt?gruppe=bryllup'))), sorted([
-      'borddekoration', 'velkomstskilt', 'fotobaggrund', 'bryllupsbue', 'styling-af-festen', 'blomsterguirlande', 'bordlys-led', 'lyskaede-20-m', 'lysbuer',
-    ]));
-    assert.deepEqual(sorted(shown(await get(agent, '/pynt?gruppe=fest'))), sorted([
-      'borddekoration', 'velkomstskilt', 'fotobaggrund', 'bryllupsbue', 'styling-af-festen', 'bordlys-led', 'lyskaede-20-m', 'lysbuer',
-    ]));
     assert.deepEqual(sorted(shown(await get(agent, '/pynt?gruppe=have'))), sorted([
       'plantekummer-sommer', 'blomsterguirlande', 'bordlys-led', 'lyskaede-20-m', 'lysbuer',
     ]));
@@ -152,13 +153,17 @@ describe('/pynt – hvert filter for sig', () => {
       'plantekummer-foraar', 'doerkrans-foraar', 'plantekummer-sommer', 'blomsterguirlande', 'plantekummer-efteraar', 'doerkrans-efteraar',
       'grantraeer-i-krukker', 'julemand-180-cm', 'lysende-gaveaesker', 'julekrans-med-lys', 'juletrae-med-lys',
     ]));
-    assert.equal(shown(await get(agent, '/pynt?gruppe=hoejtider')).length, 17);
+    const hoejtider = shown(await get(agent, '/pynt?gruppe=hoejtider'));
+    assert.equal(hoejtider.length, 18);
+    // Lyskæden hører både til jul og have og sommer – og er med i begge grupper.
+    assert.ok(hoejtider.includes('lyskaede-20-m'));
+    for (const kunHave of ['plantekummer-sommer', 'blomsterguirlande', 'bordlys-led', 'lysbuer']) assert.ok(!hoejtider.includes(kunHave), kunHave);
   });
 
-  test('grupperækken: »Alle« og de fem grupper i fast rækkefølge', async () => {
+  test('grupperækken: »Alle« og de tre grupper i fast rækkefølge', async () => {
     const { agent } = setup();
     const html = await get(agent, '/pynt');
-    assert.deepEqual(labels(chips(html, 'gruppe')), ['Alle', 'Bryllup', 'Fest og fejring', 'Højtider', 'Erhverv', 'Have og sommer']);
+    assert.deepEqual(labels(chips(html, 'gruppe')), ['Alle', 'Højtider', 'Butik og erhverv', 'Have og sommer']);
     assert.deepEqual(currentIn(html, 'gruppe'), ['Alle']);
     assert.equal(chip(html, 'gruppe', 'Højtider').href, '/pynt?gruppe=hoejtider');
     assert.equal(chips(html, 'anledning'), null, 'uden gruppe er der ingen række med anledninger');
@@ -166,27 +171,27 @@ describe('/pynt – hvert filter for sig', () => {
 
   test('anledning alene virker fortsat – og gruppen, den hører til, er markeret', async () => {
     const { agent } = setup();
-    const html = await get(agent, '/pynt?anledning=konfirmation');
-    assert.deepEqual(sorted(shown(html)), sorted(['borddekoration', 'velkomstskilt', 'fotobaggrund', 'bryllupsbue', 'styling-af-festen', 'bordlys-led']));
-    assert.deepEqual(currentIn(html, 'gruppe'), ['Fest og fejring']);
-    assert.deepEqual(currentIn(html, 'anledning'), ['Konfirmation']);
-    assert.equal(statusOf(html), '6 varer passer til: Konfirmation');
+    const html = await get(agent, '/pynt?anledning=halloween');
+    assert.deepEqual(sorted(shown(html)), sorted(['plantekummer-efteraar', 'doerkrans-efteraar', 'graeskarlygter', 'skelet-160-cm', 'lysende-spoegelse', 'spindelvaev-saet']));
+    assert.deepEqual(currentIn(html, 'gruppe'), ['Højtider']);
+    assert.deepEqual(currentIn(html, 'anledning'), ['Halloween']);
+    assert.equal(statusOf(html), '6 varer passer til: Halloween');
     const paaske = await get(agent, '/pynt?anledning=paaske');
-    assert.deepEqual(sorted(shown(paaske)), ['doerkrans-foraar', 'kaempe-paaskeaeg', 'paaskehare-120-cm', 'paasketrae']);
+    assert.deepEqual(sorted(shown(paaske)), ['doerkrans-foraar', 'kaempe-paaskeaeg', 'paaskehare-120-cm', 'paasketrae', 'plantekummer-foraar']);
   });
 
   test('inde eller ude: placering=indendoers|udendoers – det, der kan stå begge steder, er med begge gange', async () => {
     const { agent } = setup();
     const inde = await get(agent, '/pynt?placering=indendoers');
     assert.deepEqual(sorted(shown(inde)), sorted([
-      'borddekoration', 'velkomstskilt', 'fotobaggrund', 'bryllupsbue', 'styling-af-festen', 'blomsterguirlande', 'bordlys-led', 'julemand-180-cm',
-      'lysende-gaveaesker', 'juletrae-med-lys', 'graeskarlygter', 'skelet-160-cm', 'spindelvaev-saet', 'paasketrae', 'lyskaede-20-m',
+      'blomsterguirlande', 'bordlys-led', 'julemand-180-cm', 'lysende-gaveaesker', 'juletrae-med-lys', 'graeskarlygter', 'skelet-160-cm',
+      'spindelvaev-saet', 'paasketrae', 'lyskaede-20-m',
     ]));
-    assert.equal(statusOf(inde), '15 varer passer til: Indendørs');
+    assert.equal(statusOf(inde), '10 varer passer til: Indendørs');
     const ude = shown(await get(agent, '/pynt?placering=udendoers'));
-    assert.equal(ude.length, 23);
-    for (const kunInde of ['fotobaggrund', 'juletrae-med-lys', 'spindelvaev-saet', 'paasketrae']) assert.ok(!ude.includes(kunInde), kunInde);
-    for (const begge of ['borddekoration', 'lyskaede-20-m', 'oplyst-rensdyr']) assert.ok(ude.includes(begge), begge);
+    assert.equal(ude.length, 19);
+    for (const kunInde of ['juletrae-med-lys', 'spindelvaev-saet', 'paasketrae']) assert.ok(!ude.includes(kunInde), kunInde);
+    for (const begge of ['blomsterguirlande', 'lyskaede-20-m', 'oplyst-rensdyr']) assert.ok(ude.includes(begge), begge);
 
     const html = await get(agent, '/pynt');
     assert.deepEqual(labels(chips(html, 'sted')), ['Alle', 'Indendørs', 'Udendørs']);
