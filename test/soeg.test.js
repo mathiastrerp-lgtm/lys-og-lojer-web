@@ -1,7 +1,7 @@
 'use strict';
 // Søgning i kundernes egne ord (designbeskrivelsens afsnit 6.4): de rene funktioner i src/search.js, søgesiden /soeg,
 // søgeforslagene /soeg/forslag og forløb 3 fra afsnit 12 – fra søgeforslag til gemt forespørgsel og mails.
-// De forventede resultater er skrevet af efter demo-indholdet i afsnit 4 (seed v3), ikke hentet fra koden.
+// De forventede resultater er skrevet af efter demo-indholdet (seed v4: sæsonpynt), ikke hentet fra koden.
 const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -120,14 +120,11 @@ describe('søgningens rene funktioner', () => {
 
   test('synonymer gælder begge veje', () => {
     const grupper = [
-      ['borddekoration', 'bordpynt', 'bordopsats'],
-      ['fotobaggrund', 'fotovæg', 'backdrop', 'photobooth', 'fotohjørne'],
-      ['bryllupsbue', 'blomsterbue', 'vielsesbue'],
+      ['lysbue', 'lysbuer'],
+      ['påskehare', 'hare', 'kanin'],
+      ['plantekumme', 'blomsterkumme', 'krukke'],
       ['lyskæde', 'lysguirlande'],
       ['erhverv', 'firma', 'virksomhed', 'butik', 'café', 'cafe', 'kontor', 'reception', 'butiksvindue'],
-      ['konfirmation', 'konfirmand'],
-      ['bryllup', 'vielse'],
-      ['fødselsdag', 'fest'],
     ];
     for (const gruppe of grupper) {
       for (const a of gruppe) {
@@ -138,8 +135,9 @@ describe('søgningens rene funktioner', () => {
       }
     }
     // Bøjede former og ae/oe/aa finder de samme synonymer.
-    assert.ok(synonymsOf('borddekorationer').includes(key('bordpynt')));
-    assert.ok(synonymsOf('fotovaeg').includes(key('fotobaggrund')));
+    assert.ok(synonymsOf('påskeharer').includes(key('kanin')));
+    assert.ok(synonymsOf('paaskehare').includes(key('kanin')));
+    assert.ok(synonymsOf('lyskaeder').includes(key('lysguirlande')));
     // »lysbue« og »lysbuer« er samme ord efter stemming.
     assert.equal(key('lysbue'), key('lysbuer'));
     assert.deepEqual(synonymsOf('rensdyr'), []);
@@ -213,16 +211,58 @@ describe('søgningens rene funktioner', () => {
   });
 });
 
+// ---------- Testdata, som demo-indholdet ikke har længere ----------
+// Demo-indholdet har ingen pakker til borde og ingen vare med »Pris efter aftale«. Mekanikken findes stadig
+// (pakker med antal borde og et bord-tilvalg, ydelser uden pris), så de test, der prøver den, lægger selv det ind, de skal bruge.
+
+// Tre pakker til borde: to til otte borde med tilvalget »To ekstra bordlanterner« (2 × 110 kr., pynt til to borde mere)
+// og én til ti borde uden tilvalg. De to første hører til sommeren, den sidste til julen.
+function addBordpakker(db) {
+  const occ = (slug) => db.get('SELECT id FROM occasions WHERE slug = :slug', { slug }).id;
+  const prod = (slug) => db.get('SELECT id FROM products WHERE slug = :slug', { slug }).id;
+  db.run(`INSERT INTO products (slug, name, summary, price, included_days, dimensions, sort)
+    VALUES ('ekstra-bordlanterne', 'Ekstra bordlanterne', 'En lanterne med LED-lys til ét bord.', 110, 0, 'Højde 30 cm', 40)`);
+  const pakker = [
+    // [adresse, navn, pris, dage, borde, anledning, dele, bord-tilvalg, billede, beskrivelse]
+    ['bordlanterner-otte-borde', 'Bordlanterner til otte borde', 995, 0, 8, 'sommer', [['bordlys-led', 8]], true, '/img/seed/bordlys.svg', 'Otte borde i haven med en lanterne midt på hvert bord'],
+    ['bordlanterner-og-lyskaede', 'Bordlanterner og lyskæde til otte borde', 1795, 0, 8, 'sommer', [['bordlys-led', 8], ['lyskaede-20-m', 1]], true, '', ''],
+    ['julelanterner-ti-borde', 'Julelanterner til ti borde', 2495, 7, 10, 'jul', [['bordlys-led', 10], ['julekrans-med-lys', 1]], false, '', ''],
+  ];
+  pakker.forEach(([slug, name, price, days, tables, occasion, items, addon, image, alt], i) => {
+    db.run(`INSERT INTO packages (slug, name, summary, price, included_days, tables, occasion_id, image_url, image_alt, sort)
+      VALUES (:slug, :name, 'Lanterner med LED-lys, der står midt på bordene.', :price, :days, :tables, :occ, :image, :alt, :sort)`,
+    { slug, name, price, days, tables, occ: occ(occasion), image, alt, sort: 30 + i });
+    const id = db.get('SELECT id FROM packages WHERE slug = :slug', { slug }).id;
+    db.run('INSERT INTO package_occasions (package_id, occasion_id) VALUES (:id, :occ)', { id, occ: occ(occasion) });
+    for (const [p, quantity] of items) db.run('INSERT INTO package_items (package_id, product_id, quantity) VALUES (:id, :p, :quantity)', { id, p: prod(p), quantity });
+    if (addon) {
+      db.run(`INSERT INTO package_addons (package_id, product_id, label, quantity, adds_tables, max_count)
+        VALUES (:id, :p, 'To ekstra bordlanterner', 2, 2, 1)`, { id, p: prod('ekstra-bordlanterne') });
+    }
+  });
+  return db;
+}
+
+// En ydelse uden pris, lejeperiode og mål: »Pris efter aftale«.
+function addYdelse(db) {
+  db.run(`INSERT INTO products (slug, name, summary, price, included_days, keywords, sort)
+    VALUES ('opsaetning-af-pynt', 'Opsætning af pynt', 'Vi stiller pynten op og tager den ned igen.', 0, 0, 'styling, opsætning', 41)`);
+  return db;
+}
+
 // ---------- Søgekravene i afsnit 6.4 ----------
 
-describe('søgning med demo-indholdet (seed v3)', () => {
+describe('søgning med demo-indholdet (seed v4)', () => {
   const { db } = setup();
   const find = (q, options) => search(db, q, options);
+  // Samme demo-indhold med pakkerne til borde og ydelsen lagt ind.
+  const bordDb = addYdelse(addBordpakker(setup().db));
+  const findBord = (q, options) => search(bordDb, q, options);
 
   test('resultatet har den aftalte form', () => {
-    const found = find('fotobaggrund');
+    const found = find('påskeæg');
     assert.deepEqual(Object.keys(found).sort(), ['query', 'results', 'tables', 'total']);
-    assert.equal(found.query, 'fotobaggrund');
+    assert.equal(found.query, 'påskeæg');
     assert.equal(found.tables, null);
     assert.equal(found.total, found.results.length);
     for (const r of found.results) {
@@ -238,143 +278,148 @@ describe('søgning med demo-indholdet (seed v3)', () => {
     assert.deepEqual(scores, [...scores].sort((a, b) => b - a));
   });
 
-  test('»lysbue« finder Lysbuer øverst – og bryllupsbuen, der også kaldes lysbue', () => {
-    const found = find('lysbue');
-    assert.equal(found.results[0].url, '/pynt/lysbuer');
-    assert.equal(found.results[0].name, 'Lysbuer (sæt af 3)');
-    assert.ok(urls(found).includes('/pynt/bryllupsbue'));
-    assert.equal(ofType(found, 'package')[0].url, '/opsaetninger/havefesten'); // »Bryllup i haven« har tre lysbuer
-    assert.ok(!urls(found).includes('/pynt/oplyst-rensdyr'));
-  });
-
-  test('»fotobaggrund« finder fotobaggrunden øverst, derefter pakken med den og guiden', () => {
-    const found = find('fotobaggrund');
-    assert.equal(found.results[0].url, '/pynt/fotobaggrund');
-    assert.equal(found.results[0].type, 'product');
-    assert.equal(found.results[0].price, '895 kr.');
-    assert.equal(found.results[1].url, '/opsaetninger/festpakke-fotobaggrund');
-    assert.equal(ofType(found, 'guide')[0].url, '/inspiration/placer-fotobaggrunden');
-    assert.ok(!urls(found).includes('/pynt/oplyst-rensdyr'));
-  });
-
-  test('»pynt til konfirmation« og »konfirmation« finder den lille festpakke øverst', () => {
-    for (const q of ['pynt til konfirmation', 'konfirmation', 'Konfirmation!']) {
+  test('»lysbue« finder Lysbuer – og kun dem', () => {
+    for (const q of ['lysbue', 'lysbuer', 'Lysbuer']) {
       const found = find(q);
-      assert.equal(found.results[0].url, '/opsaetninger/lille-festpakke', q);
-      // De to pakker til konfirmationen står først blandt pakkerne.
-      assert.deepEqual(ofType(found, 'package').slice(0, 2).map((r) => r.url), ['/opsaetninger/lille-festpakke', '/opsaetninger/festpakke-fotobaggrund'], q);
-      // Alt det, der hører til konfirmationen, er med …
-      for (const url of ['/pynt/borddekoration', '/pynt/velkomstskilt', '/pynt/fotobaggrund', '/inspiration/otte-konfirmationsborde']) {
+      assert.equal(found.results[0].url, '/pynt/lysbuer', q);
+      assert.equal(found.results[0].name, 'Lysbuer (sæt af 3)');
+      assert.deepEqual(urls(found), ['/pynt/lysbuer'], q);
+    }
+  });
+
+  test('»påskeæg« finder de kæmpe påskeæg øverst, derefter pakken med dem og guiden', () => {
+    const found = find('påskeæg');
+    assert.equal(found.results[0].url, '/pynt/kaempe-paaskeaeg');
+    assert.equal(found.results[0].type, 'product');
+    assert.equal(found.results[0].price, '275 kr.');
+    assert.equal(found.results[1].url, '/opsaetninger/paaskehaven');
+    assert.equal(ofType(found, 'guide')[0].url, '/inspiration/paaskepynt-hjemme-butik-kontor');
+    // Påsketræet har æg på – det er med, men efter pakken
+    assert.ok(urls(found).includes('/pynt/paasketrae'));
+    assert.ok(!urls(found).includes('/pynt/oplyst-rensdyr'));
+  });
+
+  test('»pynt til påske« og »påske« finder påskepakken øverst', () => {
+    for (const q of ['pynt til påske', 'påske', 'Påske!', 'paaske']) {
+      const found = find(q);
+      assert.equal(found.results[0].url, '/opsaetninger/paaskehaven', q);
+      // Påsken har én pakke.
+      assert.deepEqual(ofType(found, 'package').map((r) => r.url), ['/opsaetninger/paaskehaven'], q);
+      // Alt det, der hører til påsken, er med – også forårskummerne og -kransen, der både er til påske og erhverv …
+      for (const url of ['/pynt/paaskehare-120-cm', '/pynt/kaempe-paaskeaeg', '/pynt/paasketrae', '/pynt/plantekummer-foraar', '/pynt/doerkrans-foraar', '/inspiration/paaskepynt-hjemme-butik-kontor']) {
         assert.ok(urls(found).includes(url), `${q}: ${url} mangler`);
       }
-      // … og julen er ikke.
-      for (const url of ['/pynt/oplyst-rensdyr', '/opsaetninger/julehuset', '/opsaetninger/bryllupspakke']) {
+      // … og julen og halloween er ikke.
+      for (const url of ['/pynt/oplyst-rensdyr', '/opsaetninger/julehuset', '/opsaetninger/uhyggelig-indkoersel', '/pynt/skelet-160-cm']) {
         assert.ok(!urls(found).includes(url), `${q}: ${url} hører ikke til`);
       }
     }
     // »pynt« må ikke trække alt med, der bare nævner pynt.
-    assert.deepEqual(urls(find('pynt til konfirmation')).sort(), urls(find('konfirmation')).sort());
+    assert.deepEqual(urls(find('pynt til påske')).sort(), urls(find('påske')).sort());
   });
 
   test('»pynt til otte borde« løfter de pakker, der dækker otte borde, og sender antallet med i linket', () => {
-    const found = find('pynt til otte borde');
+    const found = findBord('pynt til otte borde');
     assert.equal(found.tables, 8);
     assert.deepEqual(found.results.slice(0, 3).map((r) => [r.url, r.note]), [
-      ['/opsaetninger/lille-festpakke?borde=8', 'Dækker 8 borde'],
-      ['/opsaetninger/festpakke-fotobaggrund?borde=8', 'Dækker 8 borde'],
-      ['/opsaetninger/bryllupspakke?borde=8', 'Dækker op til 10 borde'],
+      ['/opsaetninger/bordlanterner-otte-borde?borde=8', 'Dækker 8 borde'],
+      ['/opsaetninger/bordlanterner-og-lyskaede?borde=8', 'Dækker 8 borde'],
+      ['/opsaetninger/julelanterner-ti-borde?borde=8', 'Dækker op til 10 borde'],
     ]);
-    assert.equal(found.results[0].name, 'Lille festpakke til otte borde');
-    // Borddekorationen er det første, der kan lejes enkeltvis, og guiden til de otte borde er med.
-    assert.equal(ofType(found, 'product')[0].url, '/pynt/borddekoration');
-    assert.equal(ofType(found, 'guide')[0].url, '/inspiration/otte-konfirmationsborde');
+    assert.equal(found.results[0].name, 'Bordlanterner til otte borde');
+    // Bordlyset er det første, der kan lejes enkeltvis.
+    assert.equal(ofType(found, 'product')[0].url, '/pynt/bordlys-led');
     // Kun pakkerne har en note og et antal i linket.
     for (const r of found.results.slice(3)) {
       assert.equal(r.note, '', r.url);
       assert.doesNotMatch(r.url, /borde=/, r.url);
     }
     // Samme svar med cifre.
-    assert.deepEqual(urls(find('pynt til 8 borde')).slice(0, 3), urls(found).slice(0, 3));
+    assert.deepEqual(urls(findBord('pynt til 8 borde')).slice(0, 3), urls(found).slice(0, 3));
+    // Demo-indholdet har ingen pakker til borde: så får intet en note eller et antal i linket.
+    const seed = find('pynt til otte borde');
+    assert.equal(seed.tables, 8);
+    for (const r of seed.results) {
+      assert.equal(r.note, '', r.url);
+      assert.doesNotMatch(r.url, /borde=/, r.url);
+    }
   });
 
   test('flere borde, end pakken har: bord-tilvalget regnes med (»Med tilvalg: pynt til 10 borde«)', () => {
-    const found = find('pynt til 10 borde');
+    const found = findBord('pynt til 10 borde');
     assert.equal(found.tables, 10);
-    // Bryllupspakken dækker ti borde, som den er, og står derfor før dem, der skal have et tilvalg.
+    // Pakken til ti borde dækker antallet, som den er, og står derfor før dem, der skal have et tilvalg.
     assert.deepEqual(found.results.slice(0, 3).map((r) => [r.url, r.note]), [
-      ['/opsaetninger/bryllupspakke?borde=10', 'Dækker 10 borde'],
-      ['/opsaetninger/lille-festpakke?borde=10', 'Med tilvalg: pynt til 10 borde'],
-      ['/opsaetninger/festpakke-fotobaggrund?borde=10', 'Med tilvalg: pynt til 10 borde'],
+      ['/opsaetninger/julelanterner-ti-borde?borde=10', 'Dækker 10 borde'],
+      ['/opsaetninger/bordlanterner-otte-borde?borde=10', 'Med tilvalg: pynt til 10 borde'],
+      ['/opsaetninger/bordlanterner-og-lyskaede?borde=10', 'Med tilvalg: pynt til 10 borde'],
     ]);
     // Ni borde kræver også ét tilvalg – og det giver pynt til ti.
-    assert.equal(hit(find('9 borde'), '/opsaetninger/lille-festpakke?borde=9').note, 'Med tilvalg: pynt til 10 borde');
+    assert.equal(hit(findBord('9 borde'), '/opsaetninger/bordlanterner-otte-borde?borde=9').note, 'Med tilvalg: pynt til 10 borde');
     // Med anledningen i søgningen er det kun dens pakker, der løftes.
-    const konf = find('konfirmation 10 borde');
-    assert.deepEqual(konf.results.slice(0, 2).map((r) => r.url), ['/opsaetninger/lille-festpakke?borde=10', '/opsaetninger/festpakke-fotobaggrund?borde=10']);
-    assert.deepEqual(konf.results.filter((r) => r.note).map((r) => r.url), ['/opsaetninger/lille-festpakke?borde=10', '/opsaetninger/festpakke-fotobaggrund?borde=10']);
-    assert.ok(!konf.results.some((r) => r.url.startsWith('/opsaetninger/bryllupspakke')), 'bryllupspakken hører ikke til konfirmationen');
+    const sommer = findBord('sommer 10 borde');
+    assert.deepEqual(sommer.results.slice(0, 2).map((r) => r.url), ['/opsaetninger/bordlanterner-otte-borde?borde=10', '/opsaetninger/bordlanterner-og-lyskaede?borde=10']);
+    assert.deepEqual(sommer.results.filter((r) => r.note).map((r) => r.url), ['/opsaetninger/bordlanterner-otte-borde?borde=10', '/opsaetninger/bordlanterner-og-lyskaede?borde=10']);
+    assert.ok(!sommer.results.some((r) => r.url.startsWith('/opsaetninger/julelanterner-ti-borde')), 'julelanternerne hører ikke til sommeren');
     // Flere borde, end nogen pakke kan dække: ingen note og intet antal i linket.
-    const mange = find('pynt til 30 borde');
+    const mange = findBord('pynt til 30 borde');
     assert.equal(mange.tables, 30);
     for (const r of mange.results) {
       assert.equal(r.note, '', r.url);
       assert.doesNotMatch(r.url, /borde=/);
     }
     // En pakke uden borde får hverken note eller antal.
-    assert.ok(!urls(find('otte borde')).some((u) => /cafe-indgang|julehuset/.test(u) && /borde=/.test(u)));
+    assert.ok(!urls(findBord('otte borde')).some((u) => /cafe-indgang|julehuset|sommerfest/.test(u) && /borde=/.test(u)));
   });
 
-  test('»borddekoration« finder borddekorationen øverst og derefter pakkerne med den', () => {
-    for (const q of ['borddekoration', 'borddekorationer', 'Borddekoration']) {
+  test('»plantekumme« finder de tre sæt plantekummer øverst og derefter pakkerne med dem', () => {
+    for (const q of ['plantekumme', 'plantekummer', 'Plantekummer']) {
       const found = find(q);
-      assert.equal(found.results[0].url, '/pynt/borddekoration', q);
-      assert.equal(found.results[0].price, '110 kr.');
+      assert.deepEqual(urls(found).slice(0, 3).sort(), ['/pynt/plantekummer-efteraar', '/pynt/plantekummer-foraar', '/pynt/plantekummer-sommer'], q);
+      assert.equal(found.results[0].price, '395 kr.');
       const pakker = ofType(found, 'package').map((r) => r.url);
-      for (const url of ['/opsaetninger/lille-festpakke', '/opsaetninger/festpakke-fotobaggrund', '/opsaetninger/bryllupspakke']) assert.ok(pakker.includes(url), `${q}: ${url} mangler`);
+      for (const url of ['/opsaetninger/cafe-indgang-foraar', '/opsaetninger/cafe-indgang-sommer', '/opsaetninger/cafe-indgang-efteraar']) assert.ok(pakker.includes(url), `${q}: ${url} mangler`);
       assert.ok(!urls(found).includes('/pynt/oplyst-rensdyr'));
     }
   });
 
   test('synonymer: kundens ord finder varen, selv om den hedder noget andet', () => {
-    assert.equal(find('fotovæg').results[0].url, '/pynt/fotobaggrund');
-    assert.equal(find('backdrop').results[0].url, '/pynt/fotobaggrund');
-    assert.equal(find('photobooth').results[0].url, '/pynt/fotobaggrund');
-    assert.equal(find('bordpynt').results[0].url, '/pynt/borddekoration');
-    assert.equal(find('bordopsats').results[0].url, '/pynt/borddekoration');
-    assert.equal(find('blomsterbue').results[0].url, '/pynt/bryllupsbue');
-    assert.equal(find('vielsesbue').results[0].url, '/pynt/bryllupsbue');
+    assert.equal(find('kanin').results[0].url, '/pynt/paaskehare-120-cm');
+    assert.equal(find('hare').results[0].url, '/pynt/paaskehare-120-cm');
+    assert.match(find('blomsterkumme').results[0].url, /^\/pynt\/plantekummer-/);
+    const krukke = urls(find('krukke'));
+    assert.ok(krukke.includes('/pynt/grantraeer-i-krukker') && krukke.includes('/pynt/plantekummer-foraar'));
     assert.equal(find('lysguirlande').results[0].url, '/pynt/lyskaede-20-m');
-    assert.equal(find('konfirmand').results[0].url, '/opsaetninger/lille-festpakke');
-    assert.ok(urls(find('vielse')).includes('/opsaetninger/bryllupspakke'));
     // Erhverv: firma, virksomhed, butik, café, kontor og reception finder erhvervssiden og caféens indgang.
     for (const q of ['firma', 'virksomhed', 'butik', 'café', 'cafe', 'kontor', 'reception', 'erhverv']) {
       const found = find(q);
       assert.ok(urls(found).includes('/erhverv'), `${q}: erhvervssiden mangler`);
       assert.ok(urls(found).includes('/opsaetninger/cafe-indgang-foraar'), `${q}: caféens indgang mangler`);
-      assert.ok(!urls(found).includes('/pynt/fotobaggrund'), q);
+      assert.ok(!urls(found).includes('/pynt/oplyst-rensdyr'), q);
     }
   });
 
   test('ae/oe/aa, store bogstaver og delte ord forstås', () => {
     assert.equal(find('lyskaede').results[0].url, '/pynt/lyskaede-20-m');
     assert.equal(find('lyskæde').results[0].url, '/pynt/lyskaede-20-m');
-    assert.equal(find('FOTOBAGGRUND').results[0].url, '/pynt/fotobaggrund');
-    assert.equal(find('foto baggrund').results[0].url, '/pynt/fotobaggrund');
-    assert.equal(find('fotovaeg').results[0].url, '/pynt/fotobaggrund');
+    assert.equal(find('PÅSKEÆG').results[0].url, '/pynt/kaempe-paaskeaeg');
+    assert.equal(find('paaskeaeg').results[0].url, '/pynt/kaempe-paaskeaeg');
+    assert.equal(find('påske hare').results[0].url, '/pynt/paaskehare-120-cm');
+    assert.equal(find('foraarskrans').results[0].url, '/pynt/doerkrans-foraar');
     assert.equal(find('graeskar').results[0].url, '/pynt/graeskarlygter');
     assert.deepEqual(urls(find('paaske')), urls(find('påske')));
     assert.ok(urls(find('paaske')).includes('/opsaetninger/paaskehaven'));
-    assert.deepEqual(urls(find('foedselsdag')), urls(find('fødselsdag')));
-    assert.ok(urls(find('foedselsdag')).includes('/opsaetninger/festpakke-fotobaggrund'));
+    assert.deepEqual(urls(find('doerkrans')), urls(find('dørkrans')));
+    assert.ok(urls(find('doerkrans')).includes('/pynt/doerkrans-efteraar'));
   });
 
-  test('præfiks fra tre tegn: »fotob« finder fotobaggrunden, mens der skrives', () => {
-    assert.equal(find('fotob').results[0].url, '/pynt/fotobaggrund');
-    assert.equal(find('fot').results[0].url, '/pynt/fotobaggrund');
-    assert.equal(find('bordde').results[0].url, '/pynt/borddekoration');
+  test('præfiks fra tre tegn: »påskeh« finder påskeharen, mens der skrives', () => {
+    assert.equal(find('påskeh').results[0].url, '/pynt/paaskehare-120-cm');
+    assert.equal(find('paaskeh').results[0].url, '/pynt/paaskehare-120-cm');
+    assert.match(find('plantek').results[0].url, /^\/pynt\/plantekummer-/);
     assert.equal(find('rensd').results[0].url, '/pynt/oplyst-rensdyr');
     // To tegn er for lidt til et præfiks.
-    assert.deepEqual(find('fo').results, []);
+    assert.deepEqual(find('re').results, []);
   });
 
   test('kundernes andre ord: julepynt, pynt til café, bue og krans', () => {
@@ -382,15 +427,14 @@ describe('søgning med demo-indholdet (seed v3)', () => {
     assert.equal(jul.results[0].url, '/opsaetninger/julehuset');
     for (const url of ['/opsaetninger/cafe-indgang-jul', '/pynt/julemand-180-cm', '/pynt/oplyst-rensdyr', '/pynt/juletrae-med-lys']) assert.ok(urls(jul).includes(url), `julepynt: ${url} mangler`);
     assert.ok(!urls(jul).includes('/pynt/paaskehare-120-cm'));
-    assert.ok(!urls(jul).includes('/pynt/fotobaggrund'));
+    assert.ok(!urls(jul).includes('/pynt/skelet-160-cm'));
 
     const cafe = find('pynt til café');
     assert.deepEqual(urls(cafe).slice(0, 4), ['/opsaetninger/cafe-indgang-foraar', '/opsaetninger/cafe-indgang-sommer', '/opsaetninger/cafe-indgang-efteraar', '/opsaetninger/cafe-indgang-jul']);
     assert.equal(ofType(cafe, 'page')[0].url, '/erhverv');
 
-    // Sidste led i et sammensat ord: »bue« finder både bryllupsbuen og lysbuerne, »krans« alle kransene.
-    const bue = urls(find('bue'));
-    assert.ok(bue.includes('/pynt/bryllupsbue') && bue.includes('/pynt/lysbuer'));
+    // Sidste led i et sammensat ord: »bue« finder lysbuerne, »krans« alle kransene.
+    assert.deepEqual(urls(find('bue')), ['/pynt/lysbuer']);
     const krans = urls(find('krans'));
     for (const url of ['/pynt/julekrans-med-lys', '/pynt/doerkrans-foraar', '/pynt/doerkrans-efteraar']) assert.ok(krans.includes(url), `krans: ${url} mangler`);
   });
@@ -400,7 +444,8 @@ describe('søgning med demo-indholdet (seed v3)', () => {
     assert.equal(find('saesonaftale').results[0].url, '/erhverv');
     assert.equal(find('sæsonskift').results[0].url, '/erhverv');
     assert.equal(find('butiksvindue').results[0].url, '/erhverv');
-    assert.equal(find('pakkefinder').results[0].url, '/fest');
+    assert.equal(find('tilbud').results[0].url, '/tilbud');
+    assert.equal(find('prisoverslag').results[0].url, '/tilbud');
     assert.equal(find('kontakt').results[0].url, '/kontakt');
     assert.equal(find('om os').results[0].url, '/om-os');
     assert.equal(find('praktisk info').results[0].url, '/praktisk-info');
@@ -414,23 +459,23 @@ describe('søgning med demo-indholdet (seed v3)', () => {
       assert.equal(top.priceNote, '');
       assert.equal(top.image, null);
     }
-    const guide = find('konfirmationsborde').results[0];
-    assert.equal(guide.url, '/inspiration/otte-konfirmationsborde');
+    const guide = find('pynt op til påske hjemme').results[0];
+    assert.equal(guide.url, '/inspiration/paaskepynt-hjemme-butik-kontor');
     assert.equal(guide.type, 'guide');
     assert.equal(guide.price, '');
     assert.equal(guide.priceNote, '');
-    assert.equal(guide.image.url, '/img/seed/konfirmation-borde.svg');
+    assert.equal(guide.image.url, '/img/seed/paaske-indgang.svg');
     assert.ok(urls(find('caféindgang')).includes('/inspiration/cafeindgang-fire-saesoner'));
   });
 
   test('står ordet kun i den lange beskrivelse, vises resultatet kun, når der ikke er noget bedre', () => {
     // »levering« er et afsnit i Praktisk info – og nævnes i forbifarten i et par lange beskrivelser. Dem skal kunden ikke lede i.
-    assert.deepEqual(urls(find('levering')), ['/praktisk-info#levering']);
+    assert.deepEqual(urls(find('levering')), ['/praktisk-info#levering', '/tilbud']);
     assert.deepEqual(urls(find('sæsonaftale')), ['/erhverv']);
-    // Konfirmationens to pakker – ikke sommerfesten, der kun nævner konfirmationer i sin lange tekst.
-    assert.deepEqual(ofType(find('konfirmation'), 'package').map((r) => r.url), ['/opsaetninger/lille-festpakke', '/opsaetninger/festpakke-fotobaggrund']);
+    // Sommerlyset og lyskæden er til terrassen – ikke gaveæskerne, lysbuerne og sommerkummerne, der kun nævner terrassen i deres lange tekst.
+    assert.deepEqual(urls(find('terrasse')), ['/opsaetninger/sommerfest-lille-have', '/pynt/lyskaede-20-m']);
     // Står ordet kun i lange beskrivelser, er det stadig resultater.
-    assert.deepEqual(urls(find('villahave')), ['/opsaetninger/sommerfest-lille-have']);
+    assert.deepEqual(urls(find('jævnt')), ['/opsaetninger/sommerfest-lille-have']);
   });
 
   test('en søgning uden resultater giver en tom liste', () => {
@@ -453,10 +498,10 @@ describe('søgning med demo-indholdet (seed v3)', () => {
 
   test('fjendtlige søgninger kaster ikke og finder ingenting', () => {
     const hostile = [
-      undefined, null, 0, 42, NaN, true, [], ['fotobaggrund'], { q: 'fotobaggrund' }, { toString: () => 'fotobaggrund' },
+      undefined, null, 0, 42, NaN, true, [], ['påskeæg'], { q: 'påskeæg' }, { toString: () => 'påskeæg' },
       '.*', '(', '[', '\\', '^$', '(?=a)', 'a{1,99999}', '%', "' OR 1=1 --", '"; DROP TABLE products; --',
       '<script>alert(1)</script>', '"><img src=x onerror=alert(1)>', '__proto__', 'constructor', 'toString', 'hasOwnProperty',
-      '\u0000', '\uD83D', '🎉🎉🎉', 'æ'.repeat(10000), 'a '.repeat(10000), 'fotobaggrund '.repeat(500),
+      '\u0000', '\uD83D', '🎉🎉🎉', 'æ'.repeat(10000), 'a '.repeat(10000), 'påskeæg '.repeat(500),
     ];
     for (const q of hostile) {
       let found;
@@ -465,12 +510,12 @@ describe('søgning med demo-indholdet (seed v3)', () => {
       assert.ok(typeof found.query === 'string' && [...found.query].length <= searchLib.MAX_QUERY);
     }
     // Det, der ikke er en tekst, er ikke en søgning.
-    for (const q of [undefined, null, 42, ['fotobaggrund'], { q: 'fotobaggrund' }]) assert.deepEqual(find(q).results, []);
+    for (const q of [undefined, null, 42, ['påskeæg'], { q: 'påskeæg' }]) assert.deepEqual(find(q).results, []);
     // En meget lang søgning skæres af og kan stadig finde noget.
-    assert.equal(find('fotobaggrund '.repeat(500)).results[0].url, '/pynt/fotobaggrund');
-    assert.doesNotThrow(() => find('fotobaggrund', { limit: -5 }));
-    assert.doesNotThrow(() => find('fotobaggrund', { limit: 'mange' }));
-    assert.doesNotThrow(() => find('fotobaggrund', null));
+    assert.equal(find('påskeæg '.repeat(500)).results[0].url, '/pynt/kaempe-paaskeaeg');
+    assert.doesNotThrow(() => find('påskeæg', { limit: -5 }));
+    assert.doesNotThrow(() => find('påskeæg', { limit: 'mange' }));
+    assert.doesNotThrow(() => find('påskeæg', null));
   });
 
   test('limit skærer listen af, men total er det hele', () => {
@@ -484,52 +529,53 @@ describe('søgning med demo-indholdet (seed v3)', () => {
   });
 
   test('prisen er færdig tekst med prismærke – og »Pris efter aftale« har intet mærke', () => {
-    const foto = find('fotobaggrund').results[0];
-    assert.equal(foto.price, '895 kr.');
-    assert.equal(foto.priceNote, 'Eksempelpris inkl. moms');
-    const pakke = hit(find('bryllupspakke'), '/opsaetninger/bryllupspakke');
-    assert.equal(pakke.price, '2.495 kr.');
+    const aeg = find('påskeæg').results[0];
+    assert.equal(aeg.price, '275 kr.');
+    assert.equal(aeg.priceNote, 'Eksempelpris inkl. moms');
+    const pakke = hit(find('påske i forhaven'), '/opsaetninger/paaskehaven');
+    assert.equal(pakke.price, '525 kr.');
     assert.equal(pakke.priceNote, 'Eksempelpris inkl. moms');
-    const styling = find('styling').results[0];
-    assert.equal(styling.url, '/pynt/styling-af-festen');
+    const styling = findBord('styling').results[0];
+    assert.equal(styling.url, '/pynt/opsaetning-af-pynt');
     assert.equal(styling.price, 'Pris efter aftale');
     assert.equal(styling.priceNote, '');
     // Med godkendte priser – både når indstillingerne gives med, og når søgningen selv slår dem op.
-    assert.equal(find('fotobaggrund', { settings: { prices_approved: '1' } }).results[0].priceNote, 'inkl. moms');
-    assert.equal(find('fotobaggrund', { settings: { prices_approved: '0' } }).results[0].priceNote, 'Eksempelpris inkl. moms');
-    const egen = setup().db;
+    assert.equal(find('påskeæg', { settings: { prices_approved: '1' } }).results[0].priceNote, 'inkl. moms');
+    assert.equal(find('påskeæg', { settings: { prices_approved: '0' } }).results[0].priceNote, 'Eksempelpris inkl. moms');
+    const egen = addYdelse(setup().db);
     egen.setSetting('prices_approved', '1');
-    assert.equal(search(egen, 'fotobaggrund').results[0].priceNote, 'inkl. moms');
+    assert.equal(search(egen, 'påskeæg').results[0].priceNote, 'inkl. moms');
     assert.equal(search(egen, 'styling').results[0].priceNote, '');
   });
 
   test('»Med tilvalg«: prisen er den samlede pris med bord-tilvalget – den samme som i pakkefinderen (fitPackage)', () => {
     const { kr } = require('../src/format');
     const { fitPackage } = require('../src/finder');
-    const pakker = require('../src/catalog').listPackages(db);
-    for (const slug of ['lille-festpakke', 'festpakke-fotobaggrund']) {
+    const pakker = require('../src/catalog').listPackages(bordDb);
+    for (const slug of ['bordlanterner-otte-borde', 'bordlanterner-og-lyskaede']) {
       const fit = fitPackage(pakker.find((p) => p.slug === slug), 10);
       assert.equal(fit.status, 'med-tilvalg', slug);
-      const r = hit(find('pynt til 10 borde'), `/opsaetninger/${slug}?borde=10`);
+      const r = hit(findBord('pynt til 10 borde'), `/opsaetninger/${slug}?borde=10`);
       assert.equal(r.price, `${kr(fit.total)} i alt`, slug);
       assert.equal(r.priceDetail, `${kr(fit.total - fit.extra)} for pakken + ${kr(fit.extra)} for tilvalget`, slug);
       assert.equal(r.priceNote, 'Eksempelpris inkl. moms');
     }
-    // Tallene står fast i demo-indholdet: 995 + 220 og 1.795 + 220.
-    assert.equal(hit(find('pynt til 10 borde'), '/opsaetninger/lille-festpakke?borde=10').price, '1.215 kr. i alt');
-    assert.equal(hit(find('pynt til 10 borde'), '/opsaetninger/festpakke-fotobaggrund?borde=10').price, '2.015 kr. i alt');
+    // Tallene står fast i testdataene: 995 + 220 og 1.795 + 220.
+    assert.equal(hit(findBord('pynt til 10 borde'), '/opsaetninger/bordlanterner-otte-borde?borde=10').price, '1.215 kr. i alt');
+    assert.equal(hit(findBord('pynt til 10 borde'), '/opsaetninger/bordlanterner-og-lyskaede?borde=10').price, '2.015 kr. i alt');
     // En pakke, der dækker antallet, som den er, har sin egen pris og ingen opdeling.
-    const bryllup = hit(find('pynt til 10 borde'), '/opsaetninger/bryllupspakke?borde=10');
-    assert.deepEqual([bryllup.price, bryllup.priceDetail], ['2.495 kr.', '']);
+    const ti = hit(findBord('pynt til 10 borde'), '/opsaetninger/julelanterner-ti-borde?borde=10');
+    assert.deepEqual([ti.price, ti.priceDetail], ['2.495 kr.', '']);
     // Uden antal borde: grundprisen.
-    assert.deepEqual([hit(find('lille festpakke'), '/opsaetninger/lille-festpakke').price, hit(find('lille festpakke'), '/opsaetninger/lille-festpakke').priceDetail], ['995 kr.', '']);
+    const uden = hit(findBord('bordlanterner'), '/opsaetninger/bordlanterner-otte-borde');
+    assert.deepEqual([uden.price, uden.priceDetail], ['995 kr.', '']);
   });
 
   test('»Med tilvalg«, hvor tilvalget har »Pris efter aftale«: pakkens pris »for pakken« og tilvalget efter aftale', () => {
-    const egen = setup().db;
-    const pk = require('../src/catalog').listPackages(egen).find((p) => p.slug === 'lille-festpakke');
+    const egen = addBordpakker(setup().db);
+    const pk = require('../src/catalog').listPackages(egen).find((p) => p.slug === 'bordlanterner-otte-borde');
     egen.run('UPDATE products SET price = 0 WHERE id = :id', { id: pk.tableAddon.id });
-    const r = hit(search(egen, 'pynt til 10 borde'), '/opsaetninger/lille-festpakke?borde=10');
+    const r = hit(search(egen, 'pynt til 10 borde'), '/opsaetninger/bordlanterner-otte-borde?borde=10');
     assert.equal(r.note, 'Med tilvalg: pynt til 10 borde');
     assert.equal(r.price, '995 kr. for pakken');
     assert.equal(r.priceDetail, 'Tilvalget: Pris efter aftale');
@@ -538,51 +584,55 @@ describe('søgning med demo-indholdet (seed v3)', () => {
 
   test('lejeperioden står ved prisen – også »Lejeperiode efter aftale« for 0 dage – og aldrig uden et beløb', () => {
     const p = (q, url) => hit(find(q), url);
-    assert.deepEqual([p('fotobaggrund', '/pynt/fotobaggrund').price, p('fotobaggrund', '/pynt/fotobaggrund').period], ['895 kr.', 'Lejeperiode efter aftale']);
-    assert.deepEqual([p('festpakke med fotobaggrund', '/opsaetninger/festpakke-fotobaggrund').price, p('festpakke med fotobaggrund', '/opsaetninger/festpakke-fotobaggrund').period], ['1.795 kr.', 'Lejeperiode efter aftale']);
-    assert.equal(p('bryllup i haven', '/opsaetninger/havefesten').period, 'for op til 7 dage');
-    assert.equal(p('pynt til 10 borde', '/opsaetninger/lille-festpakke?borde=10').period, 'Lejeperiode efter aftale');
-    assert.equal(p('styling', '/pynt/styling-af-festen').period, '');
+    assert.deepEqual([p('påskeæg', '/pynt/kaempe-paaskeaeg').price, p('påskeæg', '/pynt/kaempe-paaskeaeg').period], ['275 kr.', 'for op til 14 dage']);
+    assert.deepEqual([p('plantekumme', '/pynt/plantekummer-foraar').price, p('plantekumme', '/pynt/plantekummer-foraar').period], ['395 kr.', 'Lejeperiode efter aftale']);
+    assert.deepEqual([p('caféindgang', '/opsaetninger/cafe-indgang-foraar').price, p('caféindgang', '/opsaetninger/cafe-indgang-foraar').period], ['475 kr.', 'Lejeperiode efter aftale']);
+    assert.equal(p('sommerlys', '/opsaetninger/sommerfest-lille-have').period, 'for op til 7 dage');
+    assert.equal(hit(findBord('pynt til 10 borde'), '/opsaetninger/bordlanterner-otte-borde?borde=10').period, 'Lejeperiode efter aftale');
+    assert.equal(hit(findBord('styling'), '/pynt/opsaetning-af-pynt').period, '');
     assert.equal(p('levering', '/praktisk-info#levering').period, '');
-    assert.equal(find('konfirmationsborde').results[0].period, '');
+    assert.equal(find('pynt op til påske hjemme').results[0].period, '');
   });
 
   test('billedet følger med – med beskrivelse og inspirationsmærke', () => {
-    const foto = find('fotobaggrund').results[0];
-    assert.equal(foto.image.url, '/img/seed/fotobaggrund.svg');
-    assert.match(foto.image.alt, /Fotobaggrund med blomster og lyskæder/);
-    assert.equal(foto.image.inspiration, true);
-    const pakke = find('lille festpakke').results[0];
-    assert.equal(pakke.url, '/opsaetninger/lille-festpakke');
-    assert.equal(pakke.image.url, '/img/seed/konfirmation-borde.svg');
-    assert.match(pakke.image.alt, /Otte dækkede borde/);
+    const aeg = find('påskeæg').results[0];
+    assert.equal(aeg.image.url, '/img/seed/paaskeaeg.svg');
+    assert.match(aeg.image.alt, /kæmpe påskeæg/);
+    assert.equal(aeg.image.inspiration, true);
+    const pakke = find('påske i forhaven').results[0];
+    assert.equal(pakke.url, '/opsaetninger/paaskehaven');
+    assert.equal(pakke.image.url, '/img/seed/paaske-hero.svg');
+    assert.match(pakke.image.alt, /Have i foråret med stor påskehare/);
   });
 });
 
 describe('skjult indhold findes aldrig', () => {
   test('en skjult vare, pakke eller guide er væk fra søgningen – og fra forslagene', async () => {
     const { db, agent } = setup();
-    assert.equal(search(db, 'fotobaggrund').results[0].url, '/pynt/fotobaggrund');
-    db.run("UPDATE products SET active = 0 WHERE slug = 'fotobaggrund'");
-    assert.ok(!urls(search(db, 'fotobaggrund')).includes('/pynt/fotobaggrund'));
-    assert.ok(!urls(search(db, 'fotovæg')).includes('/pynt/fotobaggrund'));
-    assert.ok(!(await forslag(agent, 'fotobaggrund')).some((r) => r.url === '/pynt/fotobaggrund'));
-    assert.doesNotMatch(mainOf((await agent.get('/soeg?q=fotobaggrund').expect(200)).text), /href="\/pynt\/fotobaggrund"/);
+    addBordpakker(db);
+    const soeg = (q) => agent.get(`/soeg?q=${encodeURIComponent(q)}`).expect(200);
+    assert.equal(search(db, 'påskehare').results[0].url, '/pynt/paaskehare-120-cm');
+    db.run("UPDATE products SET active = 0 WHERE slug = 'paaskehare-120-cm'");
+    assert.ok(!urls(search(db, 'påskehare')).includes('/pynt/paaskehare-120-cm'));
+    assert.ok(!urls(search(db, 'kanin')).includes('/pynt/paaskehare-120-cm'));
+    assert.ok(!(await forslag(agent, 'påskehare')).some((r) => r.url === '/pynt/paaskehare-120-cm'));
+    assert.doesNotMatch(mainOf((await soeg('påskehare')).text), /href="\/pynt\/paaskehare-120-cm"/);
 
-    db.run("UPDATE packages SET active = 0 WHERE slug IN ('festpakke-fotobaggrund', 'lille-festpakke')");
-    assert.ok(!urls(search(db, 'fotobaggrund')).some((u) => u.startsWith('/opsaetninger/festpakke-fotobaggrund')));
-    assert.ok(!urls(search(db, 'pynt til otte borde')).some((u) => u.startsWith('/opsaetninger/lille-festpakke')));
-    assert.ok(!urls(search(db, 'konfirmation')).some((u) => u.startsWith('/opsaetninger/lille-festpakke')));
+    db.run("UPDATE packages SET active = 0 WHERE slug IN ('paaskehaven', 'bordlanterner-otte-borde')");
+    assert.ok(!urls(search(db, 'påskehare')).some((u) => u.startsWith('/opsaetninger/paaskehaven')));
+    assert.ok(!urls(search(db, 'påske')).some((u) => u.startsWith('/opsaetninger/paaskehaven')));
+    assert.ok(!urls(search(db, 'pynt til otte borde')).some((u) => u.startsWith('/opsaetninger/bordlanterner-otte-borde')));
+    assert.ok(urls(search(db, 'pynt til otte borde')).includes('/opsaetninger/bordlanterner-og-lyskaede?borde=8'), 'den anden pakke til otte borde er der stadig');
 
-    db.run("UPDATE guides SET active = 0 WHERE slug = 'placer-fotobaggrunden'");
-    assert.ok(!urls(search(db, 'fotobaggrund')).includes('/inspiration/placer-fotobaggrunden'));
+    db.run("UPDATE guides SET active = 0 WHERE slug = 'paaskepynt-hjemme-butik-kontor'");
+    assert.ok(!urls(search(db, 'påske')).includes('/inspiration/paaskepynt-hjemme-butik-kontor'));
     // Er alt, der passer, skjult, er der ingen resultater – ikke en fejl.
     db.run('UPDATE products SET active = 0');
     db.run('UPDATE packages SET active = 0');
     db.run('UPDATE guides SET active = 0');
-    assert.deepEqual(search(db, 'fotobaggrund').results, []);
-    assert.deepEqual(await forslag(agent, 'fotobaggrund'), []);
-    await agent.get('/soeg?q=fotobaggrund').expect(200);
+    assert.deepEqual(search(db, 'påskeæg').results, []);
+    assert.deepEqual(await forslag(agent, 'påskeæg'), []);
+    await soeg('påskeæg');
   });
 
   test('en vare på en skjult anledning findes ikke via anledningens navn', () => {
@@ -595,10 +645,10 @@ describe('skjult indhold findes aldrig', () => {
 
   test('ejerens egne søgeord i admin virker med det samme', () => {
     const { db } = setup();
-    assert.deepEqual(search(db, 'selfiehjørne').results, []);
-    db.run("UPDATE products SET keywords = keywords || ', selfiehjørne' WHERE slug = 'fotobaggrund'");
-    assert.equal(search(db, 'selfiehjørne').results[0].url, '/pynt/fotobaggrund');
-    assert.equal(search(db, 'selfiehjoerne').results[0].url, '/pynt/fotobaggrund');
+    assert.deepEqual(search(db, 'æggejagt').results, []);
+    db.run("UPDATE products SET keywords = keywords || ', æggejagt' WHERE slug = 'kaempe-paaskeaeg'");
+    assert.equal(search(db, 'æggejagt').results[0].url, '/pynt/kaempe-paaskeaeg');
+    assert.equal(search(db, 'aeggejagt').results[0].url, '/pynt/kaempe-paaskeaeg');
   });
 });
 
@@ -615,14 +665,15 @@ describe('søgningen koster et lille, fast antal databaseopslag', () => {
   test('lige mange opslag, uanset hvor mange resultater der er – og ingen for en tom søgning', () => {
     const { db } = setup();
     const settings = { prices_approved: '0' };
-    const mange = count(db, () => assert.ok(search(db, 'lys', { limit: 100, settings }).results.length > 20));
-    const faa = count(db, () => assert.ok(search(db, 'fotobaggrund', { settings }).results.length < 10));
+    // »butik« rammer alt til erhverv: over 20 resultater.
+    const mange = count(db, () => assert.ok(search(db, 'butik', { limit: 100, settings }).results.length > 20));
+    const faa = count(db, () => assert.ok(search(db, 'påskeæg', { settings }).results.length < 10));
     const ingen = count(db, () => assert.equal(search(db, 'xyzzy', { settings }).results.length, 0));
     assert.equal(mange, faa);
     assert.equal(mange, ingen);
     assert.ok(mange <= 20, `${mange} opslag for én søgning`);
     assert.equal(count(db, () => search(db, '', { settings })), 0);
-    assert.equal(count(db, () => search(db, ['fotobaggrund'], { settings })), 0);
+    assert.equal(count(db, () => search(db, ['påskeæg'], { settings })), 0);
     // Flere varer giver ikke flere opslag.
     for (let i = 0; i < 40; i++) {
       db.run("INSERT INTO products (slug, name, summary, price, keywords) VALUES (:slug, :name, 'Pynt til prøve', 100, 'prøvepynt')", { slug: `proeve-${i}`, name: `Prøvepynt ${i}` });
@@ -634,19 +685,21 @@ describe('søgningen koster et lille, fast antal databaseopslag', () => {
 // ---------- Søgesiden ----------
 
 describe('søgesiden /soeg', () => {
+  const soegUrl = (q) => `/soeg?q=${encodeURIComponent(q)}`;
+
   test('resultaterne står i grupper med billede, navn, pris, prismærke – og antallet meldes', async () => {
     const { agent, db } = setup();
-    const res = await agent.get('/soeg?q=fotobaggrund').expect(200);
+    const res = await agent.get(soegUrl('påskeæg')).expect(200);
     const html = res.text;
     const main = mainOf(html);
-    const found = search(db, 'fotobaggrund');
+    const found = search(db, 'påskeæg');
 
     assert.match(html, /<html lang="da">/);
-    assert.match(html, /<title>[^<]*fotobaggrund[^<]* – Pyntvognen<\/title>/);
+    assert.match(html, /<title>[^<]*påskeæg[^<]* – Pyntvognen<\/title>/);
     assert.match(html, /<meta name="description" content="[^"]{20,}">/);
     assert.match(html, /<meta name="robots" content="noindex">/);
     assert.equal((html.match(/<h1[\s>]/g) || []).length, 1);
-    assert.match(main, /<h1[^>]*>[^<]*»fotobaggrund«[^<]*<\/h1>/);
+    assert.match(main, /<h1[^>]*>[^<]*»påskeæg«[^<]*<\/h1>/);
     // Antallet står i et område, der læses op.
     const status = main.match(/<p[^>]*role="status"[^>]*>([\s\S]*?)<\/p>/);
     assert.ok(status, 'antallet skal stå i et element med role="status"');
@@ -655,31 +708,31 @@ describe('søgesiden /soeg', () => {
     // Grupperne i fast rækkefølge.
     const heads = [...main.matchAll(/<h2[^>]*>([\s\S]*?)<\/h2>/g)].map((m) => m[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
     assert.deepEqual(heads.slice(0, 3).map((h) => h.replace(/\s*\d+.*$/, '')), ['Pakker', 'Lej enkeltvis', 'Guides og sider']);
-    assert.ok(main.indexOf('href="/opsaetninger/festpakke-fotobaggrund"') < main.indexOf('href="/pynt/fotobaggrund"'));
-    assert.ok(main.indexOf('href="/pynt/fotobaggrund"') < main.indexOf('href="/inspiration/placer-fotobaggrunden"'));
+    assert.ok(main.indexOf('href="/opsaetninger/paaskehaven"') < main.indexOf('href="/pynt/kaempe-paaskeaeg"'));
+    assert.ok(main.indexOf('href="/pynt/kaempe-paaskeaeg"') < main.indexOf('href="/inspiration/paaskepynt-hjemme-butik-kontor"'));
 
     // Varen: billede med dansk beskrivelse og inspirationsmærke, navn, pris og prismærke.
-    const row = rowFor(html, '/pynt/fotobaggrund');
-    assert.match(row, /<img[^>]*src="\/img\/seed\/fotobaggrund\.svg"[^>]*alt="Fotobaggrund med blomster og lyskæder[^"]*"/);
+    const row = rowFor(html, '/pynt/kaempe-paaskeaeg');
+    assert.match(row, /<img[^>]*src="\/img\/seed\/paaskeaeg\.svg"[^>]*alt="Fire kæmpe påskeæg[^"]*"/);
     assert.match(row, /class="mark mark-inspiration">Inspiration<span class="visually-hidden">: Billedet er en illustration/);
-    assert.match(row, /<h3[^>]*>\s*<a href="\/pynt\/fotobaggrund">Fotobaggrund med blomster og lys<\/a>\s*<\/h3>/);
-    assert.match(row, /895 kr\./);
+    assert.match(row, /<h3[^>]*>\s*<a href="\/pynt\/kaempe-paaskeaeg">Kæmpe påskeæg \(sæt af 4\)<\/a>\s*<\/h3>/);
+    assert.match(row, /275 kr\./);
     assert.match(row, /<span class="price-note price-note-example">Eksempelpris inkl\. moms<\/span>/);
     // Pakken ligeså.
-    const pakke = rowFor(html, '/opsaetninger/festpakke-fotobaggrund');
-    assert.match(pakke, /Festpakke med fotobaggrund/);
-    assert.match(pakke, /1\.795 kr\./);
+    const pakke = rowFor(html, '/opsaetninger/paaskehaven');
+    assert.match(pakke, /Påske i forhaven/);
+    assert.match(pakke, /525 kr\./);
     assert.match(pakke, /Eksempelpris inkl\. moms/);
     // Guiden har hverken pris eller prismærke.
-    const guide = rowFor(html, '/inspiration/placer-fotobaggrunden');
-    assert.match(guide, /Sådan placerer du en fotobaggrund/);
+    const guide = rowFor(html, '/inspiration/paaskepynt-hjemme-butik-kontor');
+    assert.match(guide, /Sådan pynter du op til påske/);
     assert.doesNotMatch(guide, /kr\.|moms/);
 
     // Hvert resultat står kun én gang, og alle billeder har en beskrivelse (tom for gentagelser).
     for (const r of found.results) assert.equal(main.split(`href="${r.url.replace(/&/g, '&amp;')}"`).length - 1, 1, r.url);
     for (const img of main.match(/<img\b[^>]*>/g) || []) assert.match(img, /\salt="/, img);
     // En vej videre.
-    assert.ok(links(main).some((l) => l.href === '/fest'));
+    assert.ok(links(main).some((l) => l.href === '/tilbud'));
     assert.ok(links(main).some((l) => l.href === '/kontakt'));
     assert.doesNotMatch(main, /Vi fandt ikke noget/);
   });
@@ -696,68 +749,74 @@ describe('søgesiden /soeg', () => {
 
   test('samme billede vises kun med beskrivelse første gang', async () => {
     const { agent } = setup();
-    // »konfirmation« finder både den lille festpakke og guiden til de otte borde – de har samme billede.
-    const main = mainOf((await agent.get('/soeg?q=konfirmation').expect(200)).text);
-    const imgs = (main.match(/<img\b[^>]*src="\/img\/seed\/konfirmation-borde\.svg"[^>]*>/g) || []);
+    // »caféindgang« finder både caféens forårspakke og guiden om caféens indgang – de har samme billede.
+    const main = mainOf((await agent.get(soegUrl('caféindgang')).expect(200)).text);
+    const imgs = (main.match(/<img\b[^>]*src="\/img\/seed\/erhverv-indgang-foraar\.svg"[^>]*>/g) || []);
     assert.equal(imgs.length, 2);
-    assert.match(imgs[0], /alt="Otte dækkede borde[^"]*"/);
+    assert.match(imgs[0], /alt="Caféindgang om foråret[^"]*"/);
     assert.match(imgs[1], /alt=""/);
   });
 
   test('en søgning med antal borde viser noten og sender antallet med i linket', async () => {
-    const { agent } = setup();
-    const html = (await agent.get(`/soeg?q=${encodeURIComponent('pynt til otte borde')}`).expect(200)).text;
-    const row = rowFor(html, '/opsaetninger/lille-festpakke?borde=8');
+    const { agent, db } = setup();
+    addBordpakker(db);
+    const html = (await agent.get(soegUrl('pynt til otte borde')).expect(200)).text;
+    const row = rowFor(html, '/opsaetninger/bordlanterner-otte-borde?borde=8');
     assert.match(row, /Dækker 8 borde/);
     assert.match(row, /995 kr\./);
-    assert.match(rowFor(html, '/opsaetninger/bryllupspakke?borde=8'), /Dækker op til 10 borde/);
-    const ti = (await agent.get(`/soeg?q=${encodeURIComponent('10 borde')}`).expect(200)).text;
-    assert.match(rowFor(ti, '/opsaetninger/lille-festpakke?borde=10'), /Med tilvalg: pynt til 10 borde/);
+    assert.match(rowFor(html, '/opsaetninger/julelanterner-ti-borde?borde=8'), /Dækker op til 10 borde/);
+    const ti = (await agent.get(soegUrl('10 borde')).expect(200)).text;
+    assert.match(rowFor(ti, '/opsaetninger/bordlanterner-otte-borde?borde=10'), /Med tilvalg: pynt til 10 borde/);
     // Linket virker: pakkesiden svarer.
-    await agent.get('/opsaetninger/lille-festpakke?borde=10').expect(200);
+    await agent.get('/opsaetninger/bordlanterner-otte-borde?borde=10').expect(200);
   });
 
-  test('»pynt til 10 borde«: søgesiden, forslagene og pakkefinderen viser den samme samlede pris', async () => {
-    const { agent } = setup();
+  test('»pynt til 10 borde«: søgesiden, forslagene og pakkesiden viser den samme samlede pris', async () => {
+    const { agent, db } = setup();
+    addBordpakker(db);
     const tekst = (html) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-    const html = (await agent.get(`/soeg?q=${encodeURIComponent('pynt til 10 borde')}`).expect(200)).text;
-    const lille = tekst(rowFor(html, '/opsaetninger/lille-festpakke?borde=10'));
+    const html = (await agent.get(soegUrl('pynt til 10 borde')).expect(200)).text;
+    const lille = tekst(rowFor(html, '/opsaetninger/bordlanterner-otte-borde?borde=10'));
     assert.match(lille, /1\.215 kr\. i alt/);
     assert.match(lille, /995 kr\. for pakken \+ 220 kr\. for tilvalget · Lejeperiode efter aftale/);
     // Uden tilvalg står perioden lige efter beløbet.
-    const fotoHtml = (await agent.get('/soeg?q=fotobaggrund').expect(200)).text;
-    assert.match(tekst(rowFor(fotoHtml, '/pynt/fotobaggrund')), /895 kr\. Lejeperiode efter aftale/);
+    const kummeHtml = (await agent.get(soegUrl('plantekumme')).expect(200)).text;
+    assert.match(tekst(rowFor(kummeHtml, '/pynt/plantekummer-foraar')), /395 kr\. Lejeperiode efter aftale/);
     assert.doesNotMatch(lille.replace('995 kr. for pakken', ''), /995 kr\./, 'grundprisen står ikke alene');
-    assert.match(tekst(rowFor(html, '/opsaetninger/festpakke-fotobaggrund?borde=10')), /2\.015 kr\. i alt/);
+    assert.match(tekst(rowFor(html, '/opsaetninger/bordlanterner-og-lyskaede?borde=10')), /2\.015 kr\. i alt/);
     const json = await forslag(agent, 'pynt til 10 borde');
-    const fl = json.find((r) => r.url === '/opsaetninger/lille-festpakke?borde=10');
+    const fl = json.find((r) => r.url === '/opsaetninger/bordlanterner-otte-borde?borde=10');
     assert.equal(fl.price, '1.215 kr. i alt');
     assert.equal(fl.period, 'Lejeperiode efter aftale');
     assert.equal(fl.priceNote, 'Eksempelpris inkl. moms');
-    // Pakkefinderen siger det samme for samme pakke og samme antal borde.
-    const fest = tekst((await agent.get('/fest?anledning=konfirmation&borde=10').expect(200)).text);
-    assert.match(fest, /1\.215 kr\. i alt/);
-    assert.match(fest, /2\.015 kr\. i alt/);
+    // Pakkesiden med samme antal borde siger det samme.
+    const pakkeside = tekst(mainOf((await agent.get('/opsaetninger/bordlanterner-otte-borde?borde=10').expect(200)).text));
+    assert.match(pakkeside, /Leje i alt med dine valg 1\.215 kr\./);
+    assert.match(tekst(mainOf((await agent.get('/opsaetninger/bordlanterner-og-lyskaede?borde=10').expect(200)).text)), /2\.015 kr\./);
   });
 
   test('prismærket følger »Priserne er godkendt« – og »Pris efter aftale« står uden mærke', async () => {
     const { agent, db } = setup();
-    const before = (await agent.get('/soeg?q=fotobaggrund').expect(200)).text;
-    assert.match(rowFor(before, '/pynt/fotobaggrund'), /Eksempelpris inkl\. moms/);
-    const styling = rowFor((await agent.get('/soeg?q=styling').expect(200)).text, '/pynt/styling-af-festen');
+    addYdelse(db);
+    const before = (await agent.get(soegUrl('påskeæg')).expect(200)).text;
+    assert.match(rowFor(before, '/pynt/kaempe-paaskeaeg'), /Eksempelpris inkl\. moms/);
+    const styling = rowFor((await agent.get('/soeg?q=styling').expect(200)).text, '/pynt/opsaetning-af-pynt');
     assert.match(styling, /Pris efter aftale/);
     assert.doesNotMatch(styling, /moms|0 kr\./);
 
     db.setSetting('prices_approved', '1');
-    const after = (await agent.get('/soeg?q=fotobaggrund').expect(200)).text;
-    const row = rowFor(after, '/pynt/fotobaggrund');
-    assert.match(row, /895 kr\./);
+    const after = (await agent.get(soegUrl('påskeæg')).expect(200)).text;
+    const row = rowFor(after, '/pynt/kaempe-paaskeaeg');
+    assert.match(row, /275 kr\./);
     assert.match(row, /<span class="price-note">inkl\. moms<\/span>/);
     assert.doesNotMatch(mainOf(after), /[Ee]ksempelpris/);
-    const stylingAfter = rowFor((await agent.get('/soeg?q=styling').expect(200)).text, '/pynt/styling-af-festen');
+    const stylingAfter = rowFor((await agent.get('/soeg?q=styling').expect(200)).text, '/pynt/opsaetning-af-pynt');
     assert.match(stylingAfter, /Pris efter aftale/);
     assert.doesNotMatch(stylingAfter, /moms/);
   });
+
+  // »Prøv fx« – de tre ord på siden uden resultater.
+  const PROEV = ['påskehare', 'krans', 'lyskæde'];
 
   test('ingen resultater: det siges pænt, og der er forslag og en vej videre', async () => {
     const { agent } = setup();
@@ -772,22 +831,24 @@ describe('søgesiden /soeg', () => {
     const all = links(main);
     // »Prøv fx« de tre ord.
     assert.match(main, /Prøv fx/);
-    for (const word of ['fotobaggrund', 'borddekoration', 'lysbue']) {
-      assert.ok(all.some((l) => l.href === `/soeg?q=${word}` && l.text === word), `forslaget »${word}« mangler`);
+    for (const word of PROEV) {
+      assert.ok(all.some((l) => l.href === soegUrl(word) && l.text === word), `forslaget »${word}« mangler`);
     }
-    // De fem grupper – Erhverv har sin egen side.
-    for (const [href, text] of [['/opsaetninger?gruppe=bryllup', 'Bryllup'], ['/opsaetninger?gruppe=fest', 'Fest og fejring'], ['/opsaetninger?gruppe=hoejtider', 'Højtider'], ['/erhverv', 'Erhverv'], ['/opsaetninger?gruppe=have', 'Have og sommer']]) {
+    // De tre grupper – Butik og erhverv har sin egen side.
+    for (const [href, text] of [['/opsaetninger?gruppe=hoejtider', 'Højtider'], ['/erhverv', 'Butik og erhverv'], ['/opsaetninger?gruppe=have', 'Have og sommer']]) {
       assert.ok(all.some((l) => l.href === href && l.text.startsWith(text)), `gruppen ${text} mangler`);
     }
-    // Pakkefinderen og »Spørg os«.
-    assert.ok(all.some((l) => l.href === '/fest' && l.text === 'Find pynt til min fest'));
+    // Grupperne, der blev taget ud, er væk.
+    assert.ok(!all.some((l) => /gruppe=(bryllup|fest)/.test(l.href)));
+    // Tilbudsformularen og »Spørg os«.
+    assert.ok(all.some((l) => l.href === '/tilbud' && l.text === 'Få et tilbud'));
     assert.ok(all.some((l) => l.href === '/kontakt' && l.text === 'Spørg os'));
     // Søgefeltet på siden er forudfyldt, så et tastefejl kan rettes – og formularen virker uden JavaScript.
     assert.match(main, /<form[^>]*role="search"[^>]*method="get"[^>]*action="\/soeg"[^>]*novalidate/);
     assert.match(main, /<input type="search"[^>]*name="q" value="xyzzy"/);
     // Forslagene fører til resultater.
-    for (const word of ['fotobaggrund', 'borddekoration', 'lysbue']) {
-      assert.match(mainOf((await agent.get(`/soeg?q=${word}`).expect(200)).text), /class="find-result/);
+    for (const word of PROEV) {
+      assert.match(mainOf((await agent.get(soegUrl(word)).expect(200)).text), /class="find-result/);
     }
   });
 
@@ -802,7 +863,7 @@ describe('søgesiden /soeg', () => {
       assert.match(html, /<title>Søg – Pyntvognen<\/title>/, url);
       assert.match(html, /<meta name="robots" content="noindex">/, url);
       const all = links(main);
-      for (const href of ['/soeg?q=fotobaggrund', '/soeg?q=borddekoration', '/soeg?q=lysbue', '/opsaetninger?gruppe=bryllup', '/erhverv', '/fest', '/kontakt']) {
+      for (const href of [...PROEV.map(soegUrl), '/opsaetninger?gruppe=hoejtider', '/erhverv', '/tilbud', '/kontakt']) {
         assert.ok(all.some((l) => l.href === href), `${url}: linket til ${href} mangler`);
       }
       assert.match(main, /<input type="search"[^>]*name="q" value=""/, url);
@@ -851,7 +912,7 @@ describe('søgesiden /soeg', () => {
 
   test('siden holder sig til CSP: ingen indlejrede scripts, hændelser, style-attributter eller eksterne ressourcer', async () => {
     const { agent } = setup();
-    for (const url of ['/soeg', '/soeg?q=fotobaggrund', '/soeg?q=xyzzy', `/soeg?q=${encodeURIComponent('pynt til otte borde')}`]) {
+    for (const url of ['/soeg', soegUrl('påskeæg'), '/soeg?q=xyzzy', `/soeg?q=${encodeURIComponent('pynt til otte borde')}`]) {
       const html = (await agent.get(url).expect(200)).text;
       for (const tag of html.match(/<script\b[^>]*>/g) || []) assert.match(tag, /\bsrc="\/js\/[^"]+"/, `${url}: ${tag}`);
       assert.doesNotMatch(html, /<[^>]+\son[a-z]+="/, `${url}: indlejret hændelse`);
@@ -875,38 +936,40 @@ describe('søgesiden /soeg', () => {
 
 describe('søgeforslag /soeg/forslag', () => {
   test('svarer med JSON i den aftalte form – højst seks, og aldrig fra mellemlageret', async () => {
-    const { agent } = setup();
-    const res = await agent.get('/soeg/forslag?q=fotobaggrund').expect(200);
+    const { agent, db } = setup();
+    const res = await agent.get(`/soeg/forslag?q=${encodeURIComponent('påskeæg')}`).expect(200);
     assert.match(res.headers['content-type'], /^application\/json/);
     assert.equal(res.headers['cache-control'], 'no-store');
     assert.deepEqual(Object.keys(res.body), ['results']);
     assert.deepEqual(res.body.results[0], {
-      name: 'Fotobaggrund med blomster og lys',
-      url: '/pynt/fotobaggrund',
+      name: 'Kæmpe påskeæg (sæt af 4)',
+      url: '/pynt/kaempe-paaskeaeg',
       type: 'product',
       typeLabel: 'Lej enkeltvis',
-      price: '895 kr.',
-      period: 'Lejeperiode efter aftale',
+      price: '275 kr.',
+      period: 'for op til 14 dage',
       priceNote: 'Eksempelpris inkl. moms',
-      image: '/img/seed/fotobaggrund.svg',
+      image: '/img/seed/paaskeaeg.svg',
       inspiration: true,
     });
     assert.deepEqual(res.body.results[1], {
-      name: 'Festpakke med fotobaggrund',
-      url: '/opsaetninger/festpakke-fotobaggrund',
+      name: 'Påske i forhaven',
+      url: '/opsaetninger/paaskehaven',
       type: 'package',
       typeLabel: 'Pakke',
-      price: '1.795 kr.',
-      period: 'Lejeperiode efter aftale',
+      price: '525 kr.',
+      period: 'for op til 14 dage',
       priceNote: 'Eksempelpris inkl. moms',
-      image: '/img/seed/festpakke-fotobaggrund.svg',
+      image: '/img/seed/paaske-hero.svg',
       inspiration: true,
     });
     const guide = res.body.results.find((r) => r.type === 'guide');
     assert.deepEqual(guide, {
-      name: 'Sådan placerer du en fotobaggrund', url: '/inspiration/placer-fotobaggrunden', type: 'guide', typeLabel: 'Guide',
-      price: '', period: '', priceNote: '', image: '/img/seed/fotobaggrund.svg', inspiration: true,
+      name: 'Sådan pynter du op til påske – hjemme, i butikken og på kontoret', url: '/inspiration/paaskepynt-hjemme-butik-kontor', type: 'guide', typeLabel: 'Guide',
+      price: '', period: '', priceNote: '', image: '/img/seed/paaske-indgang.svg', inspiration: true,
     });
+    // »Lejeperiode efter aftale«, når varen ikke har en fast lejeperiode.
+    assert.equal((await forslag(agent, 'plantekumme'))[0].period, 'Lejeperiode efter aftale');
 
     // Højst seks – også når meget passer.
     const mange = await forslag(agent, 'pynt');
@@ -917,7 +980,8 @@ describe('søgeforslag /soeg/forslag', () => {
     const side = (await forslag(agent, 'levering'))[0];
     assert.deepEqual(side, { name: 'Praktisk info', url: '/praktisk-info#levering', type: 'page', typeLabel: 'Side', price: '', period: '', priceNote: '', image: null, inspiration: false });
     // Antal borde følger med i linket.
-    assert.equal((await forslag(agent, 'pynt til otte borde'))[0].url, '/opsaetninger/lille-festpakke?borde=8');
+    addBordpakker(db);
+    assert.equal((await forslag(agent, 'pynt til otte borde'))[0].url, '/opsaetninger/bordlanterner-otte-borde?borde=8');
   });
 
   test('mindst to tegn – og ingen resultater er en tom liste', async () => {
@@ -929,29 +993,29 @@ describe('søgeforslag /soeg/forslag', () => {
     }
     assert.deepEqual((await agent.get('/soeg/forslag').expect(200)).body, { results: [] });
     // Ét tegn, som selve søgningen ville finde noget med: forslagene er stadig tomme – det er grænsen, der virker.
-    for (const q of ['8', '5', ' 8 ']) {
+    for (const q of ['5', '3', ' 5 ']) {
       assert.ok(search(db, q).results.length > 0, `søgningen finder noget med »${q}«`);
       assert.deepEqual((await agent.get(`/soeg/forslag?q=${encodeURIComponent(q)}`).expect(200)).body, { results: [] }, `»${q}«`);
     }
     assert.deepEqual(await forslag(agent, 'xyzzy'), []);
-    assert.ok((await forslag(agent, 'fot')).length > 0);
+    assert.ok((await forslag(agent, 'paa')).length > 0);
     // To tegn er nok til at spørge – »20« står i lyskædens navn.
     assert.equal((await forslag(agent, '20'))[0].url, '/pynt/lyskaede-20-m');
   });
 
   test('prismærket før og efter »Priserne er godkendt« – og »Pris efter aftale«', async () => {
     const { agent, db } = setup();
-    assert.equal((await forslag(agent, 'fotobaggrund'))[0].priceNote, 'Eksempelpris inkl. moms');
+    addYdelse(db);
+    assert.equal((await forslag(agent, 'påskeæg'))[0].priceNote, 'Eksempelpris inkl. moms');
     const styling = (await forslag(agent, 'styling'))[0];
-    assert.deepEqual([styling.url, styling.price, styling.priceNote], ['/pynt/styling-af-festen', 'Pris efter aftale', '']);
+    assert.deepEqual([styling.url, styling.price, styling.priceNote], ['/pynt/opsaetning-af-pynt', 'Pris efter aftale', '']);
     db.setSetting('prices_approved', '1');
-    const after = await forslag(agent, 'fotobaggrund');
-    assert.equal(after[0].price, '895 kr.');
+    const after = await forslag(agent, 'påskeæg');
+    assert.equal(after[0].price, '275 kr.');
     assert.equal(after[0].priceNote, 'inkl. moms');
     assert.ok(!JSON.stringify(after).includes('Eksempelpris'));
     assert.equal((await forslag(agent, 'styling'))[0].priceNote, '');
   });
-
   test('fjendtlige søgninger giver altid gyldig JSON', async () => {
     const { agent } = setup();
     const hostile = ['<script>alert(1)</script>', '"><img src=x onerror=alert(1)>', '.*+?^${}()|[]\\', "' OR 1=1 --", '%', '\u0000\u0000', '__proto__', 'constructor', 'a'.repeat(3000)];
@@ -995,11 +1059,16 @@ describe('public/js/search.js og public/css/find.css', () => {
     assert.match(code, /clearTimeout/);
   });
 
-  test('scriptet finder alle søgefelter – sidehovedets og forsidens', async () => {
+
+  test('scriptet finder alle søgefelter – sidehovedets og »Søg igen« på søgesiden', async () => {
     assert.match(code, /form\[role="search"\]/);
     const { agent } = setup();
+    // Forsiden har kun sidehovedets felt …
     const home = (await agent.get('/').expect(200)).text;
-    const forms = home.match(/<form\b[^>]*role="search"[^>]*>/g) || [];
+    assert.equal((home.match(/<form\b[^>]*role="search"[^>]*>/g) || []).length, 1);
+    // … søgesiden også feltet »Søg igen«.
+    const soeg = (await agent.get('/soeg?q=xyzzy').expect(200)).text;
+    const forms = soeg.match(/<form\b[^>]*role="search"[^>]*>/g) || [];
     assert.equal(forms.length, 2);
     for (const form of forms) assert.match(form, /action="\/soeg"/);
   });
@@ -1027,7 +1096,9 @@ describe('søgeforslagene i en rigtig browser (public/js/search.js)', () => {
   before(async () => {
     const { chromium } = require('playwright');
     browser = await chromium.launch();
-    const { app } = setup();
+    const { app, db } = setup();
+    // Pakkerne til borde, så rækkerne med »Med tilvalg« kan prøves.
+    addBordpakker(db);
     server = await new Promise((resolve) => {
       const s = app.listen(0, '127.0.0.1', () => resolve(s));
     });
@@ -1110,7 +1181,7 @@ describe('søgeforslagene i en rigtig browser (public/js/search.js)', () => {
       results: [
         ...ond.map((url, i) => ({ name: `Ond ${i}`, url, type: 'product', typeLabel: 'Lej enkeltvis', price: '', priceNote: '', image: null })),
         ...['/\t/ond.example/img.png', '/\n/ond.example/img.png', '//ond.example/img.png', 'javascript:x'].map((image, i) => ({ name: `Godt link ${i}`, url: `/pynt/god-${i}`, type: 'product', typeLabel: 'Lej enkeltvis', price: '', priceNote: '', image })),
-        { name: '<img src=x onerror="window.ramt=1">', url: '/pynt/tekst', type: 'product', typeLabel: 'Lej enkeltvis', price: '', priceNote: '', image: '/img/seed/fotobaggrund.svg' },
+        { name: '<img src=x onerror="window.ramt=1">', url: '/pynt/tekst', type: 'product', typeLabel: 'Lej enkeltvis', price: '', priceNote: '', image: '/img/seed/paaskehare.svg' },
       ],
     }));
     const felt = page.locator('#soeg-felt');
@@ -1122,7 +1193,7 @@ describe('søgeforslagene i en rigtig browser (public/js/search.js)', () => {
     const hrefs = await page.$$eval('#soegeforslag-0 a', (as) => as.map((a) => a.href));
     for (const href of hrefs) assert.equal(new URL(href).origin, origin, href);
     const srcs = await page.$$eval('#soegeforslag-0 img', (imgs) => imgs.map((img) => img.src));
-    assert.deepEqual(srcs, [`${origin}/img/seed/fotobaggrund.svg`]);
+    assert.deepEqual(srcs, [`${origin}/img/seed/paaskehare.svg`]);
     // Navnet er tekst, ikke html.
     assert.equal(await page.evaluate(() => window.ramt), undefined);
     assert.equal(await page.locator('#soegeforslag-0 img').count(), 1);
@@ -1133,23 +1204,23 @@ describe('søgeforslagene i en rigtig browser (public/js/search.js)', () => {
     const { page, context } = await aabnSide('/pynt');
     const felt = page.locator('#soeg-felt');
     await felt.click();
-    await felt.pressSequentially('fotobaggrund');
+    await felt.pressSequentially('rensdyr');
     await page.locator('#soegeforslag-0:not([hidden])').waitFor();
     const rækker = page.locator('#soegeforslag-0 [role="option"]');
     assert.equal(await rækker.last().textContent(), 'Se alle resultater');
-    assert.equal(await rækker.last().getAttribute('href'), '/soeg?q=fotobaggrund');
+    assert.equal(await rækker.last().getAttribute('href'), '/soeg?q=rensdyr');
     await felt.press('ArrowDown');
     assert.equal(await felt.getAttribute('aria-activedescendant'), 'soegeforslag-0-0');
     assert.equal(await rækker.first().getAttribute('aria-selected'), 'true');
     assert.equal(await page.evaluate(() => document.activeElement.id), 'soeg-felt');
     await felt.press('Escape');
     assert.equal(await listeAf(page).isHidden(), true);
-    assert.equal(await felt.inputValue(), 'fotobaggrund');
+    assert.equal(await felt.inputValue(), 'rensdyr');
     // Pil ned åbner listen igen og markerer første række; Enter går dertil.
     await felt.press('ArrowDown');
     assert.equal(await listeAf(page).isVisible(), true);
     assert.equal(await felt.getAttribute('aria-activedescendant'), 'soegeforslag-0-0');
-    await Promise.all([page.waitForURL('**/pynt/fotobaggrund', { timeout: 5000 }), felt.press('Enter')]);
+    await Promise.all([page.waitForURL('**/pynt/oplyst-rensdyr', { timeout: 5000 }), felt.press('Enter')]);
     assert.deepEqual(page.fejl, []);
     await context.close();
   });
@@ -1167,17 +1238,21 @@ describe('søgeforslagene i en rigtig browser (public/js/search.js)', () => {
     }, feltId);
   }
 
-  test('forsidens felt på en telefon: listen åbner inden for skærmen, og »Se alle resultater« kan ses', async () => {
-    for (const [width, height] of [[390, 844], [390, 500], [1280, 900], [1280, 700]]) {
+  // Forsiden har ikke længere sit eget søgefelt (den nye påskeforside). Sidehovedets felt prøves i stedet.
+  test('sidehovedets felt på en telefon og en computer: listen åbner inden for skærmen, og »Se alle resultater« kan ses', async () => {
+    for (const [width, height] of [[390, 844], [390, 500], [1280, 900], [1280, 700], [1360, 900]]) {
       const { page, context } = await aabnSide('/', { width, height, reducedMotion: 'reduce' });
-      const felt = page.locator('#forside-soeg');
+      const foer = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      const felt = page.locator('#soeg-felt');
       await felt.scrollIntoViewIfNeeded();
       await felt.click();
-      await felt.pressSequentially('fotob');
-      await page.locator('#soegeforslag-1:not([hidden])').waitFor();
+      await felt.pressSequentially('paaskeh');
+      await page.locator('#soegeforslag-0:not([hidden])').waitFor();
       await page.waitForTimeout(100);
-      assert.deepEqual(await kanSes(page, 'forside-soeg'), { liste: true, felt: true, alle: true }, `${width}x${height}`);
+      assert.deepEqual(await kanSes(page, 'soeg-felt'), { liste: true, felt: true, alle: true }, `${width}x${height}`);
+      // Listen må ikke skubbe siden ud til siden – og siden ruller aldrig vandret.
       const vandret = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      assert.ok(vandret <= foer, `listen giver vandret rul ved ${width}x${height}`);
       assert.ok(vandret <= 0, `vandret rul ved ${width}x${height}`);
       await context.close();
     }
@@ -1213,8 +1288,8 @@ describe('søgeforslagene i en rigtig browser (public/js/search.js)', () => {
     assert.equal(await side.locator('.search-option-img img').count(), 0);
     await felt.fill('');
     await felt.pressSequentially('pynt til 10 borde');
-    await page.locator('#soegeforslag-0 a[href="/opsaetninger/lille-festpakke?borde=10"]').waitFor();
-    const lille = page.locator('#soegeforslag-0 a[href="/opsaetninger/lille-festpakke?borde=10"]');
+    await page.locator('#soegeforslag-0 a[href="/opsaetninger/bordlanterner-otte-borde?borde=10"]').waitFor();
+    const lille = page.locator('#soegeforslag-0 a[href="/opsaetninger/bordlanterner-otte-borde?borde=10"]');
     assert.equal(await lille.locator('.search-option-price').textContent(), '1.215 kr. i alt');
     assert.equal(await lille.locator('.search-option-period').textContent(), 'Lejeperiode efter aftale');
     assert.equal(await lille.locator('.price-note').textContent(), 'Eksempelpris inkl. moms');
@@ -1229,23 +1304,25 @@ describe('søgeforslagene i en rigtig browser (public/js/search.js)', () => {
   });
 });
 
+
 // ---------- Forløb 3 (afsnit 1 og 12): fra søgeforslag til gemt forespørgsel ----------
 
-describe('forløb 3: en kunde søger »fotobaggrund« og forespørger kun på den', () => {
+describe('forløb 3: en kunde søger »påskehare« og forespørger kun på den', () => {
   test('søgeforslag → produktsiden → »Føj til forespørgsel« → trin 1 → oversigt → send → gemt forespørgsel og mails', async () => {
     const ctx = setup();
     const { agent, db, sent } = ctx;
 
     // 1. Kunden skriver i søgefeltet og får forslag.
-    const [first] = await forslag(agent, 'fotobaggrund');
-    assert.equal(first.name, 'Fotobaggrund med blomster og lys');
+    const [first] = await forslag(agent, 'påskehare');
+    assert.equal(first.name, 'Påskehare 120 cm');
     assert.equal(first.typeLabel, 'Lej enkeltvis');
-    assert.equal(first.price, '895 kr.');
+    assert.equal(first.price, '325 kr.');
     assert.equal(first.priceNote, 'Eksempelpris inkl. moms');
 
     // 2. Forslaget fører direkte til produktsiden.
     const page = await agent.get(first.url).expect(200);
-    assert.match(page.text, /<h1>Fotobaggrund med blomster og lys<\/h1>/);
+    assert.equal(first.url, '/pynt/paaskehare-120-cm');
+    assert.match(page.text, /<h1>Påskehare 120 cm<\/h1>/);
     assert.match(page.text, /Føj til forespørgsel/);
     const form = page.text.slice(page.text.indexOf('action="/forespoergsel/tilfoej"'));
     assert.ok(form.length > 0 && page.text.includes('action="/forespoergsel/tilfoej"'), 'produktsiden har ingen formular til forespørgslen');
@@ -1256,48 +1333,48 @@ describe('forløb 3: en kunde søger »fotobaggrund« og forespørger kun på de
 
     // 3. »Føj til forespørgsel« – og kun den.
     const added = await agent.post('/forespoergsel/tilfoej').type('form').send({ _csrf, kind, id, qty: 1 }).expect(302);
-    assert.equal(added.headers.location, '/pynt/fotobaggrund#tilfoejet');
-    assert.match((await agent.get('/pynt/fotobaggrund').expect(200)).text, /Fotobaggrund med blomster og lys er føjet til din forespørgsel/);
+    assert.equal(added.headers.location, '/pynt/paaskehare-120-cm#tilfoejet');
+    assert.match((await agent.get('/pynt/paaskehare-120-cm').expect(200)).text, /Påskehare 120 cm er føjet til din forespørgsel/);
 
     // 4. Trin 1: valgene, dato, postnummer og afhentning.
     const step1 = await agent.get('/forespoergsel').expect(200);
-    assert.match(step1.text, /Fotobaggrund med blomster og lys/);
+    assert.match(step1.text, /Påskehare 120 cm/);
     assert.match(step1.text, /class="badge">1</);
     const next = await agent.post('/forespoergsel').type('form').send({
-      _csrf, action: 'continue', date_mode: 'dato', start: '2027-05-08', end: '2027-05-09', postcode: '4000', fulfilment: 'afhentning',
+      _csrf, action: 'continue', date_mode: 'dato', start: '2027-03-20', end: '2027-03-21', postcode: '4000', fulfilment: 'afhentning',
     }).expect(302);
     assert.equal(next.headers.location, '/forespoergsel/oversigt');
 
-    // 5. Oversigten: fotobaggrunden til 895 kr. med prismærke.
+    // 5. Oversigten: påskeharen til 325 kr. med prismærke.
     const overview = await agent.get('/forespoergsel/oversigt').expect(200);
-    assert.match(overview.text, /Fotobaggrund med blomster og lys/);
-    assert.match(overview.text, /895 kr\./);
+    assert.match(overview.text, /Påskehare 120 cm/);
+    assert.match(overview.text, /325 kr\./);
     assert.match(overview.text, /eksempelpriser inkl\. moms/i);
     assert.match(overview.text, /Send forespørgsel/);
 
     // 6. Send.
     const done = await agent.post('/forespoergsel/send').type('form').send({
-      _csrf, name: 'Sofie Holm', email: 'sofie@eksempel.dk', phone: '20 30 40 50', message: 'Vi holder konfirmation i forsamlingshuset.', accept: '1',
+      _csrf, name: 'Sofie Holm', email: 'sofie@eksempel.dk', phone: '20 30 40 50', message: 'Haren skal stå i forhaven i påsken.', accept: '1',
     }).expect(302);
     assert.equal(done.headers.location, '/forespoergsel/tak');
     const thanks = await agent.get('/forespoergsel/tak').expect(200);
     assert.match(thanks.text, /Vi har modtaget din forespørgsel/);
     assert.match(thanks.text, /PV-2027-0001/);
 
-    // 7. Den gemte forespørgsel: én linje – fotobaggrunden.
+    // 7. Den gemte forespørgsel: én linje – påskeharen.
     const inq = inquiries.getInquiry(db, 1);
     assert.equal(inq.ref, 'PV-2027-0001');
     assert.equal(inq.status, 'modtaget');
-    assert.deepEqual([inq.start_date, inq.end_date, inq.days], ['2027-05-08', '2027-05-09', 2]);
+    assert.deepEqual([inq.start_date, inq.end_date, inq.days], ['2027-03-20', '2027-03-21', 2]);
     assert.deepEqual([inq.fulfilment, inq.postcode], ['afhentning', '4000']);
     assert.deepEqual([inq.name, inq.email], ['Sofie Holm', 'sofie@eksempel.dk']);
     assert.equal(inq.items.length, 1);
     const [line] = inq.items;
     assert.deepEqual(
       [line.kind, line.ref_id, line.name, line.quantity, line.unit_price, line.line_price, line.needs_quote],
-      ['product', Number(id), 'Fotobaggrund med blomster og lys', 1, 895, 895, 0],
+      ['product', Number(id), 'Påskehare 120 cm', 1, 325, 325, 0],
     );
-    assert.equal(inq.subtotal, 895);
+    assert.equal(inq.subtotal, 325);
     assert.equal(db.get('SELECT COUNT(*) AS n FROM inquiries').n, 1);
 
     // 8. Mails: kvittering til kunden og besked til teamet.
@@ -1305,15 +1382,15 @@ describe('forløb 3: en kunde søger »fotobaggrund« og forespørger kun på de
     const toCustomer = sent.find((m) => m.to === 'sofie@eksempel.dk');
     assert.ok(toCustomer, 'kunden fik ingen kvittering');
     assert.equal(toCustomer.subject, 'Vi har modtaget din forespørgsel (PV-2027-0001)');
-    assert.match(toCustomer.text, /Fotobaggrund med blomster og lys/);
-    assert.match(toCustomer.text, /895 kr\./);
-    assert.match(toCustomer.html, /Fotobaggrund med blomster og lys/);
+    assert.match(toCustomer.text, /Påskehare 120 cm/);
+    assert.match(toCustomer.text, /325 kr\./);
+    assert.match(toCustomer.html, /Påskehare 120 cm/);
     const toShop = sent.find((m) => m.to !== 'sofie@eksempel.dk');
     assert.equal(toShop.to, 'kontakt@eksempel.dk');
     assert.equal(toShop.subject, 'Ny forespørgsel PV-2027-0001 fra Sofie Holm');
     assert.equal(toShop.replyTo, 'sofie@eksempel.dk');
-    assert.match(toShop.text, /Fotobaggrund med blomster og lys/);
-    assert.match(toShop.text, /Vi holder konfirmation i forsamlingshuset\./);
+    assert.match(toShop.text, /Påskehare 120 cm/);
+    assert.match(toShop.text, /Haren skal stå i forhaven i påsken\./);
     // Det er noteret på forespørgslen, at begge mails er sendt.
     const stored = db.get('SELECT customer_mail_sent, shop_mail_sent FROM inquiries WHERE id = 1');
     assert.deepEqual([stored.customer_mail_sent, stored.shop_mail_sent], [1, 1]);
@@ -1324,11 +1401,11 @@ describe('forløb 3: en kunde søger »fotobaggrund« og forespørger kun på de
 
   test('samme forløb fra søgesiden: resultatet linker til den samme produktside', async () => {
     const { agent } = setup();
-    const html = (await agent.get('/soeg?q=fotobaggrund').expect(200)).text;
-    const row = rowFor(html, '/pynt/fotobaggrund');
-    assert.match(row, /Fotobaggrund med blomster og lys/);
-    const page = await agent.get('/pynt/fotobaggrund').expect(200);
+    const html = (await agent.get(`/soeg?q=${encodeURIComponent('påskehare')}`).expect(200)).text;
+    const row = rowFor(html, '/pynt/paaskehare-120-cm');
+    assert.match(row, /Påskehare 120 cm/);
+    const page = await agent.get('/pynt/paaskehare-120-cm').expect(200);
     assert.match(page.text, /action="\/forespoergsel\/tilfoej"/);
-    await csrfOf(agent, '/pynt/fotobaggrund');
+    await csrfOf(agent, '/pynt/paaskehare-120-cm');
   });
 });

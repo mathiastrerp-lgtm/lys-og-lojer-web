@@ -103,6 +103,8 @@ function stem(word) {
     if (word.length - ending.length < 2 || !word.endsWith(ending)) continue;
     const base = word.slice(0, -ending.length);
     if (!VOWEL.test(base)) continue;
+    // Bliver stammen et fyldord (»hare« → »har«), beholdes ordet – ellers ville »hare« finde alt med »du har«.
+    if (STOP_WORDS.has(base)) return word;
     return DOUBLE_END.test(base) ? base.slice(0, -1) : base;
   }
   return word;
@@ -467,7 +469,7 @@ function tableNote(fit, tables) {
 }
 
 // Prisen for en pakke, der kun dækker antallet af borde med bord-tilvalget: den samlede pris fra fitPackage – den samme,
-// som pakkefinderen (/fest) og pakkesiden viser. Har tilvalget »Pris efter aftale«, står pakkens pris »for pakken«.
+// som pakkesiden viser. Har tilvalget »Pris efter aftale«, står pakkens pris »for pakken«.
 // Svaret er { price, priceDetail } – eller null, når grundprisen skal stå, som den er.
 function addonPrice(doc, fit) {
   if (!fit || fit.status !== 'med-tilvalg' || !doc.hasPrice) return null;

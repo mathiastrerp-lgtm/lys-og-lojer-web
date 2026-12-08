@@ -622,7 +622,7 @@ html:not(.js) .menu-toggle { display: none; } /* uden JavaScript står menuen al
 .search-field button:focus-visible { outline-offset: -3px; }
 .search-field button svg { width: 20px; height: 20px; }
 
-@media (max-width: 1179.98px) {
+@media (max-width: 1359.98px) {
   .main-nav li + li a { border-top: 1px solid var(--line); }
   .main-nav a[aria-current="page"] { padding-left: 12px; box-shadow: inset 3px 0 0 var(--green); color: var(--green); }
   /* Med JavaScript er menuen foldet sammen, til der trykkes på »Menu«. På mobil folder den sig ud lige under knappens
@@ -674,13 +674,13 @@ html:not(.js) .menu-toggle { display: none; } /* uden JavaScript står menuen al
   html:not(.js) .main-nav a[aria-current="page"] { padding-left: 0; box-shadow: none; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 7px; }
   html:not(.js) .site-search { margin-left: 0; }
 }
-@media (min-width: 820px) and (max-width: 1179.98px) {
+@media (min-width: 820px) and (max-width: 1359.98px) {
   /* Her lægger den åbne menu sig hen over siden lige under sidehovedet, så søgning og »Min forespørgsel« bliver i deres række. */
   .js .main-nav.open { position: absolute; left: 0; right: 0; top: 100%; margin-top: 0; padding: 4px var(--gutter) 10px; background: var(--paper); box-shadow: 0 14px 24px rgba(31, 42, 37, .10); }
 }
-@media (min-width: 1180px) {
+@media (min-width: 1360px) {
   /* Bred skærm: logo, menu, søgning og »Min forespørgsel« i én række. */
-  /* Luften er afstemt, så hele pladsholderen »Søg, fx fotobaggrund« kan læses, også når antallet står ved »Min forespørgsel«. */
+  /* Luften er afstemt, så hele pladsholderen »Søg, fx påskehare« kan læses, også når antallet står ved »Min forespørgsel«. */
   .header-inner { flex-wrap: nowrap; gap: 8px; min-height: 72px; padding-top: 0; padding-bottom: 0; }
   .menu-toggle { display: none; }
   .main-nav { flex: 0 0 auto; margin-right: auto; }
@@ -1090,4 +1090,4 @@ body.admin { background: var(--cream); }
 .main-nav .nav-cta a:hover { background: var(--green-dark); color: var(--paper); }
 .main-nav li.nav-cta a, .main-nav li + li.nav-cta a { border-top: 0; }
 .main-nav .nav-cta a[aria-current="page"] { padding-left: 16px; box-shadow: inset 0 -3px 0 var(--gold); color: var(--paper); text-decoration: none; }
-@media (min-width: 1180px) { .main-nav .nav-cta a { min-height: 40px; margin: 0 0 0 8px; padding: 0 14px; } .main-nav .nav-cta a:hover { background: var(--green-dark); } }
+@media (min-width: 1360px) { .main-nav .nav-cta a { min-height: 40px; margin: 0 0 0 8px; padding: 0 14px; } .main-nav .nav-cta a:hover { background: var(--green-dark); } }
