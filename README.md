@@ -16,6 +16,8 @@ npm run dev          # http://localhost:3000 – admin på /admin med adgangskod
 npm test             # kører alle tests
 ```
 
+På Windows kan du i stedet dobbeltklikke på `start.bat`. Den henter det nødvendige første gang, starter siden og åbner den i browseren. Luk vinduet for at stoppe siden.
+
 Første gang oprettes en database i `data/` med demo-indhold (version 3):
 
 - 8 anledninger i fem grupper
