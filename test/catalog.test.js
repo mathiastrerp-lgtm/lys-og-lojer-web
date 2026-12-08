@@ -243,16 +243,16 @@ describe('ukendte og skæve filterværdier', () => {
   });
 
   test('en filterværdi, der ikke er en tekst, er ikke et filter – og vælter ikke opslaget', () => {
-    // Express giver en liste for ?anledning=jul&anledning=fest
+    // Express giver en liste for ?anledning=jul&anledning=paaske
     const db = freshDb();
-    for (const value of [['jul', 'fest'], { a: 1 }, 7, true, null, undefined, '']) {
+    for (const value of [['jul', 'paaske'], { a: 1 }, 7, true, null, undefined, '']) {
       assert.equal(catalog.listProducts(db, { occasion: value, group: value, placement: value, budget: value }).length, ALLE_PRODUKTER);
       assert.equal(catalog.listPackages(db, { occasion: value, group: value, primaryGroup: value, sted: value, budget: value }).length, ALLE_PAKKER);
       assert.deepEqual(catalog.occasionsInGroup(db, value), []);
       assert.ok(catalog.productBudgetChoices(db, { occasion: value }).length > 0);
       assert.ok(catalog.packageBudgetChoices(db, { occasion: value, sted: value }).length > 0);
     }
-    assert.deepEqual(catalog.occasionsInGroup(db, ['fest']), []);
+    assert.deepEqual(catalog.occasionsInGroup(db, ['hoejtider']), []);
   });
 
   test('et slug, der ikke er en tekst, findes ikke', () => {
