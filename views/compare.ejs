@@ -1,0 +1,133 @@
+<%- include('partials/header') %>
+<%# Sammenlign pakker (/opsaetninger/sammenlign?p=<slug>&p=<slug> – designbeskrivelsens afsnit 6.2). Ruten ligger i src/routes/katalog.js.
+    To eller tre pakker side om side i en tabel: én kolonne pr. pakke (billede og navn i tabellens hoved) og én række pr. egenskab
+    med rækkens navn som overskrift (th scope="row"). På smalle skærme ruller tabellen vandret i sit eget område, og første kolonne
+    bliver stående. Med færre end to pakker vises en venlig besked og vejen tilbage til pakkerne.
+    Samme billedfil beskrives kun første gang (altOnce) – en gentagelse er ren pynt med alt="". %>
+<%# Tom celle: en streg at se på og »Ikke oplyst« til oplæsning. %>
+<% const none = function () { %><span aria-hidden="true">–</span><span class="visually-hidden">Ikke oplyst</span><% }; %>
+<div class="wrap page-end cmp-page">
+  <nav class="crumbs" aria-label="Brødkrummer"><ol>
+    <li><a href="/opsaetninger">Pakker</a></li>
+    <li aria-current="page">Sammenlign</li>
+  </ol></nav>
+
+  <header class="page-head">
+    <h1>Sammenlign pakker</h1>
+    <% if (columns.length) { %>
+    <p>Se <%= columns.length === 2 ? 'de to' : 'de tre' %> pakker side om side. Dato, tilvalg og levering vælger du på pakkens egen side.</p>
+    <% } else { %>
+    <p>Se to eller tre pakker side om side: pris, indhold, plads, strøm og opsætning.</p>
+    <% } %>
+  </header>
+
+  <% if (missing) { %><p class="note note-warning cmp-note">En eller flere af de valgte pakker kunne vi ikke finde. Måske er de taget af siden.</p><% } %>
+  <% if (capped) { %><p class="note note-info cmp-note">Du kan sammenligne op til tre pakker ad gangen – her er de tre første, du valgte.</p><% } %>
+
+  <% if (columns.length) { %>
+  <p class="cmp-scroll-hint cmp-hint-<%= columns.length %>" aria-hidden="true">Rul til siden for at se <%= columns.length === 2 ? 'begge' : 'alle tre' %> pakker</p>
+  <div class="table-scroll cmp-scroll" role="region" aria-label="Sammenligning af pakkerne" tabindex="0">
+    <table class="cmp-table cmp-cols-<%= columns.length %>">
+      <caption class="visually-hidden">Sammenligning af <%= columns.map(function (c) { return c.pkg.name; }).join(columns.length === 2 ? ' og ' : ', ') %></caption>
+      <thead>
+        <tr>
+          <th scope="col" class="cmp-corner"><span class="visually-hidden">Egenskab</span></th>
+          <% columns.forEach(function (c) { const pk = c.pkg; %>
+          <th scope="col" class="cmp-head">
+            <% if (pk.image) { %><div class="media media-4x3 cmp-img"><img src="<%= pk.image.url %>" alt="<%= altOnce(pk.image.url, pk.imageAlt) %>" width="600" height="450"><%- include('partials/inspiration-mark', { image: pk.image }) %></div><% } %>
+            <a class="cmp-name" href="<%= pk.url %>"><%= pk.name %></a>
+            <a class="cmp-remove" href="<%= c.removeUrl %>">Fjern<span class="visually-hidden"> <%= pk.name %> fra sammenligningen</span></a>
+          </th>
+          <% }) %>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="cmp-row-price">
+          <th scope="row">Pris</th>
+          <% columns.forEach(function (c) { %><td><span class="cmp-price"><%= c.pkg.priceText %></span><% if (c.pkg.hasPrice) { %> <%- include('partials/price-note', { block: false }) %><% } %></td>
+          <% }) %>
+        </tr>
+        <tr>
+          <th scope="row">Lejeperiode</th>
+          <% columns.forEach(function (c) { %><td><%= c.period %><% if (c.periodNote) { %> <span class="cmp-sub"><%= c.periodNote %></span><% } %></td>
+          <% }) %>
+        </tr>
+        <tr>
+          <th scope="row">Passer til</th>
+          <% columns.forEach(function (c) { %><td><% if (c.suits) { %><%= c.suits %><% } else { none(); } %></td>
+          <% }) %>
+        </tr>
+        <tr>
+          <th scope="row">Antal borde</th>
+          <% columns.forEach(function (c) { %><td><%= c.tables %><% if (c.tablesNote) { %> <span class="cmp-sub"><%= c.tablesNote %></span><% } %></td>
+          <% }) %>
+        </tr>
+        <tr>
+          <th scope="row">Indhold</th>
+          <% columns.forEach(function (c) { %><td><% if (c.contents.length) { %><ul class="plain cmp-list"><% c.contents.forEach(function (i) { %><li><span class="cmp-qty"><%= i.quantity %> ×</span> <%= i.name %></li><% }) %></ul><% } else { none(); } %></td>
+          <% }) %>
+        </tr>
+        <tr>
+          <th scope="row">Plads</th>
+          <% columns.forEach(function (c) { %><td><% if (c.space) { %><%= c.space %><% } else { none(); } %></td>
+          <% }) %>
+        </tr>
+        <tr>
+          <th scope="row">Strøm</th>
+          <% columns.forEach(function (c) { %><td><%= c.power %></td>
+          <% }) %>
+        </tr>
+        <tr>
+          <th scope="row">Opsætning</th>
+          <% columns.forEach(function (c) { %><td><%= c.setup %></td>
+          <% }) %>
+        </tr>
+        <tr>
+          <th scope="row">Inde eller ude</th>
+          <% columns.forEach(function (c) { %><td><% if (c.place) { %><%= c.place %><% } else { none(); } %></td>
+          <% }) %>
+        </tr>
+        <tr>
+          <th scope="row">Tilvalg</th>
+          <% columns.forEach(function (c) { %><td><% if (c.addons.length) { %><ul class="plain cmp-list cmp-addons"><% c.addons.forEach(function (a) { %><li><%= a.label %> <span class="cmp-addon-price"><%= a.price %><% if (a.period) { %> <%= a.period %><% } %></span></li><% }) %></ul><% } else { %>Ingen tilvalg<% } %></td>
+          <% }) %>
+        </tr>
+        <tr class="cmp-row-actions">
+          <th scope="row"><span class="visually-hidden">Se pakken</span></th>
+          <% columns.forEach(function (c) { %><td><a class="btn btn-primary btn-small" href="<%= c.pkg.url %>">Se pakken<span class="visually-hidden"> – <%= c.pkg.name %></span></a></td>
+          <% }) %>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <% if (anyAmount) { %><%- include('partials/price-note', { block: true }) %><% } %>
+  <p class="cmp-after">Priserne er for pakken, som den er. Levering, opsætning og nedtagning kræver et tilbud – intet er aftalt, før du har fået tilbuddet og sagt ja.</p>
+
+  <div class="find-actions cmp-actions">
+    <a class="btn btn-ghost" href="/opsaetninger">Tilbage til alle pakker</a>
+    <a class="btn-link" href="/fest">Find pynt til min fest</a>
+  </div>
+
+  <% } else { %>
+  <section class="panel cmp-empty" aria-labelledby="cmp-empty-title">
+    <% if (only) { %>
+    <h2 id="cmp-empty-title">Vælg mindst én pakke mere</h2>
+    <p>Du har valgt <a href="<%= only.url %>"><%= only.name %></a>. Der skal to eller tre pakker til en sammenligning.</p>
+    <% if (suggestions.length) { %>
+    <ul class="tile-row cmp-suggest">
+      <% suggestions.forEach(function (s) { %><li><a class="tile" href="<%= s.url %>"><span class="tile-title">Sammenlign med <%= s.pkg.name %></span><% if (s.pkg.situation || s.pkg.summary) { %><span class="tile-text"><%= s.pkg.situation || s.pkg.summary %></span><% } %></a></li>
+      <% }) %>
+    </ul>
+    <% } %>
+    <% } else { %>
+    <h2 id="cmp-empty-title">Vælg to eller tre pakker</h2>
+    <p>Sæt flueben ved »Sammenlign« på de pakker, du vil se side om side, og tryk på »Sammenlign valgte«.</p>
+    <% } %>
+    <div class="find-actions">
+      <a class="btn btn-primary" href="/opsaetninger"><%= only ? 'Vælg mellem alle pakker' : 'Se alle pakker' %></a>
+      <a class="btn btn-ghost" href="/fest">Find pynt til min fest</a>
+    </div>
+  </section>
+  <% } %>
+</div>
+<%- include('partials/footer') %>

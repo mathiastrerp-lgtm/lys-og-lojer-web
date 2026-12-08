@@ -1,0 +1,65 @@
+<%# »Det skal du bruge« på en guide: den tilknyttede pakke med dens dele – og/eller det tilknyttede produkt.
+    Brug: include('partials/guide-need', { pkg, product, pkgThumb, productThumb, videre }).
+    pkg og product kommer fra catalog.getGuide() (en skjult eller slettet pakke eller vare er ikke med) – mindst én af dem skal være sat.
+    pkgThumb og productThumb er det lille billede ved siden af navnet, eller null (se src/routes/inspiration.js).
+    videre er guidens link videre: er det pakken selv (kind 'pakke'), er pakkens knap den grønne knap – og linket bærer antallet af borde.
+    Alle beløb har prismærket. De små billeder er pynt (alt=""): navnet står lige ved siden af. %>
+<section class="panel insp-need" id="det-skal-du-bruge" aria-labelledby="brug-title">
+  <h2 id="brug-title">Det skal du bruge</h2>
+
+  <% if (pkg) { const erVidere = videre.kind === 'pakke'; %>
+  <div class="insp-item">
+    <div class="insp-item-head">
+      <% if (pkgThumb) { %><img class="insp-item-img" src="<%= pkgThumb.url %>" alt="" width="96" height="72" loading="lazy"><% } %>
+      <div class="insp-item-body">
+        <p class="card-eyebrow">Pakke</p>
+        <h3 class="insp-item-title"><a href="<%= pkg.url %>"><%= pkg.name %></a></h3>
+      </div>
+    </div>
+    <% if (pkg.summary) { %><p class="insp-item-text"><%= pkg.summary %></p><% } %>
+    <div class="price-row">
+      <p class="price"><span class="amount"><%= pkg.priceText %></span><% if (pkg.hasPrice && pkg.included_days > 0) { %> <span class="period"><%= pkg.periodLabel %></span><% } %></p>
+      <% if (pkg.hasPrice) { %><%- include('price-note', { block: false }) %><% } %>
+    </div>
+    <% if (pkg.tables > 0) { %><p class="insp-item-meta">Dækker op til <%= plural(pkg.tables, 'bord', 'borde') %></p><% } %>
+
+    <% if (pkg.items.length) { %>
+    <h4 class="insp-parts-title">Det er med i pakken</h4>
+    <ul class="insp-parts">
+      <% pkg.items.forEach(function (i) { %>
+      <li class="insp-part">
+        <span class="insp-part-img"><% if (i.image) { %><img src="<%= i.image.url %>" alt="" width="96" height="72" loading="lazy"><% } %></span>
+        <span class="insp-part-body">
+          <%# En del, der er skjult i kataloget, er stadig med i pakken – men har ingen side at linke til. %>
+          <span class="insp-part-line"><span class="insp-qty"><%= i.quantity %> ×</span> <% if (i.active) { %><a class="insp-part-name" href="<%= i.url %>"><%= i.name %></a><% } else { %><span class="insp-part-name"><%= i.name %></span><% } %></span>
+          <% if (i.dimensions) { %><span class="insp-part-meta"><%= i.dimensions %></span><% } %>
+        </span>
+      </li>
+      <% }) %>
+    </ul>
+    <% } %>
+
+    <p class="insp-item-action"><a class="btn <%= erVidere ? 'btn-primary insp-videre' : 'btn-ghost' %> btn-block" href="<%= erVidere ? videre.href : pkg.url %>"><%= erVidere ? videre.label : 'Se pakken' %></a></p>
+    <% if (erVidere && videre.tables) { %><p class="insp-item-hint">Har du et andet antal borde? <a href="/fest">Find pynt til min fest</a></p><% } %>
+  </div>
+  <% } %>
+
+  <% if (product) { %>
+  <div class="insp-item">
+    <div class="insp-item-head">
+      <% if (productThumb) { %><img class="insp-item-img" src="<%= productThumb.url %>" alt="" width="96" height="72" loading="lazy"><% } %>
+      <div class="insp-item-body">
+        <p class="card-eyebrow">Lej enkeltvis</p>
+        <h3 class="insp-item-title"><a href="<%= product.url %>"><%= product.name %></a></h3>
+      </div>
+    </div>
+    <% if (product.summary) { %><p class="insp-item-text"><%= product.summary %></p><% } %>
+    <div class="price-row">
+      <p class="price"><span class="amount"><%= product.priceText %></span><% if (product.hasPrice && product.included_days > 0) { %> <span class="period"><%= product.periodLabel %></span><% } %></p>
+      <% if (product.hasPrice) { %><%- include('price-note', { block: false }) %><% } %>
+    </div>
+    <% if (product.dimensions) { %><p class="insp-item-meta"><span class="insp-item-label">Mål:</span> <%= product.dimensions %></p><% } %>
+    <p class="insp-item-action"><a class="btn btn-ghost btn-block" href="<%= product.url %>">Se varen</a></p>
+  </div>
+  <% } %>
+</section>

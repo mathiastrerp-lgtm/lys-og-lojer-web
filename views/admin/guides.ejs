@@ -1,0 +1,27 @@
+<%- include('_head') %>
+<%# Guides under »Inspiration« (designbeskrivelsens afsnit 9): alle guides – også de skjulte – med det, de hører til.
+    En tabel på store skærme; på små skærme bliver hver række til et kort (se .table-stack i site.css) med ledeteksten fra data-label foran.
+    Stilen til det, der kun findes her, står i afsnit 4 i inspiration.css. %>
+<div class="section-head"><h1>Inspiration</h1><a class="btn btn-primary" href="/admin/inspiration/ny">Opret guide</a></div>
+<p class="insp-admin-intro">Guides er korte vejledninger, der viser trin for trin, hvordan pynten bruges. De står på siden <a href="/inspiration" target="_blank" rel="noopener">Inspiration ↗</a> i den rækkefølge, du vælger her – og de tre første vises også på forsiden.</p>
+
+<% if (guides.length) { %>
+<div class="table-scroll table-stack insp-admin-list" role="region" aria-label="Guides" tabindex="0"><table class="table">
+  <thead><tr><th><span class="visually-hidden">Billede</span></th><th>Titel</th><th>Hører til</th><th class="num">Trin</th><th class="num">Rækkefølge</th><th>Synlig</th><th>Hjemmeside</th></tr></thead>
+  <tbody><% guides.forEach(function (g) { %>
+    <tr><td><% if (g.image) { %><img class="thumb" src="<%= g.image.url %>" alt=""><% } %></td>
+      <td><a href="/admin/inspiration/<%= g.id %>"><strong><%= g.title %></strong></a><br><span class="small muted insp-admin-address">/inspiration/<%= g.slug %></span></td>
+      <td class="small" data-label="Hører til"><% if (g.linked.length) { g.linked.forEach(function (l, n) { %><% if (n) { %><br><% } %><%= l.kind %>: <%= l.name %><% if (l.hidden) { %> <span class="muted">(skjult)</span><% } %><% }) } else { %><span class="muted">Ingen pakke eller produkt</span><% } %></td>
+      <td class="num" data-label="Trin"><%= g.stepList.length %></td>
+      <td class="num" data-label="Rækkefølge"><%= g.sort %></td>
+      <td data-label="Synlig"><%= g.active ? 'Ja' : 'Skjult' %></td>
+      <td data-label="Hjemmeside"><% if (g.active) { %><a href="<%= g.url %>" target="_blank" rel="noopener" aria-label="Se guiden »<%= g.title %>« på hjemmesiden">Se guiden ↗</a><% } else { %><span class="muted">Vises ikke</span><% } %></td></tr>
+  <% }) %></tbody>
+</table></div>
+<% } else { %>
+<div class="empty">
+  <p class="lead">Der er ingen guides endnu.</p>
+  <p><a class="btn btn-primary" href="/admin/inspiration/ny">Opret den første guide</a></p>
+</div>
+<% } %>
+<%- include('_foot') %>

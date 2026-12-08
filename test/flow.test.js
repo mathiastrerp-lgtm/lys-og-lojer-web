@@ -168,7 +168,9 @@ describe('færdige opsætninger', () => {
     // 10 dage: pakken 325 + 3 × 20 = 385
     const dated = await agent.get('/opsaetninger/sommerfest-lille-have?fra=2026-12-01&til=2026-12-10').expect(200);
     assert.match(dated.text, /385 kr\. for 10 dage/);
-    assert.match(dated.text, /Ledig i hele perioden/);
+    // Ledigheden er en uforpligtende besked (designbeskrivelsens afsnit 7.1): »Ser ledig ud«, ikke »Ledig i hele perioden«.
+    assert.match(dated.text, /<strong>Ser ledig ud i perioden\.<\/strong> Vi tjekker dato, lager og bemanding, før du får et tilbud\./);
+    assert.doesNotMatch(dated.text, /Ledig i hele perioden/);
 
     const bad = await agent.get('/opsaetninger/sommerfest-lille-have?fra=2026-11-01&til=2026-11-05').expect(200);
     assert.match(bad.text, /Lejen kan tidligst starte/);
@@ -181,8 +183,10 @@ describe('færdige opsætninger', () => {
     await other.post('/forespoergsel/send').type('form').send({ _csrf: t, name: 'X', email: 'x@eksempel.dk', phone: '12345678', accept: '1' }).expect(302);
     inquiries.changeStatus(db, 1, 'bekraeftet');
     const busy = await agent.get('/opsaetninger/sommerfest-lille-have?fra=2026-12-01&til=2026-12-10').expect(200);
-    assert.match(busy.text, /Lyskæde 20 m med store pærer er optaget/);
-    assert.match(busy.text, /Optaget i perioden/); // tilvalget med ekstra lyskæde
+    // Siden tæller ikke lageret op og spærrer ingenting: den siger, at det ser optaget ud – og knappen virker stadig.
+    assert.match(busy.text, /<strong>Ser optaget ud i perioden\.<\/strong> Du kan stadig sende en forespørgsel – så foreslår vi et alternativ\./);
+    assert.match(busy.text, /Ser optaget ud i perioden – du kan stadig vælge det/); // tilvalget med ekstra lyskæde
+    assert.doesNotMatch(busy.text, /er optaget\.|Kun \d+ ledig|<button\b[^>]*\sdisabled|<input\b[^>]*\sdisabled/);
   });
 
   // Genvejen direkte til oversigten er fjernet i version 3: kunden sendes altid til trin 1 (postnummer mangler altid).

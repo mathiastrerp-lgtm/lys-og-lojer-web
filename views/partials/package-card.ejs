@@ -3,6 +3,8 @@
     cardEyebrow (en lille linje over navnet, fx gruppen »Bryllup«),
     cardCompact: true (lille kort uden tekstlinje og uden prismærke – så skal rækken af kort have ét fælles prismærke:
     include('partials/price-note', { block: true })).
+    cardCompare: 'formens-id' (pakkelisten): en afkrydsning »Sammenlign« nederst på kortet, som hører til GET-formularen med det id
+    (name="p", værdi = pakkens adresse). Den ligger over kortets link (.card-extra), så et tryk sætter fluebenet og ikke åbner pakken.
     Har siden en altOnce (forsiden), er billedet kun beskrevet første gang, filen vises – en gentagelse er ren pynt med alt="". %>
 <% const H = locals.cardHeading === 'h2' ? 'h2' : 'h3'; const compact = !!locals.cardCompact; const line = pk.situation || pk.summary; %>
 <article class="card card-package<%= compact ? ' card-compact' : '' %>">
@@ -18,4 +20,7 @@
       <% if (pk.hasPrice && !compact) { %><%- include('price-note', { block: false }) %><% } %>
     </div>
   </div>
+  <% if (locals.cardCompare) { %>
+  <label class="card-extra cmp-check"><input type="checkbox" name="p" value="<%= pk.slug %>" form="<%= cardCompare %>" id="sammenlign-<%= pk.slug %>"> Sammenlign<span class="visually-hidden"> <%= pk.name %></span></label>
+  <% } %>
 </article>

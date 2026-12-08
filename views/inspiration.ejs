@@ -1,0 +1,32 @@
+<%- include('partials/header') %>
+<%# Inspiration: listen med guides (designbeskrivelsens afsnit 10.4). Guides oprettes og rettes i Admin → Inspiration.
+    Har ejeren skjult alle guides, er siden stadig en venlig side med veje videre. %>
+<div class="wrap page-end">
+  <header class="page-head">
+    <h1>Inspiration</h1>
+    <% if (guides.length) { %><p>Korte guides, der viser trin for trin, hvordan du vælger, placerer og stiller pynten op – og hvad du skal bruge.</p><% } %>
+  </header>
+
+  <% if (guides.length) { %>
+  <div class="insp-cards<%= guides.length < 3 ? ` insp-cards-${guides.length}` : '' %>">
+    <% guides.forEach(function (g) { %><%- include('partials/guide-card', { g, cardHeading: 'h2', cardNote: g.stepList.length ? `${g.stepList.length} trin` : '' }) %>
+    <% }) %>
+  </div>
+  <% } else { %>
+  <div class="empty insp-empty">
+    <p class="lead">Der er ingen guides at læse lige nu.</p>
+    <p>Du kan stadig finde pynten herunder – og er du i tvivl om noget, så <a href="/kontakt">skriv til os</a>.</p>
+  </div>
+  <% } %>
+
+  <%# Veje videre: fra at læse til at finde pynten. %>
+  <section class="insp-onward" aria-labelledby="videre-title">
+    <h2 id="videre-title"><%= guides.length ? 'Klar til at finde pynten?' : 'Find pynten her' %></h2>
+    <ul class="tile-row tile-row-3">
+      <li><a class="tile" href="/fest"><span class="tile-title">Find pynt til min fest</span> <span class="tile-text">Svar på et par spørgsmål, og se de pakker, der passer</span></a></li>
+      <li><a class="tile" href="/opsaetninger"><span class="tile-title">Se alle pakker</span> <span class="tile-text">Færdige opsætninger – se, hvad der er med</span></a></li>
+      <li><a class="tile" href="/erhverv"><span class="tile-title">Løsninger til erhverv</span> <span class="tile-text">En enkelt sæson eller en aftale med flere skift om året</span></a></li>
+    </ul>
+  </section>
+</div>
+<%- include('partials/footer') %>

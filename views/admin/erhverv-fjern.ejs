@@ -1,0 +1,32 @@
+<%- include('_head') %>
+<%# Spørgsmålet, før et billede fjernes fra erhvervssidens galleri – på sin egen side, så det virker uden JavaScript.
+    Selve fjernelsen sker med POST og feltet bekraeft=1 (src/routes/admin-erhverv.js). Stilen står i afsnit 7 i public/css/erhverv.css. %>
+<p><a class="btn-link" href="<%= place.url %>">← Tilbage til <%= place.title %></a></p>
+<h1>Vil du fjerne billedet?</h1>
+<section class="admin-card erh-adm-bekraeft" aria-labelledby="fjern-title">
+  <div class="erh-adm-bekraeft-top">
+    <div class="media media-4x3 erh-adm-billede erh-adm-bekraeft-billede"><img src="<%= place.image.url %>" alt="<%= place.image.alt %>" width="120" height="90"><%- include('../partials/inspiration-mark', { image: place.image }) %></div>
+    <div>
+      <h2 id="fjern-title"><%= place.title %></h2>
+      <% if (place.caption) { %><p class="small muted"><%= place.caption %></p><% } %>
+    </div>
+  </div>
+  <ul>
+    <li>Pladsen bliver tom og vises ikke på erhvervssiden, før den får et nyt billede.</li>
+    <li>Billedbeskrivelsen og billedteksten fjernes sammen med billedet.</li>
+    <% if (place.seed) { %>
+    <li>Billedet er en tegning fra demo-indholdet. Den kan ikke vælges igen her i administrationen – pladsen skal have et billede, du selv uploader.</li>
+    <% } else { %>
+    <li>Billedfilen slettes og kan ikke hentes frem igen.</li>
+    <% } %>
+    <% if (place.package) { %><li>Opsætningen »<%= place.package.name %>« bliver ikke slettet og er stadig knyttet til pladsen.</li><% } %>
+  </ul>
+  <p>Vil du bare skifte billedet, så behold det, og vælg et nyt billede på pladsen i stedet.</p>
+  <form class="form-actions" method="post" action="<%= place.url %>/fjern" novalidate>
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <input type="hidden" name="bekraeft" value="1">
+    <button class="btn btn-danger" type="submit">Ja, fjern billedet</button>
+    <a class="btn btn-ghost" href="<%= place.url %>">Nej, behold billedet</a>
+  </form>
+</section>
+<%- include('_foot') %>

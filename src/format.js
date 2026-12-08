@@ -57,9 +57,26 @@ function weekdayDate(str) {
   return d ? weekdayFmt.format(d) : '';
 }
 
+// En lejeperiode skrevet ud: »7. maj 2027 – 9. maj 2027«. En periode på én dag er bare datoen: »7. maj 2027«.
 function period(start, end) {
   if (!start || !end) return '';
+  if (start === end) return longDate(start);
   return `${longDate(start)} – ${longDate(end)}`;
+}
+
+// Mål med bredden først, når den kendes – det er den, kunden skal bruge for at se, om tingen kan være der:
+// »Højde 150 cm · bredde 60 cm« → »Bredde 60 cm · højde 150 cm«.
+// Bredden flyttes kun, når den står som et rent mål. I »Højde 220 cm · bredde 160 cm pr. bue« hører »pr. bue« til begge mål,
+// så den tekst bliver stående, som den er.
+const WIDTH_RE = /^bredde\s+(ca\.\s+)?\d+(,\d+)?(\s*[–-]\s*\d+(,\d+)?)?\s*(mm|cm|m)$/i;
+function widthFirst(dimensions) {
+  const text = String(dimensions ?? '').trim();
+  const parts = text.split(/\s+·\s+/);
+  const at = parts.findIndex((part) => WIDTH_RE.test(part));
+  if (at <= 0) return text;
+  const [width] = parts.splice(at, 1);
+  const first = parts[0].charAt(0).toLowerCase() + parts[0].slice(1);
+  return [width.charAt(0).toUpperCase() + width.slice(1), first, ...parts.slice(1)].join(' · ');
 }
 
 // SQLite datetime('now') er UTC: vis i dansk tid.
@@ -86,5 +103,5 @@ function plural(n, one, many) {
 }
 
 module.exports = {
-  kr, parseDate, isoDate, today, addDays, rentalDays, longDate, shortDate, weekdayDate, period, timestamp, slugify, plural,
+  kr, parseDate, isoDate, today, addDays, rentalDays, longDate, shortDate, weekdayDate, period, widthFirst, timestamp, slugify, plural,
 };

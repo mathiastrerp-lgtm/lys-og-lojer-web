@@ -552,7 +552,10 @@ describe('datamodel (migration)', () => {
       }
       for (const table of ['package_occasions', 'inspiration_images', 'guides', 'showcase']) assert.ok(Object.keys(columns(db, table)).length, `${table} mangler`);
       assert.deepEqual(Object.keys(columns(db, 'guides')), ['id', 'slug', 'title', 'summary', 'image_url', 'image_alt', 'steps', 'package_id', 'product_id', 'active', 'sort']);
-      assert.deepEqual(Object.keys(columns(db, 'showcase')), ['id', 'area', 'season', 'image_url', 'caption', 'package_id']);
+      // image_alt er kommet til med administrationen af galleriet: billedets egen beskrivelse (tom = laves af sted, sæson og billedtekst)
+      assert.deepEqual(Object.keys(columns(db, 'showcase')), ['id', 'area', 'season', 'image_url', 'caption', 'package_id', 'image_alt']);
+      assert.equal(columns(db, 'showcase').image_alt.dflt_value, "''");
+      assert.equal(columns(db, 'showcase').image_alt.notnull, 1);
       // Migrationen kan køre igen på den samme fil uden fejl
       if (fixture) { db.close(); openDb(file).close(); }
     });

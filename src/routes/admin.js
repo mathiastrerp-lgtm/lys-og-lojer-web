@@ -109,7 +109,12 @@ module.exports = function adminRoutes() {
         filename: (rq, file, cb) => cb(null, `${Date.now()}-${crypto.randomBytes(5).toString('hex')}${IMAGE_TYPES[file.mimetype]}`),
       }),
       limits: { fileSize: 8 * 1024 * 1024, files: 12 },
-      fileFilter: (rq, file, cb) => cb(null, !!IMAGE_TYPES[file.mimetype]),
+      // En fil af en anden type gemmes ikke. Feltets navn huskes i req.rejectedFiles, så en formular kan sige det ved feltet.
+      fileFilter: (rq, file, cb) => {
+        const ok = !!IMAGE_TYPES[file.mimetype];
+        if (!ok) (rq.rejectedFiles = rq.rejectedFiles || []).push(file.fieldname);
+        cb(null, ok);
+      },
     }).any()(req, res, (err) => {
       if (err) return next(err);
       const seen = new Map();

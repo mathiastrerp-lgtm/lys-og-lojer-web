@@ -1,0 +1,89 @@
+<%- include('_head') %>
+<%# Én plads i erhvervssidens galleri (designbeskrivelsens afsnit 9): billedet, billedbeskrivelsen, billedteksten, den tilknyttede
+    opsætning og mærket »Inspiration«. Ruterne står i src/routes/admin-erhverv.js, stilen i afsnit 7 i public/css/erhverv.css.
+
+    Formularen har novalidate: fejl kommer fra serveren på dansk og står ved feltet (aria-describedby) og i oversigten øverst.
+    Det første felt med en fejl får fokus (autofocus), så man lander dér, hvor der skal rettes – også uden JavaScript. %>
+<%
+  // Egenskaberne til et felt: hvad der beskriver det (fejlen og hjælpeteksten), og – ved en fejl – aria-invalid.
+  let fokusFri = true;
+  const felt = function (name) {
+    const ids = [];
+    if (errors[name]) ids.push(name + '-fejl');
+    ids.push(name + '-hint');
+    let out = ' aria-describedby="' + ids.join(' ') + '"';
+    if (errors[name]) {
+      out += ' aria-invalid="true"';
+      if (fokusFri) { fokusFri = false; out += ' autofocus'; }
+    }
+    return out;
+  };
+  const harFejl = function (name) { return errors[name] ? ' has-error' : ''; };
+%>
+<p><a class="btn-link" href="/admin/erhverv">← Erhvervsgalleriet</a></p>
+<div class="section-head"><h1><%= place.title %></h1><a class="more-link" href="/erhverv" target="_blank" rel="noopener">Se erhvervssiden ↗</a></div>
+<p class="erh-adm-intro">Pladsen i galleriet »Samme sted – fire sæsoner« for stedet »<%= place.areaName %>« i sæsonen »<%= place.seasonName %>«. Brug det samme sted i alle fire sæsoner – helst set fra samme vinkel – så det kun er pynten og årstiden, der skifter.</p>
+<% if (errorList.length) { %>
+<div class="error-summary" role="alert">
+  <h2>Pladsen blev ikke gemt. Ret felterne, og prøv igen.</h2>
+  <ul><% errorList.forEach(function (f) { %><li><a href="#<%= f.id %>"><%= f.label %>: <%= f.text %></a></li><% }) %></ul>
+</div>
+<% } %>
+<form class="erh-adm-form" method="post" enctype="multipart/form-data" action="<%= place.url %>" novalidate>
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <div class="admin-grid">
+    <div>
+      <section class="admin-card">
+        <h2>Billede</h2>
+        <% if (place.image) { %>
+          <div class="media media-4x3 erh-adm-stort"><img src="<%= place.image.url %>" alt="<%= place.image.alt %>" width="800" height="600"><%- include('../partials/inspiration-mark', { image: place.image }) %></div>
+          <% if (place.seed) { %><p class="small muted">Billedet er en tegning fra demo-indholdet. Den er altid mærket »Inspiration« og bliver ikke slettet, når du skifter billede.</p><% } %>
+        <% } else { %>
+          <p class="erh-adm-tom erh-adm-tom-stor">Intet billede endnu</p>
+        <% } %>
+        <div class="field<%= harFejl('image') %>"><label for="image"><%= place.image ? 'Nyt billede (erstatter det nuværende)' : 'Vælg et billede' %></label>
+          <input type="file" id="image" name="image" accept="image/jpeg,image/png,image/webp"<%- felt('image') %>>
+          <%- include('../partials/err', { errors, name: 'image' }) %>
+          <p class="hint" id="image-hint">JPG, PNG eller WebP, højst 8 MB. Billedet vises liggende i formatet 4:3 og beskæres, hvis det har et andet format.</p></div>
+        <div class="field<%= harFejl('image_alt') %>"><label for="image_alt">Billedbeskrivelse</label>
+          <input type="text" id="image_alt" name="image_alt" value="<%= values.image_alt %>" autocomplete="off"<%- felt('image_alt') %>>
+          <%- include('../partials/err', { errors, name: 'image_alt' }) %>
+          <p class="hint" id="image_alt-hint">Beskriv kort, hvad billedet viser – til dem, der ikke kan se det.<% if (place.seed) { %> Står feltet tomt ved tegningen, bruges »<%= place.autoAlt %>« og billedteksten. Et billede, du selv uploader, skal have sin egen beskrivelse.<% } else if (place.image) { %> Skriv en ny beskrivelse, når du skifter billede.<% } %> Højst <%= limits.image_alt %> tegn.</p></div>
+        <label class="check"><input type="checkbox" name="inspiration" value="1" <%= values.inspiration ? 'checked' : '' %>><span>Mærk som inspiration (ikke vores eget foto af opsætningen)</span></label>
+        <p class="small muted">Gælder et billede, du selv har uploadet. Med flueben får billedet mærket »Inspiration« på erhvervssiden.</p>
+      </section>
+    </div>
+
+    <div>
+      <section class="admin-card">
+        <h2>Tekst under billedet</h2>
+        <div class="field<%= harFejl('caption') %>"><label for="caption">Billedtekst</label>
+          <textarea class="erh-adm-kort-felt" id="caption" name="caption" rows="3"<%- felt('caption') %>><%= values.caption %></textarea>
+          <%- include('../partials/err', { errors, name: 'caption' }) %>
+          <p class="hint" id="caption-hint">Én linje om pynten på billedet, fx »Plantekummer med påskeliljer og en krans på døren«. Højst <%= limits.caption %> tegn.</p></div>
+      </section>
+
+      <section class="admin-card">
+        <h2>Opsætning bag billedet</h2>
+        <div class="field<%= harFejl('package_id') %>"><label for="package_id">Tilknyttet opsætning</label>
+          <select id="package_id" name="package_id"<%- felt('package_id') %>>
+            <option value="">Ingen opsætning</option>
+            <% groups.forEach(function (g) { %>
+            <optgroup label="<%= g.label %>">
+              <% g.packages.forEach(function (p) { %><option value="<%= p.id %>" <%= values.package_id === String(p.id) ? 'selected' : '' %>><%= p.name %><%= p.active ? '' : ' (skjult)' %></option>
+              <% }) %>
+            </optgroup>
+            <% }) %>
+          </select>
+          <%- include('../partials/err', { errors, name: 'package_id' }) %>
+          <p class="hint" id="package_id-hint">Med en opsætning får billedet linket »Se opsætningen« på erhvervssiden. Uden en opsætning – eller med en, der er skjult – står der »Få et forslag« i stedet.<% if (place.area === 'indgang') { %> Caféindgangens opsætning i den aktuelle sæson er også den erhvervsopsætning, forsiden viser.<% } %></p></div>
+      </section>
+
+      <button class="btn btn-primary btn-block" type="submit"><%= place.image ? 'Gem' : 'Gem billedet' %></button>
+    </div>
+  </div>
+</form>
+<% if (place.image) { %>
+<p class="erh-adm-fjern"><a class="btn btn-danger btn-small" href="<%= place.url %>/fjern">Fjern billedet</a> <span class="small muted">Du bliver spurgt, før billedet fjernes.</span></p>
+<% } %>
+<%- include('_foot') %>

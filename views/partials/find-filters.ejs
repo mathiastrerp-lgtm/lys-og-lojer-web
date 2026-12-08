@@ -1,0 +1,27 @@
+<%# Filtrene på en liste (/pynt og /opsaetninger – designbeskrivelsens afsnit 6.1): rækker af chips, der er almindelige links.
+    Brug: include('partials/find-filters', { filterRows, filterLabel }) – rækkerne laves i src/routes/katalog.js.
+    Den valgte chip har aria-current="true" og fører til listen uden valget, så den kan slås fra igen.
+    Alle links ender på #filtre, så man efter et valg lander ved filtrene og ikke øverst på siden.
+    Under 700 px ruller hver række vandret inde i sig selv (.chip-row-scroll); public/js/find.js ruller den valgte chip frem. %>
+<nav class="filters" id="filtre" aria-label="<%= filterLabel %>">
+  <% filterRows.forEach(function (row) { %>
+  <div class="flt-row" data-filter="<%= row.id %>">
+    <p class="filter-label" id="filter-<%= row.id %>"><%= row.label %></p>
+    <div class="flt-chips">
+      <ul class="chip-row chip-row-scroll" aria-labelledby="filter-<%= row.id %>" data-chip-row>
+        <% row.chips.forEach(function (c) { %><li><a class="chip" href="<%= c.href %>"<%- c.current ? ' aria-current="true"' : '' %>><%= c.label %><% if (c.removes) { %><span class="visually-hidden"> – valgt. Vælg igen for at slå filtret fra</span><% } %></a></li>
+        <% }) %>
+      </ul>
+      <% if (row.sub) { %>
+      <div class="flt-sub" data-filter="<%= row.sub.id %>">
+        <p class="filter-label" id="filter-<%= row.sub.id %>"><%= row.sub.label %><span class="visually-hidden"> <%= row.sub.hiddenLabel %></span></p>
+        <ul class="chip-row chip-row-scroll" aria-labelledby="filter-<%= row.sub.id %>" data-chip-row>
+          <% row.sub.chips.forEach(function (c) { %><li><a class="chip" href="<%= c.href %>"<%- c.current ? ' aria-current="true"' : '' %>><%= c.label %><% if (c.removes) { %><span class="visually-hidden"> – valgt. Vælg igen for at slå filtret fra</span><% } %></a></li>
+          <% }) %>
+        </ul>
+      </div>
+      <% } %>
+    </div>
+  </div>
+  <% }) %>
+</nav>

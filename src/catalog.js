@@ -561,8 +561,9 @@ function decorateShowcase(db, rows) {
   for (const r of rows) {
     r.areaName = AREAS[r.area];
     r.seasonName = SEASONS[r.season];
-    // Billedbeskrivelsen: »<område> <sæson>: <billedtekst>«, fx »Caféindgang om foråret: Plantekummer …«
-    r.alt = [`${r.areaName} ${SEASON_PHRASES[r.season]}`, r.caption].filter(Boolean).join(': ');
+    // Billedbeskrivelsen: den, der er skrevet til billedet i admin (image_alt). Er den tom, laves den af stedet, sæsonen
+    // og billedteksten: »<område> <sæson>: <billedtekst>«, fx »Caféindgang om foråret: Plantekummer …«
+    r.alt = text(r.image_alt).trim() || [`${r.areaName} ${SEASON_PHRASES[r.season]}`, r.caption].filter(Boolean).join(': ');
     r.inspiration = inspiration(r.image_url);
     r.package = packages.find((p) => p.id === r.package_id) || null; // opsætningen bag billedet, hvis den findes og er aktiv
   }

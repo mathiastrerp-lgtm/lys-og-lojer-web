@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="/css/inspiration.css">
   <script src="/js/early.js"></script>
   <script src="/js/site.js" defer></script>
+  <script src="/js/search.js" defer></script>
   <%# En side kan bede om sit eget script: res.render(side, { scripts: ['/js/navn.js'] }) %>
   <% (locals.scripts || []).forEach(function (src) { %><script src="<%= src %>" defer></script>
   <% }) %>

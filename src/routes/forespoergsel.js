@@ -53,7 +53,9 @@ module.exports = function forespoergselRoutes() {
     return true;
   }
 
-  const BACK_RE = /^\/opsaetninger\/[a-z0-9-]+(\?fra=\d{4}-\d{2}-\d{2}&til=\d{4}-\d{2}-\d{2})?$/;
+  // Tilbage til pakkesiden efter »Lej kun denne«: pakkens egen adresse, evt. med perioden og pakkefinderens valg (borde, anledning, sted).
+  const BACK_PARAM = '(?:fra=\\d{4}-\\d{2}-\\d{2}|til=\\d{4}-\\d{2}-\\d{2}|borde=\\d{1,2}|anledning=[a-z0-9-]{1,40}|sted=(?:inde|ude))';
+  const BACK_RE = new RegExp(`^/opsaetninger/[a-z0-9-]+(?:\\?${BACK_PARAM}(?:&${BACK_PARAM})*)?$`);
 
   // En enkelt vare eller pakke – fra produktsiden, »Lej kun denne« og søgeresultater.
   r.post('/forespoergsel/tilfoej', verifyCsrf, (req, res) => {

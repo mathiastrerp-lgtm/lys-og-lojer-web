@@ -1,2 +1,263 @@
 /* Erhvervssiden (/erhverv) og administrationen af galleriet (designbeskrivelsens afsnit 10.1 og 9).
-   Fælles komponenter og farver står i site.css. */
+   Fælles komponenter og farver står i site.css. Klasserne her begynder med erh-.
+
+   AFSNIT
+    1. Toppen                         .erh-hero (bygger på forsidens .hero og .hero-grid)
+    2. Galleriet uden script          .erh-galleri > .erh-sted > .erh-raekke > .erh-billede – alle billeder i rækker pr. sted
+    3. Galleriet som vælger           .erh-vaelger: .erh-steder (sted), .erh-scene (det store billede),
+                                      .erh-saesoner > .erh-thumb (sæson) og .erh-om (billedtekst og link) – bygges af public/js/erhverv.js
+    4. Sammenligningen                table.erh-tabel (+ .erh-pris, .erh-beloeb, .erh-enhed, .erh-tabel-note)
+    5. Formularen #forslag            .erh-forslag-grid > .erh-forslag-intro, .erh-form-panel, .erh-forslag-trin
+                                      .erh-form (+ .erh-valg-2, .erh-valg-3, .erh-send)
+    6. Lej en enkelt sæson            .erh-aktuel (sæsonens opsætning som et bredt kort) og .erh-pakker (resten som små kort)
+    7. Administrationen (/admin/erhverv)  klasser med erh-adm-: gitteret .erh-adm-sted > .erh-adm-raekke > .erh-adm-plads
+                                      (.erh-adm-billede eller .erh-adm-tom + .erh-adm-om), regneeksemplet .erh-adm-eksempel,
+                                      formularen til én plads (.erh-adm-stort, .erh-adm-kort-felt, .erh-adm-fjern)
+                                      og spørgsmålet, før et billede fjernes (.erh-adm-bekraeft)
+   ========================================================================== */
+
+
+/* ==========================================================================
+   1. Toppen
+   ========================================================================== */
+
+.erh-hero .eyebrow { margin-bottom: 8px; }
+/* Tegningerne har et skilt øverst (»CAFÉ«, »BUTIK«). På smalle skærme er billedet lavere end 4:3 – så beskæres der kun i bunden. */
+.erh-hero .erh-hero-media { aspect-ratio: 3 / 2; }
+.erh-hero-media img { object-position: center top; }
+@media (min-width: 860px) { .erh-hero .erh-hero-media { aspect-ratio: 4 / 3; } }
+
+
+/* ==========================================================================
+   2. Galleriet »Samme sted – fire sæsoner« uden script: alle billeder i rækker pr. sted.
+      To ved siden af hinanden på mobil, fire på brede skærme – så det samme sted kan ses året rundt på én gang.
+      Et sted med færre end fire billeder fylder bare mindre; der er ingen tomme pladser.
+   ========================================================================== */
+
+.erh-sted + .erh-sted { margin-top: 36px; }
+.erh-sted > h3 { margin-bottom: 12px; font-size: 1.3rem; }
+.erh-raekke { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; }
+@media (min-width: 900px) { .erh-raekke { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; } }
+.erh-billede { margin: 0; }
+.erh-billede figcaption { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin-top: 10px; font-size: .92rem; line-height: 1.45; color: var(--ink-soft); }
+.erh-saeson { font: 600 1.1rem/1.25 var(--display); letter-spacing: -.01em; color: var(--ink); }
+.erh-se { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; }
+
+
+/* ==========================================================================
+   3. Galleriet som vælger (public/js/erhverv.js bygger den og skjuler rækkerne ovenfor)
+      Rækkefølgen i html'en er den samme som på skærmen: sted, det store billede, sæson, billedtekst.
+      Mobil: under hinanden. Fra 900 px: billedet til venstre – valgene og billedteksten i en kolonne til højre.
+   ========================================================================== */
+
+.erh-vaelger { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.erh-label { margin: 0 0 8px; font: 800 .78rem/1.3 var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+
+/* Sted: knapperne står i én ramme og deler bredden (hver får den plads, navnet kræver, plus en lige stor del af resten –
+   så kan »Butiksvindue« stå på én linje, også på en skærm på 320 px). Den valgte er grøn med hvid tekst (aria-pressed="true"). */
+.erh-steder { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--paper); }
+.erh-steder button { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 8px 4px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink); font: 700 clamp(.8rem, 3.7vw, 1rem)/1.2 var(--body); overflow-wrap: anywhere; cursor: pointer; transition: background-color .15s, color .15s; }
+.erh-steder button:hover { background: var(--green-soft); }
+.erh-steder button[aria-pressed="true"] { background: var(--green); color: var(--paper); }
+
+/* Det store billede. */
+.erh-scene { box-shadow: var(--shadow); }
+.erh-scene img { transition: opacity .2s; }
+.erh-scene.erh-skifter img { opacity: 0; }
+
+/* Sæson: de fire små billeder af samme sted. Det valgte har en grøn ramme og et flueben ved navnet. */
+.erh-saesoner { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.erh-thumb { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink); font: 700 .92rem/1.2 var(--body); text-align: center; cursor: pointer; }
+.erh-thumb-billede { display: block; aspect-ratio: 4 / 3; overflow: hidden; border-radius: var(--radius-sm); background: var(--paper); outline: 1px solid var(--line-strong); outline-offset: -1px; }
+.erh-thumb-billede img { width: 100%; height: 100%; object-fit: cover; }
+.erh-thumb:hover .erh-thumb-billede { outline-color: var(--ink); }
+.erh-thumb[aria-pressed="true"] .erh-thumb-billede { outline: 3px solid var(--green); outline-offset: 2px; }
+.erh-thumb-navn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 24px; }
+.erh-thumb[aria-pressed="true"] .erh-thumb-navn { color: var(--green-dark); }
+.erh-thumb[aria-pressed="true"] .erh-thumb-navn::before { content: ''; flex: none; width: 10px; height: 6px; margin-top: -3px; border-left: 2.5px solid var(--green); border-bottom: 2.5px solid var(--green); transform: rotate(-45deg); }
+.erh-thumb:focus-visible { outline-offset: 6px; }
+
+/* Billedteksten til det valgte billede og linket videre. Læses op, når valget skifter (aria-live). */
+.erh-om { padding: 18px 20px 20px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--paper); }
+.erh-om-titel { margin: 0 0 6px; font: 600 1.35rem/1.2 var(--display); letter-spacing: -.01em; }
+.erh-om-tekst { margin: 0; color: var(--ink-soft); }
+.erh-om-link { margin: 14px 0 0; }
+
+@media (min-width: 900px) {
+  .erh-vaelger { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr; gap: 22px 40px; }
+  .erh-scene { grid-column: 1; grid-row: 1 / -1; align-self: start; }
+  .erh-valg, .erh-om { grid-column: 2; }
+  .erh-om { padding: 22px 24px 24px; }
+}
+
+
+/* ==========================================================================
+   4. Sammenligningen »Engangsudsmykning eller sæsonaftale?«
+      En rigtig tabel med rækkeoverskrifter. Under 700 px står rækkens overskrift over de to svar, som står side om side –
+      så kan tabellen læses uden at rulle sidelæns. (Tabellen har rollerne skrevet ud i html'en, fordi rækkerne her er et gitter.)
+   ========================================================================== */
+
+.erh-tabel { width: 100%; table-layout: fixed; border: 1px solid var(--line); border-radius: var(--radius-lg); border-collapse: separate; border-spacing: 0; background: var(--paper); overflow: hidden; }
+.erh-tabel th, .erh-tabel td { padding: 16px 22px; border-top: 1px solid var(--line); text-align: left; vertical-align: top; }
+.erh-tabel thead th, .erh-tabel thead td { border-top: 0; background: var(--sand); }
+.erh-tabel thead th { font: 600 1.25rem/1.2 var(--display); letter-spacing: -.01em; }
+.erh-tabel thead td { width: 24%; }
+.erh-tabel tbody th { font-weight: 800; }
+.erh-tabel td { color: var(--ink-soft); }
+/* Beløbet står på sin egen linje i cellen: »fra 475 kr.« og »regneeksempel: 1.795 kr. pr. måned« – med prismærket lige efter. */
+.erh-pris { display: block; margin-top: 2px; }
+.erh-enhed { white-space: nowrap; }
+.erh-beloeb { font: 600 1.2rem/1.2 var(--display); letter-spacing: -.01em; color: var(--ink); white-space: nowrap; }
+.erh-tabel .price-note { margin-left: 2px; white-space: nowrap; }
+.erh-tabel-note { max-width: 62ch; margin: 14px 0 0; font-size: .95rem; color: var(--muted); }
+
+@media (max-width: 699.98px) {
+  .erh-tabel, .erh-tabel thead, .erh-tabel tbody { display: block; }
+  .erh-tabel tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Den tomme celle over rækkeoverskrifterne fylder ikke – men er der stadig, så kolonnerne tæller ens for skærmlæsere. */
+  .erh-tabel thead td { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
+  .erh-tabel th, .erh-tabel td { width: auto; padding: 12px; }
+  /* »Engangsudsmykning« er et langt ord: skriften følger skærmens bredde, så ordet kan stå på én linje i sin halvdel. */
+  .erh-tabel thead th { font-size: clamp(.8rem, 3.7vw, 1.05rem); overflow-wrap: anywhere; }
+  .erh-tabel tbody th { grid-column: 1 / -1; width: auto; padding-bottom: 0; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .erh-tabel tbody td { padding-top: 4px; border-top: 0; }
+  .erh-tabel th + th, .erh-tabel td + td { border-left: 1px solid var(--line); }
+  .erh-tabel .price-note { white-space: normal; }
+}
+@media (max-width: 359.98px) {
+  .erh-tabel th, .erh-tabel td { padding-inline: 8px; }
+  .erh-tabel thead th { font-size: .74rem; }
+}
+
+
+/* ==========================================================================
+   5. Formularen #forslag: tekst og de tre trin til venstre, formularen i et panel til højre (under hinanden på mobil)
+   ========================================================================== */
+
+/* Rækkefølgen i html'en er overskrift, formular, de tre trin: på mobil står formularen lige under overskriften.
+   Fra 900 px står overskrift og trin i venstre kolonne og formularen i højre (trinene har ingen links, så tabulatoren springer ikke). */
+.erh-forslag-grid { display: grid; gap: 22px 56px; align-items: start; }
+.erh-forslag-intro h2 { margin-bottom: .35em; }
+.erh-forslag-intro .lead { margin: 0; }
+.erh-forslag-trin { margin-top: 10px; }
+.erh-forslag-trin .step-list { margin: 0 0 22px; }
+.erh-forslag-trin .step-list h4 { margin: 6px 0; font: 600 1.2rem/1.25 var(--display); letter-spacing: -.012em; }
+.erh-omraade { margin: 0; color: var(--ink-soft); }
+@media (min-width: 900px) {
+  .erh-forslag-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); grid-template-rows: auto 1fr; }
+  .erh-forslag-intro { grid-column: 1; grid-row: 1; }
+  .erh-form-panel { grid-column: 2; grid-row: 1 / span 2; }
+  .erh-forslag-trin { grid-column: 1; grid-row: 2; margin-top: 8px; }
+}
+
+.erh-form-panel { padding: 22px 20px 24px; }
+@media (min-width: 640px) { .erh-form-panel { padding: 28px 30px 30px; } }
+.erh-form .fieldset { margin-bottom: 26px; }
+.erh-form .fieldset > legend { margin-bottom: 6px; font-size: 1.08rem; font-weight: 800; }
+.erh-form .hint { margin: 0 0 10px; }
+.erh-form .choice-group { margin: 6px 0 0; gap: 10px; }
+.erh-form .choice { align-items: center; min-height: 52px; padding: 12px 14px; }
+.erh-form .choice input { margin: 0; }
+.erh-form .choice strong { font-weight: 700; }
+/* Sæsonerne står to og to – også på mobil. Antal områder står tre ved siden af hinanden, når der er plads. */
+.erh-form .erh-valg-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 520px) { .erh-form .erh-valg-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* Fejl ved et valg: rød ramme om valgene og teksten lige under dem. */
+.erh-form .has-error .choice { border-color: var(--danger); }
+.erh-form .has-error input { box-shadow: none; }
+.erh-form .error { margin-top: 10px; }
+.erh-send { display: grid; gap: 10px; justify-items: start; }
+.erh-send .hint { margin: 0; }
+@media (max-width: 560px) { .erh-send .btn { width: 100%; } }
+.erh-har-forslag a { font-weight: 700; }
+
+
+/* ==========================================================================
+   6. Lej en enkelt sæson: sæsonens opsætning som ét bredt kort – resten som små kort (to pr. række på mobil, fire på brede skærme)
+   ========================================================================== */
+
+.erh-aktuel { margin-bottom: 20px; }
+.erh-aktuel .card-meta { font-weight: 400; color: var(--ink-soft); }
+@media (min-width: 700px) {
+  .erh-aktuel { margin-bottom: 24px; }
+  .erh-aktuel .card { flex-direction: row; }
+  .erh-aktuel .card-img { flex: 0 0 40%; max-width: 420px; }
+  .erh-aktuel .card-body { justify-content: center; gap: 8px; padding: 24px clamp(24px, 4vw, 44px); }
+  .erh-aktuel .card-title { font-size: 1.55rem; }
+  .erh-aktuel .card-text { font-size: 1.05rem; }
+  .erh-aktuel .card .price-row { margin-top: 0; }
+}
+.erh-pakker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (min-width: 700px) { .erh-pakker { gap: 20px; } }
+@media (min-width: 900px) { .erh-pakker { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; } }
+
+
+/* ==========================================================================
+   7. Administrationen af galleriet (/admin/erhverv)
+      Gitteret er tre steder med hver fire sæsoner. Mobil: hver plads er et kort med billedet til venstre og teksten til højre.
+      Fra 620 px: to kort pr. række med billedet øverst. Fra 1000 px: stedets fire sæsoner ved siden af hinanden.
+   ========================================================================== */
+
+.erh-adm-intro { max-width: 46rem; margin: -8px 0 12px; color: var(--ink-soft); }
+.erh-adm-status { max-width: 46rem; margin: 0 0 28px; }
+
+.erh-adm-sted { margin-bottom: 32px; }
+.erh-adm-sted > h2 { margin-bottom: 12px; font-size: 1.4rem; }
+.erh-adm-raekke { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.erh-adm-plads { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 14px; align-items: start; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--paper); scroll-margin-top: 16px; }
+.erh-adm-billede { border-radius: var(--radius-sm); }
+/* På det lille billede er mærket »Inspiration« også lille – ellers dækker det billedet. */
+.erh-adm-billede > .mark-inspiration { left: 6px; top: 6px; min-height: 20px; padding: 1px 6px; font-size: .7rem; }
+/* En tom plads: en stiplet ramme i billedets format med teksten »Intet billede endnu«. */
+.erh-adm-tom { display: grid; place-items: center; aspect-ratio: 4 / 3; margin: 0; padding: 8px; border: 2px dashed var(--line-strong); border-radius: var(--radius-sm); background: var(--cream); color: var(--ink-soft); font-size: .88rem; font-weight: 700; line-height: 1.3; text-align: center; }
+.erh-adm-om { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.erh-adm-om h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; font-size: 1.2rem; }
+.erh-adm-om .tag { font-family: var(--body); letter-spacing: 0; }
+.erh-adm-tekst, .erh-adm-pakke { margin: 0; line-height: 1.45; overflow-wrap: anywhere; }
+.erh-adm-tekst { font-size: .96rem; color: var(--ink-soft); }
+.erh-adm-pakke { font-size: .9rem; }
+/* Linket kan brydes over flere linjer; luften over og under gør det til at ramme (44 px) uden at flytte linjerne. */
+.erh-adm-pakke a { padding: 12px 0; font-weight: 700; }
+.erh-adm-handling { margin: 8px 0 0; }
+
+@media (min-width: 620px) {
+  .erh-adm-raekke { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .erh-adm-plads { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 12px; }
+  .erh-adm-billede > .mark-inspiration { left: 10px; top: 10px; min-height: 24px; padding: 2px 9px; font-size: .78rem; }
+  .erh-adm-tom { font-size: 1rem; }
+  /* Knappen står nederst i kortet, så knapperne i en række står på linje. */
+  .erh-adm-om { height: 100%; }
+  .erh-adm-handling { margin-top: auto; padding-top: 10px; }
+}
+@media (min-width: 1000px) {
+  .erh-adm-raekke { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+/* Regneeksemplet: de tal, der gælder nu, og vejen til Indstillinger. */
+.erh-adm-eksempel { max-width: 760px; margin-top: 8px; }
+.erh-adm-eksempel .kv { margin: 0 0 16px; }
+.erh-adm-eksempel .kv dd { color: var(--ink); }
+.erh-adm-eksempel .form-actions { margin: 0 0 14px; }
+.erh-adm-fra { margin: 0; }
+.erh-adm-fra a { padding: 12px 0; font-weight: 700; }
+
+/* Formularen til én plads. */
+.erh-adm-form .admin-card > :last-child { margin-bottom: 0; }
+.erh-adm-stort { margin-bottom: 12px; }
+.erh-adm-tom-stor { max-width: 420px; margin-bottom: 16px; font-size: 1rem; }
+.erh-adm-kort-felt { min-height: 96px; }
+.erh-adm-fjern { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 24px 0 0; }
+
+/* Spørgsmålet, før et billede fjernes. */
+.erh-adm-bekraeft { max-width: 640px; }
+.erh-adm-bekraeft-top { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 14px; }
+.erh-adm-bekraeft-top > div { min-width: 0; }
+.erh-adm-bekraeft-top h2 { margin: 0 0 4px; overflow-wrap: break-word; }
+.erh-adm-bekraeft-top p { margin: 0; }
+.erh-adm-bekraeft-billede { flex: none; width: 120px; }
+/* Billedet er lille på alle skærme – så er mærket »Inspiration« det også. */
+.erh-adm-bekraeft-billede > .mark-inspiration { left: 6px; top: 6px; min-height: 20px; padding: 1px 6px; font-size: .7rem; }
+.erh-adm-bekraeft ul { margin: 0 0 14px; padding-left: 1.3em; }
+.erh-adm-bekraeft li + li { margin-top: 4px; }
+.erh-adm-bekraeft .form-actions { margin-top: 18px; }
+@media (max-width: 519.98px) { .erh-adm-bekraeft .form-actions .btn { width: 100%; } }

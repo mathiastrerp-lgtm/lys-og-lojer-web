@@ -622,7 +622,10 @@ describe('trin 1: datoer, postnummer og levering', () => {
 
     const ok = await step1(ctx, { ...base, start: '2026-11-22', end: '2026-11-22' }).expect(302); // tidligste dag, én dag
     assert.equal(ok.headers.location, '/forespoergsel/oversigt');
-    assert.match((await ctx.agent.get('/forespoergsel/oversigt').expect(200)).text, /22\. november 2026 – 22\. november 2026 \(1 dag\)/);
+    // En periode på én dag skrives som en enkelt dato – ikke som »fra og til« den samme dag.
+    const oneDay = (await ctx.agent.get('/forespoergsel/oversigt').expect(200)).text;
+    assert.match(oneDay, /22\. november 2026 \(1 dag\)/);
+    assert.doesNotMatch(oneDay, /22\. november 2026 – 22\. november 2026/);
   });
 
   test('»Jeg kender ikke datoen endnu« kræver en tekst på højst 120 tegn', async () => {

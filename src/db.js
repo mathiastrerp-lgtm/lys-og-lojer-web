@@ -258,6 +258,8 @@ function migrate(db) {
       UNIQUE(area, season)
     );
   `);
+  // Galleriets billeder kan få deres egen beskrivelse (alt) i admin. Er feltet tomt, laves beskrivelsen af stedet, sæsonen og billedteksten.
+  addColumn('showcase', 'image_alt', "TEXT NOT NULL DEFAULT ''");
   // Når en primær anledning slettes, bliver opsætningens første tilbageværende anledning primær
   // (laveste sort, derefter navn). Har opsætningen ingen andre, står den uden anledning.
   db.exec(`

@@ -1,2 +1,249 @@
 /* Inspiration: listen med guides, guidesiden og administrationen af guides (designbeskrivelsens afsnit 10.4 og 9).
-   Fælles komponenter og farver står i site.css. */
+   Fælles komponenter og farver står i site.css. Alle klasser her begynder med .insp-
+
+   AFSNIT
+    1. Listen med guides (/inspiration)
+    2. Guidesiden (/inspiration/<adresse>): opstilling, hoved, trin, »Det skal du bruge«, linket videre
+    3. »Flere guides« og det lave guidekort
+    4. Administration af guides (/admin/inspiration): listen, formularen og spørgsmålet før sletning
+   ========================================================================== */
+
+
+/* ==========================================================================
+   1. Listen med guides (/inspiration)
+   ========================================================================== */
+
+/* Guidekort: under hinanden på mobil, tre på række fra 700 px (som forsidens tre guides).
+   Er der kun én eller to guides, bliver kortene ikke bredere af den grund. */
+.insp-cards { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 700px) { .insp-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; } }
+@media (min-width: 1000px) { .insp-cards { gap: 24px; } }
+@media (min-width: 560px) { .insp-cards-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; max-width: 800px; } }
+.insp-cards-1 { grid-template-columns: minmax(0, 1fr); max-width: 400px; }
+/* Linjen nederst på kortet (»5 trin«) står i bunden, så den flugter fra kort til kort. */
+.insp-cards .card-meta { margin-top: auto; padding-top: 8px; font-size: .88rem; color: var(--muted); }
+
+.insp-empty { padding: 36px 24px; }
+.insp-empty .lead { margin-bottom: .4em; color: var(--ink); }
+
+/* Veje videre under kortene. */
+.insp-onward { margin-top: clamp(40px, 6vw, 64px); padding-top: clamp(28px, 4vw, 40px); border-top: 1px solid var(--line); }
+.insp-onward h2 { margin-bottom: .7em; }
+
+
+/* ==========================================================================
+   2. Guidesiden (/inspiration/<adresse>)
+   ========================================================================== */
+
+/* Brødkrummer. På smalle skærme ville guidens navn stå på sin egen linje lige over billedet – og igen i overskriften.
+   Dér vises kun vejen tilbage (»‹ Inspiration«); navnet står der stadig for den, der får siden læst op. */
+@media (max-width: 559.98px) {
+  .insp-crumbs li:first-child::before { content: '‹'; margin-right: 6px; color: var(--muted); }
+  .insp-crumbs li:first-child::after { content: none; }
+  .insp-crumbs li:last-child { position: absolute; width: 1px; height: 1px; min-height: 0; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+}
+
+/* Opstilling. På mobil står alt under hinanden i den rækkefølge, det står i html'en:
+   billede, overskrift og intro, trin, »Det skal du bruge« og linket videre.
+   Fra 760 px står overskriften til venstre og billedet til højre. Fra 960 px står »Det skal du bruge« ved siden af trinene. */
+.insp-guide { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; padding-top: 6px; }
+/* Billedet vises helt (4:3), så det, guiden peger på – fx de otte borde – kan ses. */
+.insp-figure { aspect-ratio: 4 / 3; }
+
+.insp-head .eyebrow { margin-bottom: 8px; }
+/* Overskriften er lidt mindre end sidens almindelige h1 på de smalleste skærme, så et langt ord som »konfirmationsborde«
+   kan stå på én linje – og skulle et ord alligevel være for langt, deles det frem for at stikke ud. */
+.insp-head h1 { margin-bottom: .35em; font-size: clamp(1.7rem, 1.1rem + 3vw, 2.75rem); overflow-wrap: break-word; }
+.insp-intro { max-width: 34em; margin: 0; font-size: 1.15rem; line-height: 1.55; color: var(--ink-soft); }
+.insp-uses { margin: 14px 0 0; color: var(--ink-soft); }
+/* Linket står i en sætning; luften over og under gør det nemt at ramme (mindst 44 px højt). */
+.insp-uses a, .insp-item-hint a { padding-block: 13px; font-weight: 700; }
+
+/* Trinene: en rigtig nummereret liste, der bygger på den fælles .step-list (tallet i en cirkel).
+   Her er trinene læsetekst: mørk tekst, lidt mere luft og en tynd streg, der binder trinene sammen. */
+.insp-how > h2 { margin-bottom: .9em; }
+.insp-steps { gap: 0; }
+.insp-steps > li { padding-bottom: 30px; }
+.insp-steps > li:last-child { padding-bottom: 0; }
+.insp-steps > li::after { content: ''; position: absolute; left: 19px; top: 48px; bottom: 8px; width: 2px; border-radius: 1px; background: var(--line); }
+.insp-steps > li:last-child::after { display: none; }
+.insp-steps h3 { font-size: 1.25rem; line-height: 1.3; overflow-wrap: break-word; }
+.insp-steps p { max-width: 60ch; color: var(--ink); line-height: 1.65; overflow-wrap: break-word; }
+
+/* »Det skal du bruge«: en hvid flade (.panel) med pakken og dens dele – og/eller varen. */
+.insp-need > h2 { margin-bottom: 14px; }
+.insp-item + .insp-item { margin-top: 22px; padding-top: 22px; border-top: 1px solid var(--line); }
+.insp-item-head { display: flex; align-items: flex-start; gap: 14px; }
+.insp-item-img { flex: none; width: 96px; height: auto; aspect-ratio: 4 / 3; margin: 2px 0 10px; border-radius: var(--radius-sm); background: var(--sand); object-fit: cover; }
+.insp-item-body { min-width: 0; }
+.insp-item-title { margin: 0; font-size: 1.25rem; line-height: 1.25; overflow-wrap: anywhere; }
+.insp-item-title a { display: inline-flex; align-items: center; min-height: 44px; }
+.insp-item-text { margin: 0 0 10px; color: var(--ink-soft); line-height: 1.5; }
+.insp-item-meta { margin: 8px 0 0; font-size: .95rem; color: var(--ink-soft); }
+.insp-item-label { font-weight: 700; color: var(--ink); }
+/* På de smalleste skærme er billedet og navnet lidt mindre, så et langt ord i navnet kan stå ved siden af billedet. */
+@media (max-width: 419.98px) {
+  .insp-item-img { width: 72px; }
+  .insp-item-title { font-size: 1.15rem; }
+}
+
+.insp-parts-title { margin: 20px 0 2px; font: 800 .82rem/1.3 var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.insp-parts { margin: 0; padding: 0; list-style: none; }
+/* Hver del er én række, og hele rækken er linket til varen (mindst 64 px høj). */
+.insp-part { position: relative; display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 10px 0; border-top: 1px solid var(--line); }
+.insp-part:first-child { border-top: 0; }
+.insp-part-img { flex: none; width: 64px; aspect-ratio: 4 / 3; overflow: hidden; border-radius: var(--radius-sm); background: var(--sand); }
+.insp-part-img img { width: 100%; height: 100%; object-fit: cover; }
+.insp-part-body { display: grid; gap: 2px; min-width: 0; }
+.insp-part-line { line-height: 1.3; }
+.insp-qty { font-weight: 800; white-space: nowrap; }
+.insp-part-name { font-weight: 700; }
+a.insp-part-name::after { content: ''; position: absolute; inset: 0; }
+.insp-part-meta { font-size: .88rem; line-height: 1.35; color: var(--muted); }
+
+.insp-item-action { margin: 18px 0 0; }
+.insp-item-hint { margin: 14px 0 0; font-size: .95rem; color: var(--ink-soft); }
+/* Linket deles ikke over to linjer: er der ikke plads efter spørgsmålet, står det på sin egen linje. */
+.insp-item-hint a { white-space: nowrap; }
+
+/* Linket videre i sit eget bånd: en sandfarvet flade med en overskrift, en linje tekst og én grøn knap. */
+.insp-next { display: grid; gap: 16px 32px; align-items: center; padding: 24px 22px; border-radius: var(--radius-lg); background: var(--sand); }
+.insp-next h2 { margin: 0 0 .3em; font-size: clamp(1.3rem, 1.15rem + .6vw, 1.55rem); }
+.insp-next p { margin: 0; }
+.insp-next-text p { max-width: 50ch; color: var(--ink-soft); }
+@media (max-width: 559.98px) { .insp-next .btn { width: 100%; } }
+
+@media (min-width: 760px) {
+  .insp-guide { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; row-gap: 44px; padding-top: 14px; }
+  .insp-guide > * { grid-column: 1 / -1; }
+  .insp-guide > .insp-head { grid-column: 1; grid-row: 1; align-self: center; }
+  .insp-head h1 { font-size: 2rem; }
+  .insp-guide > .insp-figure { grid-column: 2; grid-row: 1; }
+  .insp-guide-noimg > .insp-head { grid-column: 1 / -1; max-width: 46rem; }
+  .insp-guide-noimg .insp-head h1 { font-size: clamp(2.2rem, 1.1rem + 2.2vw, 2.75rem); }
+  .insp-need { max-width: 620px; }
+  .insp-next { grid-template-columns: minmax(0, 1fr) auto; padding: 28px 32px; }
+}
+@media (min-width: 960px) {
+  .insp-guide { grid-template-columns: minmax(0, 1fr) minmax(0, .82fr); column-gap: clamp(44px, 5.5vw, 76px); row-gap: 56px; align-items: start; }
+  .insp-head h1 { font-size: clamp(2.2rem, 1.1rem + 2.2vw, 2.75rem); }
+  .insp-intro { font-size: 1.2rem; }
+  .insp-guide > .insp-how { grid-column: 1; grid-row: 2; }
+  .insp-guide > .insp-need { grid-column: 2; grid-row: 2; max-width: none; }
+  .insp-guide > .insp-next { grid-row: 3; }
+  /* Uden »Det skal du bruge« står linket videre i højre spalte ved siden af trinene. */
+  .insp-guide-solo > .insp-next { grid-column: 2; grid-row: 2; grid-template-columns: minmax(0, 1fr); padding: 26px 26px 28px; }
+  .insp-guide-solo > .insp-next .btn { width: 100%; }
+  /* Uden trin er der ingen venstre spalte at stå ved siden af. */
+  .insp-guide-nosteps > .insp-need { grid-column: 1 / -1; max-width: 620px; }
+  .insp-guide-nosteps > .insp-next { grid-column: 1 / -1; grid-row: auto; grid-template-columns: minmax(0, 1fr) auto; padding: 28px 32px; }
+  .insp-guide-nosteps > .insp-next .btn { width: auto; }
+}
+/* På høje, brede skærme følger højre spalte med, mens man læser trinene (sidehovedet står øverst og fylder ca. 70 px). */
+@media (min-width: 960px) and (min-height: 820px) {
+  .insp-guide > .insp-need, .insp-guide-solo > .insp-next { position: sticky; top: 92px; }
+  .insp-guide-nosteps > .insp-need, .insp-guide-nosteps > .insp-next { position: static; }
+}
+
+
+/* ==========================================================================
+   3. »Flere guides« og det lave guidekort
+   ========================================================================== */
+
+.insp-more { margin-top: clamp(44px, 6vw, 72px); padding-top: clamp(24px, 4vw, 36px); border-top: 1px solid var(--line); }
+.insp-more .section-head { margin-bottom: 16px; }
+.insp-more-list { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 700px) {
+  .insp-more-list-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+  .insp-more-list-1 { max-width: 560px; }
+}
+@media (min-width: 1000px) { .insp-more-list-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; } }
+
+/* Lavt guidekort med billedet til venstre (cardRow i partials/guide-card). Billedet fylder kortets højde. */
+.insp-card-row { flex-direction: row; }
+.insp-card-row .card-img { flex: 0 0 38%; max-width: 190px; min-height: 112px; aspect-ratio: auto; }
+.insp-card-row .card-img img { position: absolute; inset: 0; }
+/* En guide uden billede får ikke en tom flade til venstre. */
+.insp-card-row .card-img:empty { display: none; }
+.insp-card-row .card-body { justify-content: center; gap: 4px; min-width: 0; padding: 14px 16px; }
+.insp-card-row .card-title { font-size: 1.08rem; line-height: 1.3; overflow-wrap: anywhere; }
+/* På mobil er billedet smallere, så et langt ord i titlen har plads. På de allersmalleste skærme (under 360 px) er kortet kun tekst. */
+@media (max-width: 479.98px) {
+  .insp-card-row .card-img { flex-basis: 104px; }
+  .insp-card-row .card-body { padding: 12px 14px; }
+}
+@media (max-width: 359.98px) { .insp-card-row .card-img { display: none; } }
+.insp-card-row .card-text { display: none; }
+/* Introen er kun med, hvor der er plads til den: på brede skærme med ét eller to kort i rækken. */
+@media (min-width: 1000px) {
+  .insp-more-list-1 .card-text, .insp-more-list-2 .card-text { display: -webkit-box; font-size: .92rem; -webkit-line-clamp: 2; line-clamp: 2; }
+}
+
+
+/* ==========================================================================
+   4. Administration af guides (/admin/inspiration)
+   ========================================================================== */
+
+.insp-admin-intro { max-width: 46rem; margin: -8px 0 20px; color: var(--ink-soft); }
+/* Linket står i en sætning; luften over og under gør det nemt at ramme (mindst 44 px højt). */
+.insp-admin-intro a { padding-block: 13px; font-weight: 700; }
+/* Adresser og lange titler deles frem for at stikke ud af kortet. */
+.insp-admin-address { overflow-wrap: anywhere; }
+/* Lige over 700 px er listen en tabel med syv kolonner på en smal skærm: lidt mindre luft i siderne, så den ikke skal rulles vandret. */
+@media (min-width: 701px) and (max-width: 840px) {
+  .insp-admin-list .table th, .insp-admin-list .table td { padding-inline: 8px; }
+  .insp-admin-list .table th:first-child, .insp-admin-list .table td:first-child { padding-left: 14px; }
+  .insp-admin-list .table th:last-child, .insp-admin-list .table td:last-child { padding-right: 14px; }
+}
+@media (min-width: 701px) and (max-width: 730px) {
+  .insp-admin-list .table th, .insp-admin-list .table td { padding-inline: 6px; }
+  .insp-admin-list .table th:first-child, .insp-admin-list .table td:first-child { padding-left: 12px; }
+  .insp-admin-list .table th:last-child, .insp-admin-list .table td:last-child { padding-right: 12px; }
+}
+.insp-admin-head h1 { min-width: 0; overflow-wrap: break-word; }
+
+/* Kommer formularen tilbage med fejl, får det første felt med en fejl fokus, og siden ruller hen til det.
+   Luften sørger for, at etiketten over feltet og fejlen under det også er på skærmen. Ved trinene står fejlen over feltet. */
+.insp-admin-form [aria-invalid="true"] { scroll-margin: 96px 0 128px; }
+.insp-admin-form .insp-admin-steps [aria-invalid="true"] { scroll-margin: 220px 0 24px; }
+
+/* Trinene: feltet til venstre og et lille eksempel ved siden af. På smalle skærme står eksemplet under feltet. */
+.insp-admin-steps { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px 20px; align-items: start; }
+.insp-admin-steps textarea { min-height: 320px; line-height: 1.55; }
+@media (min-width: 760px) and (max-width: 960px), (min-width: 1200px) {
+  .insp-admin-steps { grid-template-columns: minmax(0, 1fr) minmax(200px, 240px); }
+}
+.insp-admin-example { padding: 14px 16px; border-radius: var(--radius); background: var(--sand); font-size: .92rem; line-height: 1.5; color: var(--ink); }
+.insp-admin-example h3, .insp-admin-read h3 { margin: 0 0 6px; font: 800 .95rem/1.3 var(--body); letter-spacing: 0; }
+.insp-admin-example p { margin: 0 0 6px; }
+.insp-admin-example > :last-child { margin-bottom: 0; }
+/* Eksemplet står, som det skal skrives i feltet – med linjeskift og den tomme linje mellem de to trin. */
+.insp-admin-pre { margin: 0 0 12px; padding: 10px 12px; border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); background: var(--paper); font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+.insp-admin-result { margin: 0 0 12px; padding-left: 1.4em; }
+.insp-admin-result li + li { margin-top: 6px; }
+/* Sådan er teksten i feltet delt i trin. */
+.insp-admin-read { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.insp-admin-read ol { margin: 0; padding-left: 1.6em; color: var(--ink-soft); }
+.insp-admin-read li { overflow-wrap: anywhere; }
+
+/* Guidens billede i formularen – i samme format som på hjemmesiden (4:3). */
+.insp-admin-img { width: 100%; height: auto; aspect-ratio: 4 / 3; margin-bottom: 10px; border-radius: var(--radius); background: var(--sand); object-fit: cover; }
+.insp-admin-sort input { width: 7rem; }
+/* Intro og billedbeskrivelse er korte tekster: felterne er lavere end et almindeligt tekstfelt. */
+.insp-admin-short { min-height: 88px; }
+/* Fejlen om pakke og produkt gælder begge valg og står lige under dem. */
+.insp-admin-link > .error { margin: -6px 0 12px; }
+
+.insp-admin-delete { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 24px 0 0; }
+
+/* Spørgsmålet, før en guide slettes. */
+.insp-admin-confirm { max-width: 640px; }
+.insp-admin-confirm-head { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 14px; }
+.insp-admin-confirm-head > div { min-width: 0; }
+.insp-admin-confirm-head h2 { margin: 0 0 4px; overflow-wrap: break-word; }
+.insp-admin-confirm-head p { margin: 0; }
+.insp-admin-confirm-img { flex: none; width: 96px; height: auto; aspect-ratio: 4 / 3; border-radius: var(--radius-sm); background: var(--sand); object-fit: cover; }
+.insp-admin-confirm ul { margin: 0 0 14px; padding-left: 1.3em; }
+.insp-admin-confirm li + li { margin-top: 4px; }
+.insp-admin-confirm .form-actions { margin-top: 18px; }
+@media (max-width: 519.98px) { .insp-admin-confirm .form-actions .btn { width: 100%; } }

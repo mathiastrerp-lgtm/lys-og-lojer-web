@@ -1,2 +1,263 @@
 /* Find og vælg: søgning og søgeforslag, filtre på listerne og sammenligning af pakker (designbeskrivelsens afsnit 6.1, 6.2 og 6.4).
    Fælles komponenter og farver står i site.css. */
+
+
+/* ==========================================================================
+   1. Søgesiden (/soeg): resultater i grupper, og forslag når intet blev fundet
+   ========================================================================== */
+
+/* Overskriften gentager kundens egen tekst – et langt ord uden mellemrum må ikke skubbe siden ud til siden. */
+.find-head h1 { overflow-wrap: anywhere; }
+.find-head .find-status { margin-bottom: 0; font-size: 1.05rem; }
+.find-status strong { color: var(--ink); }
+
+/* Resultaterne til venstre og hjælpen til højre på brede skærme – under hinanden på smalle. */
+.find-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; padding-top: 12px; }
+.find-group + .find-group { margin-top: 32px; }
+.find-group > h2 { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; font-size: 1.4rem; }
+.find-count { display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0 9px; border-radius: 999px; background: var(--sand); color: var(--ink); font: 800 .85rem/1 var(--body); letter-spacing: 0; }
+
+.find-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+
+/* Én række: billedet til venstre, navn, tekst og pris til højre. Hele rækken er ét link (navnets link dækker den). */
+.find-result { position: relative; display: grid; grid-template-columns: 112px minmax(0, 1fr); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--paper); overflow: hidden; transition: border-color .15s, box-shadow .15s; }
+.find-result:hover { border-color: var(--line-strong); box-shadow: var(--shadow); }
+.find-thumb { position: relative; min-height: 112px; background: var(--sand); }
+.find-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* Mærket »Inspiration« i lille udgave, så det kan være på det lille billede. */
+.find-thumb > .mark-inspiration { position: absolute; left: 6px; top: 6px; z-index: 1; min-height: 20px; padding: 1px 6px; font-size: .7rem; pointer-events: none; }
+/* En fast side har intet billede: et roligt tegn på grøn-blød bund holder rækkerne på linje. */
+.find-result-plain .find-thumb { display: grid; place-items: center; background: var(--green-soft); color: var(--green); }
+.find-icon { width: 40px; height: 40px; }
+
+.find-body { display: flex; flex-direction: column; gap: 5px; min-width: 0; padding: 12px 14px 14px; }
+.find-title { margin: 0; font-size: 1.1rem; line-height: 1.25; overflow-wrap: anywhere; }
+.find-title a { color: inherit; text-decoration: none; }
+.find-title a::after { content: ''; position: absolute; inset: 0; z-index: 1; }
+.find-result:hover .find-title a { color: var(--green); text-decoration: underline; text-decoration-thickness: 1px; }
+.find-text { display: -webkit-box; margin: 0; overflow: hidden; color: var(--ink-soft); font-size: .95rem; line-height: 1.45; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.find-note { margin: 2px 0 0; }
+.find-note .mark { white-space: normal; }
+.find-result .price-row { margin-top: auto; padding-top: 6px; }
+.find-result .price .amount { font-size: 1.2rem; }
+/* Fokus vises på hele rækken. */
+@supports selector(:has(a)) {
+  .find-result:has(.find-title a:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .find-result .find-title a:focus-visible { outline: none; }
+}
+
+/* Hjælpen ved siden af resultaterne og nederst på siden uden resultater. */
+.find-aside h2, .find-more h2 { font-size: 1.3rem; }
+.find-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.find-aside .find-actions { margin-top: 16px; }
+
+@media (max-width: 560px) {
+  .find-actions .btn { flex: 1 1 100%; }
+}
+@media (min-width: 640px) {
+  .find-result { grid-template-columns: 200px minmax(0, 1fr); }
+  .find-thumb { min-height: 150px; }
+  .find-thumb > .mark-inspiration { left: 10px; top: 10px; min-height: 24px; padding: 2px 9px; font-size: .78rem; }
+  .find-icon { width: 52px; height: 52px; }
+  .find-body { gap: 6px; padding: 18px 22px 18px; }
+  .find-title { font-size: 1.3rem; }
+  .find-text { font-size: 1rem; }
+  .find-result .price .amount { font-size: 1.3rem; }
+}
+@media (min-width: 1000px) {
+  .find-layout { grid-template-columns: minmax(0, 1fr) 320px; gap: 48px; align-items: start; }
+  .js .find-aside { position: sticky; top: 92px; }
+  .find-aside .find-actions .btn { flex: 1 1 100%; }
+}
+
+/* Ingen resultater og tom søgning: søg igen, tre ord at prøve, de fem grupper og en vej videre. */
+.find-empty { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(28px, 4vw, 44px); padding-top: 12px; }
+.find-again { max-width: 44rem; }
+.find-form label { display: block; margin-bottom: 8px; font-weight: 700; }
+.find-try { margin-top: 18px; }
+.find-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; background: var(--sand); border-color: var(--sand); }
+.find-more-text { flex: 1 1 22rem; min-width: 0; }
+.find-more-text > :last-child { margin-bottom: 0; }
+.find-more .btn-ghost { background: var(--paper); }
+.find-more .btn-ghost:hover { background: var(--ink); }
+
+
+/* ==========================================================================
+   2. Søgeforslag under søgefelterne (public/js/search.js): en liste lige under feltet
+   ========================================================================== */
+
+/* Listen hører til feltets ramme og lægger sig hen over siden under feltet – aldrig hen over feltet selv. */
+.search-host { position: relative; }
+.search-suggest { position: absolute; z-index: 40; left: 0; top: calc(100% + 6px); width: 100%; margin: 0; padding: 6px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--paper); box-shadow: 0 2px 4px rgba(31, 42, 37, .06), 0 16px 32px rgba(31, 42, 37, .16); color: var(--ink); font: 400 1rem/1.4 var(--body); text-align: left; list-style: none; }
+.search-suggest[hidden] { display: none; }
+/* I sidehovedet er feltet smalt: listen må være bredere end feltet, men aldrig bredere end siden mellem dens margener. */
+.site-search > .search-suggest { min-width: min(22rem, calc(100vw - 2 * var(--gutter))); }
+/* Listen vises altid hel og følger siden, når der rulles. Kun hvor sidehovedet bliver stående øverst (fra 820 px),
+   kan en lang liste ikke rulles frem med siden – dér ruller den selv, hvis vinduet er lavt. */
+@media (min-width: 820px) {
+  .js .site-search > .search-suggest { max-height: calc(100vh - 92px); overflow-y: auto; overscroll-behavior: contain; }
+}
+
+.search-option { border-radius: var(--radius-sm); }
+.search-option > a { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 60px; padding: 6px 8px; border-radius: var(--radius-sm); color: var(--ink); text-decoration: none; }
+/* Den markerede række (piletaster eller mus): grøn-blød bund og en grøn ramme, så den også ses uden farven. */
+.search-option > a[aria-selected="true"] { background: var(--green-soft); box-shadow: inset 0 0 0 2px var(--green); }
+.search-option-img { display: block; width: 64px; height: 48px; border-radius: 6px; background: var(--sand); overflow: hidden; }
+.search-option-img img { width: 100%; height: 100%; object-fit: cover; }
+.search-option-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.search-option-name { font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
+.search-option-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: .9rem; line-height: 1.3; color: var(--muted); }
+.search-option-type { font-weight: 700; }
+.search-option-price { font-weight: 800; color: var(--ink); }
+.search-option-meta .price-note { font-size: .76rem; }
+.search-option-meta .price-note-example { padding: 1px 6px; }
+/* Sidste række: »Se alle resultater«. */
+.search-option-all { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); border-radius: 0; }
+.search-option-all > a { display: flex; min-height: 48px; padding: 6px 12px; color: var(--green); font-weight: 800; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+
+
+/* ==========================================================================
+   3. Listerne (/pynt og /opsaetninger): filtre, antal, ingen resultater og »Sammenlign valgte«
+   ========================================================================== */
+
+/* Filtrene står mellem to tynde streger: én række pr. filter – budget øverst. Ledeteksten står over chipsene på mobil
+   og til venstre for dem på bredere skærme. Chipsene selv er den fælles .chip fra site.css. */
+.list-page .filters { gap: 12px; margin: 6px 0 0; padding: 14px 0 16px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.flt-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; min-width: 0; }
+.flt-row .filter-label { margin: 0; color: var(--ink-soft); }
+.flt-chips { min-width: 0; }
+/* Den valgte chip har en skjult tekst til oplæsning (.visually-hidden er absolut placeret). Chippen er dens ramme, så teksten
+   følger chippen, når rækken ruller – ellers ville den række ud over rækken og give siden vandret rul på mobil. */
+.list-page .filters .chip { position: relative; }
+/* Gruppens anledninger hører til gruppen: rykket ind under den med en grøn streg. */
+.flt-sub { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; min-width: 0; margin: 6px 0 2px; padding-left: 12px; border-left: 3px solid var(--green-soft); }
+
+/* Et valg i filtrene henter siden igen med #filtre i adressen. På mobil lander man derfor ved filtrene – med resultaterne
+   lige under – i stedet for øverst på siden. På bredere skærme kan filtrene ses fra toppen: den store margen gør, at siden
+   bliver stående øverst. */
+#filtre { scroll-margin-top: 4px; }
+
+@media (max-width: 700px) {
+  /* Rækkerne ruller vandret inde i sig selv (.chip-row-scroll i site.css) – siden ruller aldrig til siden.
+     At der er mere til højre, ses på, at rækken toner ud i kanten. Luften til højre gør, at den sidste chip kan rulles
+     helt fri af toningen. Luften over og under giver plads til fokusringen. (»black« er maskens dækning, ikke en farve.) */
+  .list-page .chip-row-scroll { padding: 6px 44px 8px var(--gutter); scroll-padding-inline: var(--gutter) 44px; scrollbar-width: none; -webkit-mask-image: linear-gradient(to right, black calc(100% - 44px), transparent); mask-image: linear-gradient(to right, black calc(100% - 44px), transparent); }
+  .list-page .chip-row-scroll::-webkit-scrollbar { display: none; }
+  .flt-sub .chip-row-scroll { margin-left: 0; padding-left: 2px; }
+}
+@media (min-width: 700.02px) {
+  #filtre { scroll-margin-top: 100vh; }
+  .list-page .filters { gap: 10px; padding: 18px 0 20px; }
+  .flt-row { grid-template-columns: 8.5rem minmax(0, 1fr); gap: 0 16px; }
+  .flt-row > .filter-label { padding-top: 11px; font-size: .98rem; color: var(--ink); }
+  .flt-sub { grid-template-columns: auto minmax(0, 1fr); gap: 0 14px; margin: 10px 0 2px; padding-left: 14px; }
+  .flt-sub > .filter-label { padding-top: 11px; }
+}
+
+/* Antallet af resultater til venstre og »Nulstil filtre« til højre. */
+.list-results { padding-top: 16px; }
+.list-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 20px; min-height: 44px; margin-bottom: 12px; }
+.list-status .result-count { margin: 0; font-weight: 400; color: var(--ink-soft); }
+.list-status .result-count strong { color: var(--ink); }
+.list-reset { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; }
+
+/* Ingen resultater: hvad der er valgt, hvilket valg der kan fjernes, og tre veje videre. */
+.list-empty { padding: clamp(28px, 5vw, 48px) clamp(18px, 4vw, 40px); }
+.list-empty h2 { font-size: clamp(1.35rem, 1.1rem + 1vw, 1.7rem); }
+.list-empty p { max-width: 38em; margin-inline: auto; color: var(--ink-soft); }
+.list-empty-hints { display: grid; gap: 0; margin: 0 0 18px; padding: 0; list-style: none; color: var(--ink-soft); }
+.list-empty-hints a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; }
+.list-empty-then { white-space: nowrap; }
+.list-empty-dash { white-space: pre; }
+@media (max-width: 560px) {
+  /* På smalle skærme står følgen af valget på sin egen linje under linket – uden tankestreg. */
+  .list-empty-hints { gap: 6px; }
+  .list-empty-hints li { display: grid; justify-items: center; }
+  .list-empty-then { margin-top: -8px; font-size: .94rem; white-space: normal; }
+  .list-empty-dash { display: none; }
+}
+.list-empty-actions { justify-content: center; margin-top: 4px; }
+
+.list-help { margin-top: clamp(32px, 5vw, 56px); }
+
+/* »Sammenlign« nederst på pakkens kort: en stribe med en afkrydsning. Den ligger over kortets link (.card-extra i site.css),
+   så et tryk sætter fluebenet og ikke åbner pakken. Den valgte pakke får grøn ramme, så valget ikke kun ses på fluebenet. */
+.cmp-check { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 18px; border-top: 1px solid var(--line); background: var(--cream); font-size: .96rem; font-weight: 700; cursor: pointer; transition: background-color .15s; }
+.cmp-check:hover { background: var(--sand); }
+/* Margenen i bunden gør, at en afkrydsning, der får fokus fra tastaturet, ikke havner bag linjen »Sammenlign valgte«. */
+.cmp-check input { flex: none; width: 22px; height: 22px; margin: 0; cursor: pointer; scroll-margin-bottom: 150px; }
+.cmp-check:has(input:checked) { background: var(--green-soft); }
+.card:has(.cmp-check input:checked) { border-color: var(--green); box-shadow: 0 0 0 1px var(--green); }
+.cmp-check:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: -3px; }
+.cmp-check:has(input:focus-visible) input { outline: none; }
+
+/* »Sammenlign valgte«: en linje, der bliver stående nederst i vinduet, mens man ruller i pakkerne, og falder til ro under
+   dem. Uden JavaScript står den der altid; med JavaScript først, når der er sat et flueben (.is-active fra find.js). */
+.cmp-bar { position: sticky; bottom: 10px; z-index: 30; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-top: 24px; padding: 10px 12px 10px 18px; border: 1px solid var(--line-strong); border-radius: var(--radius-lg); background: var(--paper); box-shadow: 0 2px 4px rgba(31, 42, 37, .06), 0 12px 28px rgba(31, 42, 37, .16); }
+.js .cmp-bar:not(.is-active) { display: none; }
+.cmp-bar-text { flex: 1 1 12rem; min-width: 0; margin: 0; font-size: .96rem; line-height: 1.4; color: var(--ink-soft); }
+.cmp-bar-text strong { display: block; color: var(--ink); }
+.cmp-bar-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 4px 16px; }
+.cmp-bar-clear[hidden] { display: none; }
+@media (max-width: 560px) {
+  .cmp-bar { bottom: 8px; padding: 10px 12px 12px 14px; }
+  .cmp-bar-text strong { display: inline; }
+  .cmp-bar-actions { flex: 1 1 100%; justify-content: space-between; }
+  .cmp-bar-actions .btn { flex: 1 1 auto; }
+}
+
+
+/* ==========================================================================
+   4. Sammenligning af pakker (/opsaetninger/sammenlign): en tabel med én kolonne pr. pakke
+   ========================================================================== */
+
+.cmp-note { max-width: 46rem; }
+
+/* På smalle skærme er tabellen bredere end skærmen og ruller vandret i sit eget område (.table-scroll i site.css).
+   En lille linje over tabellen siger det – den vises kun i de bredder, hvor tabellen faktisk er for bred. */
+.cmp-scroll-hint { display: none; margin: 0 0 8px; font-size: .92rem; font-weight: 700; color: var(--muted); }
+.cmp-scroll-hint::after { content: ' →'; }
+@media (max-width: 585px) { .cmp-hint-2 { display: block; } }
+@media (max-width: 801px) { .cmp-hint-3 { display: block; } }
+
+/* Området er ramme for de skjulte tekster til oplæsning i tabellen (.visually-hidden er absolut placeret) – ellers rækker de
+   ud over området og giver hele siden vandret rul. */
+.cmp-scroll { position: relative; }
+.cmp-table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: .98rem; line-height: 1.5; }
+/* Hver pakke får mindst 13,6 rem i bredden, så teksten kan læses – første kolonne er 6,8 rem. */
+.cmp-cols-2 { min-width: 34rem; }
+.cmp-cols-3 { min-width: 47.6rem; }
+.cmp-table th, .cmp-table td { padding: 14px; border-bottom: 1px solid var(--line); font-weight: 400; text-align: left; vertical-align: top; overflow-wrap: break-word; }
+.cmp-table td + td, .cmp-table .cmp-head + .cmp-head { border-left: 1px solid var(--line); }
+.cmp-table tbody tr:last-child > * { border-bottom: 0; }
+/* Første kolonne – rækkernes overskrifter – bliver stående, når tabellen rulles til siden. */
+.cmp-table th[scope="row"], .cmp-table .cmp-corner { position: sticky; left: 0; z-index: 2; width: 6.8rem; background: var(--sand); box-shadow: inset -1px 0 0 var(--line); font-size: .9rem; font-weight: 800; line-height: 1.4; -webkit-hyphens: auto; hyphens: auto; }
+
+/* Tabellens hoved: billede, navn og »Fjern«. */
+.cmp-table .cmp-head { background: var(--paper); }
+.cmp-img { margin-bottom: 12px; border-radius: var(--radius); }
+.cmp-name { display: block; min-height: 44px; color: var(--ink); font: 600 1.15rem/1.25 var(--display); letter-spacing: -.01em; text-decoration: none; }
+.cmp-name:hover { color: var(--green); text-decoration: underline; text-decoration-thickness: 1px; }
+.cmp-remove { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: -10px; color: var(--ink-soft); font-size: .9rem; font-weight: 700; }
+
+.cmp-price { display: block; margin-bottom: 4px; font: 600 1.4rem/1.2 var(--display); letter-spacing: -.01em; }
+.cmp-sub { display: block; margin-top: 2px; font-size: .9rem; color: var(--muted); }
+.cmp-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.cmp-qty { font-weight: 800; white-space: nowrap; }
+.cmp-addon-price { display: block; font-size: .9rem; color: var(--muted); }
+.cmp-row-actions td, .cmp-row-actions th { padding-top: 16px; padding-bottom: 16px; }
+
+.cmp-page p.price-note-block { margin-top: 12px; }
+.cmp-after { max-width: 46rem; margin: 12px 0 0; font-size: .96rem; color: var(--ink-soft); }
+.cmp-actions { align-items: center; gap: 8px 24px; margin-top: 20px; }
+
+/* Færre end to pakker: en besked, evt. forslag at sammenligne med, og vejen tilbage. */
+.cmp-empty { max-width: 46rem; margin-top: 8px; }
+.cmp-suggest { margin: 4px 0 20px; }
+
+@media (min-width: 900px) {
+  .cmp-table th, .cmp-table td { padding: 16px 20px; }
+  .cmp-table th[scope="row"], .cmp-table .cmp-corner { width: 11rem; font-size: .96rem; }
+  .cmp-name { font-size: 1.3rem; }
+  .cmp-price { font-size: 1.6rem; }
+}
