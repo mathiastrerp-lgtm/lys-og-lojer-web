@@ -1704,8 +1704,7 @@ describe('alle offentlige sider', () => {
       const title = (html.match(/<title>([^<]*)<\/title>/) || [])[1] || '';
       assert.match(title, /\S.*Pyntvognen|Pyntvognen.*\S/, `${url} mangler en titel`);
       assert.equal(count(html, /<h1[\s>]/g), 1, `${url} skal have præcis én h1`);
-      // Undtagelse: tilbudsformularen har kun salgsmailen i sit indhold – herfra kommer man videre via menuen og knappen »Send«.
-      if (url.split('?')[0] !== '/tilbud') assert.ok(links(mainOf(html)).some((l) => l.href.startsWith('/')), `${url} har intet link videre`);
+      assert.ok(links(mainOf(html)).some((l) => l.href.startsWith('/')), `${url} har intet link videre`);
       // Alle billeder har en beskrivelse (tom kun for rene gentagelser), og ingen formularfelter står uden navn.
       for (const img of html.match(/<img\b[^>]*>/g) || []) assert.match(img, /\salt="/, `${url}: billede uden alt: ${img}`);
     }

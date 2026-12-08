@@ -102,7 +102,7 @@
     <div class="section-head">
       <div>
         <h2 id="andre-title">Andre sæsoner</h2>
-        <p class="muted">Vi pynter også op til halloween og jul – til private, butikker og virksomheder.</p>
+        <p class="muted">Vi pynter også op til <%= otherSeasons.map(function (o) { return o.name.toLowerCase(); }).join(', ').replace(/, ([^,]*)$/, ' og $1') %> – til private, butikker og virksomheder.</p>
       </div>
     </div>
     <ul class="tile-row tile-row-<%= Math.min(otherSeasons.length, 4) %>">

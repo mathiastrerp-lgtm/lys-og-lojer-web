@@ -40,7 +40,7 @@ function bordpakke(db) {
   const pakke = db.run(
     `INSERT INTO packages (slug, name, summary, price, included_days, extra_day_price, deposit, occasion_id, tables, keywords, image_alt, sort)
      VALUES ('lille-bordpakke', 'Lille bordpakke til otte borde', 'Bordlanterner til otte borde og et skilt ved indgangen.', 995, 0, 0, 0, :jul, 8,
-             'bordpynt, pynt til otte borde, julefrokost i firmaet', 'Otte dækkede borde med en lanterne på hvert bord og et skilt ved døren', 90)`,
+             'bordpynt, pynt til otte borde, bordlanterner', 'Otte dækkede borde med en lanterne på hvert bord og et skilt ved døren', 90)`,
     { jul: occ('jul') }).lastInsertRowid;
   db.run('INSERT INTO package_occasions (package_id, occasion_id) VALUES (:pakke, :jul), (:pakke, :erhverv)', { pakke, jul: occ('jul'), erhverv: occ('erhverv') });
   db.run('INSERT INTO package_items (package_id, product_id, quantity) VALUES (:pakke, :lanterner, 8), (:pakke, :skilt, 1)', { pakke, lanterner, skilt });

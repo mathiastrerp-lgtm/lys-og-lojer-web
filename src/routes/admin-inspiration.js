@@ -121,7 +121,7 @@ module.exports = function adminInspiration(r, tools) {
     if (!title) errors.title = 'Guiden skal have en titel.';
     else if (title.length > LIMITS.title) errors.title = tooLong('Titlen', LIMITS.title, title.length);
     if (summary.length > LIMITS.summary) errors.summary = tooLong('Introen', LIMITS.summary, summary.length);
-    if (typedSlug && !usableAsSlug(typedSlug)) errors.slug = 'Adressen skal indeholde bogstaver eller tal, fx »pynt-til-otte-borde«.';
+    if (typedSlug && !usableAsSlug(typedSlug)) errors.slug = 'Adressen skal indeholde bogstaver eller tal, fx »paaskepynt-i-butikken«.';
 
     // Trin: mindst ét – og første linje i hvert trin er overskriften, så den må ikke være et helt afsnit.
     const steps = typedText(body.steps);

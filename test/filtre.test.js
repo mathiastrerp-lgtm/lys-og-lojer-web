@@ -452,10 +452,10 @@ describe('gruppe og anledning', () => {
     assert.equal(titleOf(jul), 'Pynt til jul – lej enkeltvis – Pyntvognen');
     assert.equal(metaOf(jul), 'Oplyste rensdyr, julemænd i fuld størrelse og lyskæder, der får huset til at stråle hele december.');
     assert.match(textOf(cut(mainOf(jul), '<header class="page-head"', '</header>')), /Oplyste rensdyr, julemænd i fuld størrelse/);
-    const fest = await get(agent, '/pynt?gruppe=fest');
-    assert.equal(h1Of(fest), 'Pynt til fest og fejring');
+    const erhverv = await get(agent, '/pynt?gruppe=erhverv');
+    assert.equal(h1Of(erhverv), 'Pynt til butik og erhverv');
     // De øvrige valg står i titlen, så to filtrerede sider ikke hedder det samme.
-    assert.equal(titleOf(await get(agent, '/pynt?budget=u250&gruppe=fest&placering=indendoers')), 'Pynt til fest og fejring – lej enkeltvis · Op til 250 kr. · Indendørs – Pyntvognen');
+    assert.equal(titleOf(await get(agent, '/pynt?budget=u250&gruppe=erhverv&placering=indendoers')), 'Pynt til butik og erhverv – lej enkeltvis · Op til 250 kr. · Indendørs – Pyntvognen');
     assert.notEqual(metaOf(gruppe), metaOf(await get(agent, '/pynt')));
   });
 
@@ -468,10 +468,10 @@ describe('gruppe og anledning', () => {
     assert.equal(h1Of(gruppe), 'Pakker til have og sommer');
     assert.equal(titleOf(gruppe), 'Pakker til have og sommer – Pyntvognen');
     assert.match(metaOf(gruppe), /have og sommer/);
-    const konf = await get(agent, '/opsaetninger?anledning=konfirmation');
-    assert.equal(h1Of(konf), 'Pakker til konfirmation');
-    assert.equal(titleOf(konf), 'Pakker til konfirmation – Pyntvognen');
-    assert.match(metaOf(konf), /konfirmation/);
+    const konf = await get(agent, '/opsaetninger?anledning=halloween');
+    assert.equal(h1Of(konf), 'Pakker til halloween');
+    assert.equal(titleOf(konf), 'Pakker til halloween – Pyntvognen');
+    assert.match(metaOf(konf), /halloween/i);
     assert.notEqual(metaOf(konf), metaOf(alle));
     assert.equal(titleOf(await get(agent, '/opsaetninger?budget=u1000&sted=ude')), 'Pakker – færdige opsætninger · Op til 1.000 kr. · Udendørs – Pyntvognen');
     // Hver side har stadig præcis én h1.
@@ -486,7 +486,7 @@ describe('/opsaetninger – filtrene for sig og kombineret', () => {
     const { agent } = setup();
     const html = await get(agent, '/opsaetninger');
     assert.deepEqual(shown(html), ALLE_PAKKER);
-    assert.equal(statusOf(html), '13 pakker');
+    assert.equal(statusOf(html), '9 pakker');
     assert.equal(noindex(html), false);
   });
 
@@ -494,25 +494,24 @@ describe('/opsaetninger – filtrene for sig og kombineret', () => {
     const { agent } = setup();
     const u1000 = await get(agent, '/opsaetninger?budget=u1000');
     assert.deepEqual(sorted(shown(u1000)), sorted([
-      'lille-festpakke', 'cafe-indgang-foraar', 'cafe-indgang-sommer', 'cafe-indgang-efteraar', 'cafe-indgang-jul',
-      'sommerfest-lille-have', 'firmaets-indgang', 'uhyggelig-indkoersel', 'paaskehaven', 'havefesten',
+      'cafe-indgang-foraar', 'cafe-indgang-sommer', 'cafe-indgang-efteraar', 'cafe-indgang-jul',
+      'sommerfest-lille-have', 'firmaets-indgang', 'uhyggelig-indkoersel', 'paaskehaven',
     ]));
-    assert.equal(statusOf(u1000), '10 pakker passer til: Op til 1.000 kr.');
-    assert.deepEqual(sorted(shown(await get(agent, '/opsaetninger?budget=1000-2500'))), ['bryllupspakke', 'festpakke-fotobaggrund', 'julehuset']);
+    assert.equal(statusOf(u1000), '8 pakker passer til: Op til 1.000 kr.');
+    assert.deepEqual(sorted(shown(await get(agent, '/opsaetninger?budget=1000-2500'))), ['julehuset']);
     assert.equal(chip(u1000, 'budget', '1.000–2.500 kr.').href, '/opsaetninger?budget=1000-2500');
   });
 
   test('gruppe: alle pakkens anledninger tæller – ikke kun den primære', async () => {
     const { agent } = setup();
-    assert.deepEqual(sorted(shown(await get(agent, '/opsaetninger?gruppe=bryllup'))), ['bryllupspakke', 'havefesten']);
-    assert.deepEqual(sorted(shown(await get(agent, '/opsaetninger?gruppe=fest'))), ['festpakke-fotobaggrund', 'lille-festpakke', 'sommerfest-lille-have']);
     assert.deepEqual(sorted(shown(await get(agent, '/opsaetninger?gruppe=hoejtider'))), sorted([
       'cafe-indgang-efteraar', 'cafe-indgang-jul', 'julehuset', 'firmaets-indgang', 'uhyggelig-indkoersel', 'paaskehaven',
     ]));
     assert.deepEqual(sorted(shown(await get(agent, '/opsaetninger?gruppe=erhverv'))), sorted([
       'cafe-indgang-foraar', 'cafe-indgang-sommer', 'cafe-indgang-efteraar', 'cafe-indgang-jul', 'firmaets-indgang',
     ]));
-    assert.deepEqual(sorted(shown(await get(agent, '/opsaetninger?gruppe=have'))), ['cafe-indgang-sommer', 'havefesten', 'sommerfest-lille-have']);
+    // Caféens sommerindgang hører primært til erhverv, men er også med under have og sommer.
+    assert.deepEqual(sorted(shown(await get(agent, '/opsaetninger?gruppe=have'))), ['cafe-indgang-sommer', 'sommerfest-lille-have']);
   });
 
   test('anledning: også pakker, der har anledningen som den anden (afsnit 15)', async () => {
@@ -521,18 +520,20 @@ describe('/opsaetninger – filtrene for sig og kombineret', () => {
     assert.deepEqual(sorted(shown(jul)), ['cafe-indgang-jul', 'firmaets-indgang', 'julehuset']);
     assert.deepEqual(currentIn(jul, 'gruppe'), ['Højtider']);
     assert.deepEqual(currentIn(jul, 'anledning'), ['Jul']);
-    assert.deepEqual(sorted(shown(await get(agent, '/opsaetninger?anledning=konfirmation'))), ['festpakke-fotobaggrund', 'lille-festpakke']);
+    assert.deepEqual(sorted(shown(await get(agent, '/opsaetninger?anledning=sommer'))), ['cafe-indgang-sommer', 'sommerfest-lille-have']);
     assert.deepEqual(sorted(shown(await get(agent, '/opsaetninger?anledning=halloween'))), ['cafe-indgang-efteraar', 'uhyggelig-indkoersel']);
   });
 
   test('sted=inde: alle dele kan stå inde. sted=ude: alle dele kan stå ude', async () => {
     const { agent } = setup();
     const inde = await get(agent, '/opsaetninger?sted=inde');
-    assert.deepEqual(sorted(shown(inde)), ['bryllupspakke', 'festpakke-fotobaggrund', 'lille-festpakke', 'sommerfest-lille-have']);
-    assert.equal(statusOf(inde), '4 pakker passer til: Indendørs');
+    // Kun sommerlyset har lutter dele, der kan stå inde – de andre pakker har mindst én del, der kun kan stå ude.
+    assert.deepEqual(shown(inde), ['sommerfest-lille-have']);
+    assert.equal(statusOf(inde), '1 pakke passer til: Indendørs');
+    // Alle pakkerne i demo-indholdet kan stå ude.
     const ude = await get(agent, '/opsaetninger?sted=ude');
-    assert.deepEqual(sorted(shown(ude)), sorted(ALLE_PAKKER.filter((slug) => slug !== 'festpakke-fotobaggrund')));
-    assert.equal(statusOf(ude), '12 pakker passer til: Udendørs');
+    assert.deepEqual(sorted(shown(ude)), sorted(ALLE_PAKKER));
+    assert.equal(statusOf(ude), '9 pakker passer til: Udendørs');
     assert.deepEqual(labels(chips(inde, 'sted')), ['Alle', 'Indendørs', 'Udendørs']);
     assert.deepEqual(currentIn(inde, 'sted'), ['Indendørs']);
     assert.equal(chip(inde, 'sted', 'Udendørs').href, '/opsaetninger?sted=ude');
@@ -541,30 +542,38 @@ describe('/opsaetninger – filtrene for sig og kombineret', () => {
 
   test('en pakke passer kun til stedet, så længe alle dele gør', async () => {
     const { agent, db } = setup();
-    // Velkomstskiltet er med i den lille festpakke. Kan det kun stå inde, kan pakken ikke længere stå ude.
-    db.run("UPDATE products SET placement = 'indendoers' WHERE slug = 'velkomstskilt'");
-    assert.ok(!shown(await get(agent, '/opsaetninger?sted=ude')).includes('lille-festpakke'));
-    assert.ok(shown(await get(agent, '/opsaetninger?sted=inde')).includes('lille-festpakke'));
+    // LED-bordlysene er med i »Sommerlys i en lille have«. Kan de kun stå inde, kan pakken ikke længere stå ude.
+    db.run("UPDATE products SET placement = 'indendoers' WHERE slug = 'bordlys-led'");
+    assert.ok(!shown(await get(agent, '/opsaetninger?sted=ude')).includes('sommerfest-lille-have'));
+    assert.ok(shown(await get(agent, '/opsaetninger?sted=inde')).includes('sommerfest-lille-have'));
+    // Og kan lyskæden kun stå ude, passer pakken til ingen af stederne.
+    db.run("UPDATE products SET placement = 'udendoers' WHERE slug = 'lyskaede-20-m'");
+    assert.ok(!shown(await get(agent, '/opsaetninger?sted=inde')).includes('sommerfest-lille-have'));
+    assert.ok(!shown(await get(agent, '/opsaetninger?sted=ude')).includes('sommerfest-lille-have'));
   });
 
   test('gruppe + sted + budget: kun det, der opfylder det hele', async () => {
     const { agent } = setup();
-    assert.deepEqual(sorted(shown(await get(agent, '/opsaetninger?gruppe=fest&sted=ude'))), ['lille-festpakke', 'sommerfest-lille-have']);
-    assert.deepEqual(shown(await get(agent, '/opsaetninger?gruppe=fest&budget=1000-2500')), ['festpakke-fotobaggrund']);
-    assert.deepEqual(shown(await get(agent, '/opsaetninger?gruppe=fest&budget=1000-2500&sted=inde')), ['festpakke-fotobaggrund']);
-    assert.deepEqual(shown(await get(agent, '/opsaetninger?budget=1000-2500&sted=ude')).sort(), ['bryllupspakke', 'julehuset']);
+    assert.deepEqual(shown(await get(agent, '/opsaetninger?gruppe=have&sted=inde')), ['sommerfest-lille-have']);
+    assert.deepEqual(shown(await get(agent, '/opsaetninger?gruppe=hoejtider&budget=1000-2500')), ['julehuset']);
+    assert.deepEqual(shown(await get(agent, '/opsaetninger?gruppe=hoejtider&budget=1000-2500&sted=ude')), ['julehuset']);
+    assert.deepEqual(shown(await get(agent, '/opsaetninger?gruppe=hoejtider&budget=1000-2500&sted=inde')), []);
+    assert.deepEqual(shown(await get(agent, '/opsaetninger?budget=1000-2500&sted=ude')), ['julehuset']);
     assert.deepEqual(shown(await get(agent, '/opsaetninger?anledning=jul&budget=u1000&sted=ude')).sort(), ['cafe-indgang-jul', 'firmaets-indgang']);
-    const html = await get(agent, '/opsaetninger?gruppe=bryllup&sted=inde&budget=1000-2500');
-    assert.deepEqual(shown(html), ['bryllupspakke']);
-    assert.equal(statusOf(html), '1 pakke passer til: 1.000–2.500 kr. · Bryllup · Indendørs');
-    assert.equal(chip(html, 'gruppe', 'Fest og fejring').href, '/opsaetninger?budget=1000-2500&gruppe=fest&sted=inde');
-    assert.equal(chip(html, 'budget', 'Alle').href, '/opsaetninger?gruppe=bryllup&sted=inde');
+    const html = await get(agent, '/opsaetninger?gruppe=have&sted=inde&budget=u1000');
+    assert.deepEqual(shown(html), ['sommerfest-lille-have']);
+    assert.equal(statusOf(html), '1 pakke passer til: Op til 1.000 kr. · Have og sommer · Indendørs');
+    assert.equal(chip(html, 'gruppe', 'Højtider').href, '/opsaetninger?budget=u1000&gruppe=hoejtider&sted=inde');
+    assert.equal(chip(html, 'budget', 'Alle').href, '/opsaetninger?gruppe=have&sted=inde');
   });
 
-  test('budgetvalgene regnes med stedet: indendørs under fest er der noget i begge intervaller, udendørs kun i det ene', async () => {
+  test('budgetvalgene regnes med stedet: udendørs er der noget i begge intervaller, indendørs kun i det ene', async () => {
     const { agent } = setup();
-    assert.deepEqual(labels(chips(await get(agent, '/opsaetninger?gruppe=fest&sted=inde'), 'budget')), ['Alle', 'Op til 1.000 kr.', '1.000–2.500 kr.']);
-    assert.deepEqual(labels(chips(await get(agent, '/opsaetninger?gruppe=fest&sted=ude'), 'budget')), ['Alle', 'Op til 1.000 kr.']);
+    assert.deepEqual(labels(chips(await get(agent, '/opsaetninger?sted=ude'), 'budget')), ['Alle', 'Op til 1.000 kr.', '1.000–2.500 kr.']);
+    assert.deepEqual(labels(chips(await get(agent, '/opsaetninger?sted=inde'), 'budget')), ['Alle', 'Op til 1.000 kr.']);
+    // Med gruppen regnes der også: højtidspakkerne udendørs findes i begge intervaller, havepakkerne kun i det ene.
+    assert.deepEqual(labels(chips(await get(agent, '/opsaetninger?gruppe=hoejtider&sted=ude'), 'budget')), ['Alle', 'Op til 1.000 kr.', '1.000–2.500 kr.']);
+    assert.deepEqual(labels(chips(await get(agent, '/opsaetninger?gruppe=have&sted=ude'), 'budget')), ['Alle', 'Op til 1.000 kr.']);
   });
 
   test('skjulte pakker og varer er aldrig med', async () => {
@@ -572,9 +581,9 @@ describe('/opsaetninger – filtrene for sig og kombineret', () => {
     db.run("UPDATE packages SET active = 0 WHERE slug = 'julehuset'");
     db.run("UPDATE products SET active = 0 WHERE slug = 'oplyst-rensdyr'");
     assert.ok(!shown(await get(agent, '/opsaetninger?anledning=jul')).includes('julehuset'));
-    assert.equal(statusOf(await get(agent, '/opsaetninger')), '12 pakker');
+    assert.equal(statusOf(await get(agent, '/opsaetninger')), '8 pakker');
     assert.ok(!shown(await get(agent, '/pynt?anledning=jul')).includes('oplyst-rensdyr'));
-    assert.equal(statusOf(await get(agent, '/pynt')), '26 varer');
+    assert.equal(statusOf(await get(agent, '/pynt')), '21 varer');
   });
 });
 
@@ -583,24 +592,24 @@ describe('/opsaetninger – filtrene for sig og kombineret', () => {
 describe('ingen resultater', () => {
   test('pakker: siden siger hvorfor og giver tre veje videre', async () => {
     const { agent } = setup();
-    const html = await get(agent, '/opsaetninger?gruppe=fest&budget=1000-2500&sted=ude');
+    const html = await get(agent, '/opsaetninger?gruppe=have&budget=1000-2500&sted=ude');
     assert.deepEqual(shown(html), []);
     const results = resultsOf(html);
-    assert.equal(statusOf(html), 'Ingen pakker passer til: 1.000–2.500 kr. · Fest og fejring · Udendørs');
+    assert.equal(statusOf(html), 'Ingen pakker passer til: 1.000–2.500 kr. · Have og sommer · Udendørs');
     assert.match(results, /<h2[^>]*>Ingen pakker passer til alle dine valg<\/h2>/);
     const text = textOf(results);
-    assert.match(text, /Du har valgt 1\.000–2\.500 kr\., Fest og fejring og Udendørs/);
+    assert.match(text, /Du har valgt 1\.000–2\.500 kr\., Have og sommer og Udendørs/);
     const all = links(results);
     assert.ok(all.some((l) => l.href === '/opsaetninger' && l.text === 'Nulstil filtre'), '»Nulstil filtre« mangler');
-    assert.ok(all.some((l) => l.href === '/fest' && l.text === 'Find pynt til min fest'), 'link til pakkefinderen mangler');
+    assert.ok(all.some((l) => l.href === '/tilbud' && l.text === 'Få et tilbud'), 'link til tilbudsformularen mangler');
     assert.ok(all.some((l) => l.href === '/kontakt' && l.text === 'Spørg os'), '»Spørg os« mangler');
     // Hvilket valg står i vejen? Hvert valg kan fjernes for sig – med antallet, det giver.
-    assert.ok(all.some((l) => l.href === '/opsaetninger?gruppe=fest&sted=ude' && l.text === 'Fjern »1.000–2.500 kr.«'));
-    assert.ok(all.some((l) => l.href === '/opsaetninger?budget=1000-2500&gruppe=fest' && l.text === 'Fjern »Udendørs«'));
-    assert.ok(all.some((l) => l.href === '/opsaetninger?budget=1000-2500&sted=ude' && l.text === 'Fjern »Fest og fejring«'));
+    assert.ok(all.some((l) => l.href === '/opsaetninger?gruppe=have&sted=ude' && l.text === 'Fjern »1.000–2.500 kr.«'));
+    assert.ok(all.some((l) => l.href === '/opsaetninger?budget=1000-2500&sted=ude' && l.text === 'Fjern »Have og sommer«'));
     assert.match(text, /Fjern »1\.000–2\.500 kr\.« – så er der 2 pakker/);
-    assert.match(text, /Fjern »Udendørs« – så er der 1 pakke\b/);
-    assert.match(text, /Fjern »Fest og fejring« – så er der 2 pakker/);
+    assert.match(text, /Fjern »Have og sommer« – så er der 1 pakke\b/);
+    // Uden »Udendørs« er der stadig ingen havepakke til 1.000–2.500 kr. – det valg hjælper ikke og nævnes ikke.
+    assert.ok(!all.some((l) => l.text === 'Fjern »Udendørs«'));
     // Der er ingen sammenligning uden pakker, og siden skal ikke i søgemaskinerne.
     assert.doesNotMatch(results, /name="p"/);
     assert.equal(noindex(html), true);
@@ -616,11 +625,11 @@ describe('ingen resultater', () => {
     assert.match(results, /<h2[^>]*>Ingen varer passer til alle dine valg<\/h2>/);
     const all = links(results);
     assert.ok(all.some((l) => l.href === '/pynt' && l.text === 'Nulstil filtre'));
-    assert.ok(all.some((l) => l.href === '/fest' && l.text === 'Find pynt til min fest'));
+    assert.ok(all.some((l) => l.href === '/tilbud' && l.text === 'Få et tilbud'));
     assert.ok(all.some((l) => l.href === '/kontakt' && l.text === 'Spørg os'));
     assert.ok(all.some((l) => l.href === '/pynt?anledning=paaske&placering=indendoers' && l.text === 'Fjern »250–500 kr.«'));
     assert.match(textOf(results), /Fjern »250–500 kr\.« – så er der 1 vare\b/);
-    assert.match(textOf(results), /Fjern »Indendørs« – så er der 2 varer/);
+    assert.match(textOf(results), /Fjern »Indendørs« – så er der 3 varer/);
     // At fjerne »Påske« hjælper også: der er indendørs pynt til 250–500 kr. til andre anledninger.
     assert.match(textOf(results), /Fjern »Påske« – så er der \d+ varer?/);
     assert.equal(noindex(html), true);

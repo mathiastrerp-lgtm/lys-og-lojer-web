@@ -205,7 +205,7 @@ describe('erhvervssiden: sidens dele', () => {
 
     assert.equal(count(html, /<h1\b/g), 1);
     assert.match(html, /<h1 id="erhverv-title">Sæsonudsmykning til virksomheder<\/h1>/);
-    assert.match(html, /<a href="\/erhverv" aria-current="page">Erhverv<\/a>/); // menuen viser, hvor man er
+    assert.match(html, /<a href="\/erhverv" aria-current="page">Butik og erhverv<\/a>/); // menuen viser, hvor man er
 
     // Rækkefølgen: top, galleri, sammenligning, formular, enkelt sæson, links videre
     const main = mainOf(html);
@@ -294,13 +294,14 @@ describe('erhvervssiden: sidens dele', () => {
     let del = await mere();
     assert.match(del, /<a class="tile" href="\/inspiration\/cafeens-indgang-aaret-rundt"><span class="tile-title">Sådan får caféens indgang fire udtryk på et år<\/span>/);
     assert.match(plain(del), /Læs guiden, eller skriv til os om jeres sted\./);
-    // Skjules den, er der ingen anden guide til erhverv – guiderne til fester bruges ikke
+    // Skjules den, er der ingen anden guide til erhverv – påskeguiden hører til påskepakken og bruges ikke
     db.run("UPDATE guides SET active = 0 WHERE slug = 'cafeens-indgang-aaret-rundt'");
     del = await mere();
+    assert.ok(db.get("SELECT 1 AS ok FROM guides WHERE slug = 'paaskepynt-hjemme-butik-kontor' AND active = 1"), 'påskeguiden skal stadig være synlig');
     assert.doesNotMatch(del, /\/inspiration\//);
     assert.match(plain(del), /Skriv til os om jeres sted\./);
     // En anden guide, hvis pakke hører til erhverv, tager pladsen
-    db.run("UPDATE guides SET active = 1, package_id = (SELECT id FROM packages WHERE slug = 'firmaets-indgang'), slug = 'pynt-firmaets-indgang', title = 'Sådan pynter I firmaets indgang' WHERE slug = 'placer-fotobaggrunden'");
+    db.run("UPDATE guides SET active = 1, package_id = (SELECT id FROM packages WHERE slug = 'firmaets-indgang'), slug = 'pynt-firmaets-indgang', title = 'Sådan pynter I firmaets indgang' WHERE slug = 'paaskepynt-hjemme-butik-kontor'");
     del = await mere();
     assert.match(del, /href="\/inspiration\/pynt-firmaets-indgang"/);
   });
@@ -1161,7 +1162,7 @@ describe('forløb 2 fra siden: en café beder om forslag til en sæsonaftale', (
     // En opsætning fra »Lej en enkelt sæson« og en vare ligger allerede i forespørgslen
     const jul = erhvervspakker(db).find((p) => p.slug === 'cafe-indgang-jul');
     await post(agent, '/forespoergsel/tilfoej', { _csrf, kind: 'package', id: jul.id, qty: 1 }).expect(302);
-    await post(agent, '/forespoergsel/tilfoej', { _csrf, kind: 'product', id: productId(db, 'fotobaggrund'), qty: 1 }).expect(302);
+    await post(agent, '/forespoergsel/tilfoej', { _csrf, kind: 'product', id: productId(db, 'lyskaede-20-m'), qty: 1 }).expect(302);
 
     // Erhvervssiden viser tallet i »Min forespørgsel« – og har endnu intet forslag
     const foer = await page(ctx);
@@ -1172,14 +1173,14 @@ describe('forløb 2 fra siden: en café beder om forslag til en sæsonaftale', (
     const added = await submit(agent, f).expect(302);
     assert.equal(added.headers.location, '/forespoergsel');
     const session = sessionOf(added);
-    assert.deepEqual(session.cart.items.map((i) => [i.kind, i.id, i.qty]), [['package', jul.id, 1], ['product', productId(db, 'fotobaggrund'), 1]]);
+    assert.deepEqual(session.cart.items.map((i) => [i.kind, i.id, i.qty]), [['package', jul.id, 1], ['product', productId(db, 'lyskaede-20-m'), 1]]);
     assert.deepEqual(session.cart.agreement, { place: 'cafe', areas: 1, seasons: ALLE_SAESONER });
 
     const kurv = (await agent.get('/forespoergsel').expect(200)).text;
     assert.match(kurv, /Forslaget er føjet til din forespørgsel\./); // med lejelinjer er det »din«
     assert.match(kurv, /class="badge">3</);
     assert.match(kurv, /Caféens indgang – jul/);
-    assert.match(kurv, /Fotobaggrund med blomster og lys/);
+    assert.match(kurv, /Lyskæde 20 m med store pærer/);
     assert.match(kurv, /Sæsonaftale med 4 årlige skift/);
     assert.match(kurv, /Café eller restaurant · 1 område · Forår, sommer, efterår og jul/);
     // Erhvervssiden siger nu, at forslaget ligger der
@@ -1188,7 +1189,7 @@ describe('forløb 2 fra siden: en café beder om forslag til en sæsonaftale', (
     // Med lejelinjer gælder trin 1 som for en almindelig leje: periode, postnummer og afhentning eller levering
     await post(agent, '/forespoergsel', { _csrf, action: 'continue', date_mode: 'dato', start: '2026-12-01', end: '2026-12-07', postcode: '4000', fulfilment: 'afhentning' }).expect(302);
     const overview = (await agent.get('/forespoergsel/oversigt').expect(200)).text;
-    assert.match(overview, /1 × Fotobaggrund med blomster og lys/);
+    assert.match(overview, /1 × Lyskæde 20 m med store pærer/);
     assert.match(overview, /Forslag til virksomhed · Café eller restaurant/);
     await post(agent, '/forespoergsel/send', { _csrf, ...KONTAKT }).expect(422); // virksomhed er påkrævet, når der er et forslag
     await post(agent, '/forespoergsel/send', { _csrf, ...KONTAKT, company: 'Café Kornblomst' }).expect(302);
@@ -1198,7 +1199,7 @@ describe('forløb 2 fra siden: en café beder om forslag til en sæsonaftale', (
     const lines = db.all('SELECT * FROM inquiry_items WHERE inquiry_id = 1 ORDER BY id').map((r) => ({ ...r }));
     assert.deepEqual(lines.map((l) => [l.kind, l.name, l.needs_quote]), [
       ['package', 'Caféens indgang – jul', 0],
-      ['product', 'Fotobaggrund med blomster og lys', 0],
+      ['product', 'Lyskæde 20 m med store pærer', 0],
       ['agreement', 'Sæsonaftale med 4 årlige skift', 1],
     ]);
     assert.equal(lines[2].note, 'Café eller restaurant · 1 område · Forår, sommer, efterår og jul');
@@ -1208,7 +1209,7 @@ describe('forløb 2 fra siden: en café beder om forslag til en sæsonaftale', (
     // Begge mails nævner både lejen og forslaget
     assert.equal(sent.length, 2);
     for (const mail of sent) {
-      assert.match(mail.text, /- 1 × Fotobaggrund med blomster og lys: 895 kr\.\n/, mail.subject);
+      assert.match(mail.text, /- 1 × Lyskæde 20 m med store pærer: 225 kr\.\n/, mail.subject);
       assert.match(mail.text, /- 1 × Caféens indgang – jul: 745 kr\.\n/, mail.subject);
       assert.match(mail.text, /- Sæsonaftale med 4 årlige skift: Kræver tilbud\n {2}Forslag til virksomhed · Café eller restaurant · 1 område · Forår, sommer, efterår og jul\n/, mail.subject);
     }

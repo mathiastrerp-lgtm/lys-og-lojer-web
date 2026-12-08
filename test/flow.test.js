@@ -133,17 +133,17 @@ describe('lejeforespørgsel fra start til slut', () => {
 });
 
 describe('færdige opsætninger', () => {
-  test('forsiden har to indgange og viser opsætninger', async () => {
+  // Version 4: forsiden handler om sæsonpynt med påsken først (hero, målgrupper og knapper testes i test/tilbud.test.js).
+  // De gamle indgange »Find pynt til min fest« og »Start med en færdig opsætning« er taget ud – opsætningerne står nu i sæsonfeltet.
+  test('forsiden viser påskens opsætning og pynt i sæsonfeltet', async () => {
     const { agent } = setup();
     const res = await agent.get('/').expect(200);
-    assert.match(res.text, /Lej dekorationer til fest og erhverv i Roskilde/); // ny standardoverskrift i version 3
-    // Version 3 (afsnit 5.2): de to indgange er nu fest og erhverv, og forsiden viser én opsætning fra hver af tre grupper.
-    assert.match(res.text, /<a class="btn btn-primary" href="\/fest">Find pynt til min fest<\/a>/);
-    assert.match(res.text, /<a class="btn btn-ghost" href="\/erhverv">Se løsninger til erhverv<\/a>/);
-    assert.match(res.text, /Start med en færdig opsætning/);
-    assert.match(res.text, /Bryllupspakke med bue og velkomstområde/);
-    assert.match(res.text, /Lille festpakke til otte borde/);
-    assert.match(res.text, /Caféens indgang – jul/); // testenes »i dag« er 20. november
+    const saeson = res.text.slice(res.text.indexOf('id="saeson"'), res.text.indexOf('</section>', res.text.indexOf('id="saeson"')));
+    assert.match(saeson, /<p class="eyebrow">Pynt til påske<\/p>/);
+    assert.match(saeson, /<a href="\/opsaetninger\/paaskehaven">Påske i forhaven<\/a>/);
+    assert.match(saeson, /<a href="\/pynt\/paaskehare-120-cm">Påskehare 120 cm<\/a>/);
+    assert.match(saeson, /<a class="btn btn-ghost" href="\/pynt\?anledning=paaske">Se påskepynt<\/a>/);
+    assert.doesNotMatch(res.text, /href="\/fest"|Find pynt til min fest|Start med en færdig opsætning/);
   });
 
   test('gamle pyntpakke-adresser sender videre', async () => {
@@ -199,7 +199,7 @@ describe('færdige opsætninger', () => {
       .send({ _csrf, id: pkg.id, addons: [String(addon), '999'], start: '2026-12-01', end: '2026-12-07', fulfilment: 'afhentning' }).expect(302);
     assert.equal(res.headers.location, '/forespoergsel');
     const ov = await agent.get('/forespoergsel').expect(200);
-    assert.match(ov.text, /Sommerfest i en lille have/);
+    assert.match(ov.text, /Sommerlys i en lille have/);
     assert.match(ov.text, /Lysbuer \(sæt af 3\)/);
     assert.match(ov.text, /975 kr\./); // 325 + 650
 
@@ -328,6 +328,12 @@ describe('priser og sæson', () => {
   test('forsiden følger sæsonen, men kan låses i admin', () => {
     const db = openDb(':memory:');
     require('../src/seed').seedIfEmpty(db);
+    // Version 4: en ny installation viser påsken hele året – den er valgt i admin (Forside).
+    assert.equal(db.getSetting('frontpage_occasion'), String(db.get("SELECT id FROM occasions WHERE slug = 'paaske'").id));
+    assert.equal(frontpageOccasion(db, '2026-12-07').slug, 'paaske');
+    assert.equal(frontpageOccasion(db, '2027-10-01').slug, 'paaske');
+    // Står valget på »Følg sæsonen«, følger forsiden sæsonen.
+    db.setSetting('frontpage_occasion', 'auto');
     assert.equal(frontpageOccasion(db, '2026-12-07').slug, 'jul');
     assert.equal(frontpageOccasion(db, '2027-01-03').slug, 'paaske'); // næste sæson efter jul
     assert.equal(frontpageOccasion(db, '2027-03-20').slug, 'paaske');
@@ -338,15 +344,21 @@ describe('priser og sæson', () => {
     assert.equal(frontpageOccasion(db, '2026-12-07').slug, 'halloween');
   });
 
-  test('forsiden viser julepynt i december', async () => {
+  test('forsiden viser julepynt i december, når den følger sæsonen', async () => {
     process.env.LYS_TODAY = '2026-12-07';
     try {
-      const { agent } = setup();
+      const { agent, db } = setup();
+      db.setSetting('frontpage_occasion', 'auto');
       const res = await agent.get('/').expect(200);
-      assert.match(res.text, /Lige nu: Jul/);
-      assert.match(res.text, /Gør huset til det mest julede på vejen/); // sæsonens plads viser anledningens egen overskrift (afsnit 5.2)
+      const saeson = res.text.slice(res.text.indexOf('id="saeson"'), res.text.indexOf('</section>', res.text.indexOf('id="saeson"')));
+      assert.match(saeson, /<p class="eyebrow">Pynt til jul<\/p>/);
+      assert.match(saeson, /Gør huset til det mest julede på vejen/); // sæsonens plads viser anledningens egen overskrift (afsnit 5.2)
+      assert.match(saeson, /<a href="\/opsaetninger\/julehuset">Jul i forhaven<\/a>/);
       assert.doesNotMatch(res.text, /Populært/);
-      assert.match(res.text, /Se julepynt/);
+      assert.match(saeson, /Se julepynt/);
+      // Låst til påsken (standarden i version 4) står påsken der også i december.
+      db.setSetting('frontpage_occasion', String(db.get("SELECT id FROM occasions WHERE slug = 'paaske'").id));
+      assert.match((await agent.get('/').expect(200)).text, /<p class="eyebrow">Pynt til påske<\/p>/);
     } finally {
       process.env.LYS_TODAY = '2026-11-20';
     }
@@ -372,7 +384,7 @@ describe('administration', () => {
     const customer = request.agent(ctx.app);
     await sendInquiry({ agent: customer, db }, { slug: 'lysbuer', qty: 1 });
     let _csrf = await csrfOf(customer);
-    await customer.post('/forespoergsel/send').type('form').send({ _csrf, name: 'Bo Bryllup', email: 'bo@eksempel.dk', phone: '44444444', accept: '1' }).expect(302);
+    await customer.post('/forespoergsel/send').type('form').send({ _csrf, name: 'Bo Lys', email: 'bo@eksempel.dk', phone: '44444444', accept: '1' }).expect(302);
     sent.length = 0;
 
     _csrf = await csrfOf(agent, '/admin/login');
@@ -381,7 +393,7 @@ describe('administration', () => {
 
     const list = await agent.get('/admin/forespoergsler').expect(200);
     assert.match(list.text, /PV-2026-0001/);
-    assert.match(list.text, /Bo Bryllup/);
+    assert.match(list.text, /Bo Lys/);
 
     // Nyt produkt
     const created = await agent.post('/admin/produkter/ny')
@@ -415,9 +427,9 @@ describe('administration', () => {
 
     // Status-filtre
     const confirmed = await agent.get('/admin/forespoergsler?status=bekraeftet').expect(200);
-    assert.match(confirmed.text, /Bo Bryllup/);
+    assert.match(confirmed.text, /Bo Lys/);
     const cancelled = await agent.get('/admin/forespoergsler?status=annulleret').expect(200);
-    assert.doesNotMatch(cancelled.text, /Bo Bryllup/);
+    assert.doesNotMatch(cancelled.text, /Bo Lys/);
   });
 
   test('en database fra første version opgraderes uden at miste egne rettelser', () => {
@@ -443,7 +455,10 @@ describe('administration', () => {
     const names = Object.fromEntries(db.all('SELECT slug, name FROM packages').map((p) => [p.slug, p.name]));
     assert.equal(names.julehuset, 'Jul i forhaven'); // demonavn opdateret
     assert.equal(names.havefesten, 'Vores egen havefest'); // eget navn bevaret
-    assert.equal(names['sommerfest-lille-have'], 'Sommerfest i en lille have'); // ny opsætning tilføjet
+    assert.equal(names['sommerfest-lille-have'], 'Sommerlys i en lille have'); // ny opsætning tilføjet – med navnet fra version 4
+    // Version 4: fest og bryllup er taget ud. Anledningen slettes, og den gamle havefest skjules – med ejerens eget navn.
+    assert.equal(db.get("SELECT active FROM packages WHERE slug = 'havefesten'").active, 0);
+    assert.equal(db.get("SELECT COUNT(*) AS n FROM occasions WHERE slug IN ('fest', 'bryllup', 'konfirmation')").n, 0);
     assert.equal(db.get("SELECT weatherproof FROM products WHERE slug = 'lysbuer'").weatherproof, 1);
     assert.ok(db.get('SELECT COUNT(*) AS n FROM package_addons').n > 0);
     assert.equal(require('../src/seed').seedIfEmpty(db), false); // kører kun én gang

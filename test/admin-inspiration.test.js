@@ -592,20 +592,20 @@ describe('admin: inspiration – ret', () => {
     const { agent, db } = ctx;
     const url = editUrl(db, HARE);
     const res = await saved(ctx, url, {
-      title: 'Sådan står fotovæggen bedst', summary: 'To ting at tjekke, før du stiller den op.',
-      steps: 'Mål væggen\nDer skal være 2,5 meter fri væg.\n\nTjek lyset\nUndgå modlys fra vinduer.', sort: '-3',
+      title: 'Sådan står påskeharen bedst', summary: 'To ting at tjekke, før du stiller den op.',
+      steps: 'Mål pladsen\nDer skal være 1 meter fri plæne.\n\nTjek blæsten\nStil haren i læ for den værste vind.', sort: '-3',
     });
     assert.equal(res.headers.location, url);
     const row = guideBySlug(db, HARE);
-    assert.equal(row.title, 'Sådan står fotovæggen bedst');
+    assert.equal(row.title, 'Sådan står påskeharen bedst');
     assert.equal(row.sort, -3);
     assert.match((await agent.get(url).expect(200)).text, /<div class="flash flash-success" role="status">Guiden er gemt\.<\/div>/);
     // Adressen følger ikke titlen, når guiden findes: links udefra skal blive ved med at virke
     const page = await agent.get(`/inspiration/${HARE}`).expect(200);
     const main = mainOf(page.text);
-    assert.match(main, /<h1>Sådan står fotovæggen bedst<\/h1>/);
+    assert.match(main, /<h1>Sådan står påskeharen bedst<\/h1>/);
     assert.ok(plain(main).includes('To ting at tjekke, før du stiller den op.'));
-    assert.deepEqual(publicSteps(main).map((s) => s.heading), ['Mål væggen', 'Tjek lyset']);
+    assert.deepEqual(publicSteps(main).map((s) => s.heading), ['Mål pladsen', 'Tjek blæsten']);
     // Rækkefølgen: guiden står nu først – på /inspiration og på forsiden
     const order = (html) => hrefs(mainOf(html)).filter((h) => /^\/inspiration\/[a-z]/.test(h));
     assert.equal(order((await agent.get('/inspiration').expect(200)).text)[0], `/inspiration/${HARE}`);
@@ -784,7 +784,7 @@ describe('admin: inspiration – fejl i formularen', () => {
     const res = await rejected(ctx, NEW, { title: '', steps: '', slug: '???' });
     assertFieldError(res.text, 'title', 'title', 'Guiden skal have en titel.');
     assertFieldError(res.text, 'steps', 'steps', /Skriv mindst ét trin/);
-    assertFieldError(res.text, 'slug', 'slug', 'Adressen skal indeholde bogstaver eller tal, fx »pynt-til-otte-borde«.');
+    assertFieldError(res.text, 'slug', 'slug', 'Adressen skal indeholde bogstaver eller tal, fx »paaskepynt-i-butikken«.');
     assert.deepEqual(focused(res.text), ['title']);
     assert.equal(count(cut(res.text, '<div class="error-summary"', '</div>'), /<li>/g), 3);
     assert.equal(valueOf(formFields(res.text, NEW), 'slug'), '???');
@@ -947,10 +947,10 @@ describe('admin: inspiration – billede', () => {
     await settle();
     assert.deepEqual(uploads(ctx), []);
 
-    await saved(ctx, url, { image_alt: 'Vores foto af otte pyntede borde i forsamlingshuset' }, [['image', 'eget-foto.png']]);
+    await saved(ctx, url, { image_alt: 'Vores foto af påskepynten ved butikkens indgang' }, [['image', 'eget-foto.png']]);
     const after = guideBySlug(db, PAASKE);
     assert.match(after.image_url, /^\/uploads\//);
-    assert.equal(after.image_alt, 'Vores foto af otte pyntede borde i forsamlingshuset');
+    assert.equal(after.image_alt, 'Vores foto af påskepynten ved butikkens indgang');
     // Vores eget foto er ikke inspiration, og tegningen ligger der stadig (andre sider bruger den)
     assert.deepEqual(marked(db), []);
     const figure = figureOf(await publicPage(ctx, PAASKE));
@@ -1074,11 +1074,11 @@ describe('admin: inspiration – billede', () => {
     const { db } = ctx;
     const n = guideCount(db);
     for (const type of ['text/html', 'image/svg+xml', 'application/pdf', 'image/heic', 'constructor']) {
-      const res = await rejected(ctx, NEW, { title: `Fil af typen ${type}`, steps: STEPS, image_alt: 'Otte borde med lanterner' }, [['image', 'fil.png', type]]);
+      const res = await rejected(ctx, NEW, { title: `Fil af typen ${type}`, steps: STEPS, image_alt: 'Påskeæg på græsplænen' }, [['image', 'fil.png', type]]);
       assertFieldError(res.text, 'image', 'files', WRONG_TYPE);
       // Det skrevne står der stadig
       assert.equal(valueOf(formFields(res.text, NEW), 'title'), `Fil af typen ${type}`);
-      assert.equal(valueOf(formFields(res.text, NEW), 'image_alt'), 'Otte borde med lanterner');
+      assert.equal(valueOf(formFields(res.text, NEW), 'image_alt'), 'Påskeæg på græsplænen');
     }
     assert.equal(guideCount(db), n);
     await settle();
@@ -1091,7 +1091,7 @@ describe('admin: inspiration – billede', () => {
     const { db } = ctx;
     const url = editUrl(db, PAASKE);
     const before = guideBySlug(db, PAASKE);
-    const res = await rejected(ctx, url, { image_alt: 'Vores eget foto: otte runde borde i Roskilde Kongrescenter' }, [['image', 'IMG_0412.HEIC', 'image/heic']]);
+    const res = await rejected(ctx, url, { image_alt: 'Vores eget foto: påskeharer ved indgangen i Roskilde' }, [['image', 'IMG_0412.HEIC', 'image/heic']]);
     assertFieldError(res.text, 'image', 'files', WRONG_TYPE);
     assert.deepEqual(guideBySlug(db, PAASKE), before);
     // Den offentlige side beskriver stadig tegningen – ikke et foto, der aldrig blev lagt op

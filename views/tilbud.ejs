@@ -88,6 +88,7 @@
           <li><strong>Vi foreslår</strong> pynt, der passer til stedet, og sender et tilbud.</li>
           <li><strong>Efter aftale</strong> leverer vi, sætter pynten op og henter den igen, når højtiden er forbi.</li>
         </ol>
+        <p class="muted">Vil du først se, hvad vi har? <a href="/pynt?anledning=<%= season === SEASONS.andet ? '' : Object.keys(SEASONS).find(function (k) { return SEASONS[k] === season; }) %>">Se pynten</a> eller læs om levering og betaling under <a href="/praktisk-info">Praktisk info</a>.</p>
       </div>
       <% if (salg) { %>
       <div class="panel quote-mail">
