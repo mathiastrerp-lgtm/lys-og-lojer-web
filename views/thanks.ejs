@@ -19,7 +19,7 @@
 
   <% if (untouched) { %>
   <%# Testtilstand vises, når kunden ikke har fået en mail. Blev kvitteringen faktisk sendt (kun teamets modtager mangler), ville beskeden være forkert. %>
-  <% if (!inquiry.customer_mail_sent) { %><%- include('partials/testmode', { hvad: 'forespørgsel' }) %><% } %>
+  <% if (!inquiry.customer_mail_sent) { %><%- include('partials/testmode', { hvad: 'forespørgsel', jeres: I }) %><% } %>
 
   <section class="fq-panel" aria-labelledby="sendt-titel">
     <h2 id="sendt-titel">Det har <%= I ? 'I' : 'du' %> sendt</h2>

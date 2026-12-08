@@ -14,7 +14,7 @@
   <% if (locals.notice) { %><p class="fq-notice fq-removed" role="status"><%= notice %></p><% } %>
   <p class="fq-lead">Tjek, at det hele er rigtigt, og skriv <%= I ? 'jeres' : 'dine' %> kontaktoplysninger. Vi vender tilbage med et tilbud.</p>
   <%# Testtilstand vises, når kunden ikke får en mail. Mangler kun teamets modtager, får kunden sin kvittering – så ville beskeden være forkert. %>
-  <% if (locals.testModeCustomer) { %><%- include('partials/testmode', { hvad: 'forespørgsel' }) %><% } %>
+  <% if (locals.testModeCustomer) { %><%- include('partials/testmode', { hvad: 'forespørgsel', jeres: I }) %><% } %>
 
   <% if (errors.form || errorList.length) { %>
     <div class="fq-errors" role="alert" tabindex="-1" data-fq-errors>

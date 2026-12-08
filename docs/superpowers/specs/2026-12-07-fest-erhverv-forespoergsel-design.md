@@ -560,3 +560,18 @@ Beslutninger truffet undervejs. Hvor de afviger fra afsnittene ovenfor, gælder 
 - **Primær anledning ved sletning** flyttes af en database-trigger (`occasions_keep_primary`).
 - **Trin i guides** gemmes som tekst: trin adskilt af en tom linje; første linje er trinets overskrift.
 - **Admin:** hvert billede (også anledningernes) kan mærkes som inspiration; mærket følger billedet. `min_lead_days` (2) og `max_days` (90) har deres standard i `SETTING_DEFAULTS`.
+
+**Bølge A – udtryk, forside, »Min forespørgsel«, mails og admin**
+
+- **Sidehovedet på mobil:** række 2 er søgefelt + »Min forespørgsel« (ikke søgefeltet alene), så rækkefølgen i html og på skærmen er ens uden `order`. Én række fra 820 px. Under 360 px vises »Min forespørgsel« kun som ikon med antal.
+- **Én ekstra farve:** `--line-strong` (#7d857d) til kanter på felter og chips, så de når 3:1.
+- **Forsiden:** sæsonbåndets varer har overskriften »Pynt til <sæson>« (ikke »Populært til …«). Del 5 hedder »Find efter anledning«, men fliserne er de fem grupper. Vises samme billedfil flere gange på en side, har gentagelserne `alt=""`.
+- **Kontakt:** formularen sendes til `/kontakt#fejl`, og fejlbeskeden får fokus. `/pakker` → 301 ligger i `src/routes/site.js`.
+- **Testtilstand:** `mailer.status()` har også `customerMail`; kundens besked om testtilstand vises kun, når kunden faktisk ingen mail får. `createApp({ testMode: true })` sender aldrig mail, heller ikke med en rigtig mailserver. Uden afsender skrives intet i udbakken.
+- **Mails:** tilbud og bekræftelse skriver ikke »Kræver tilbud« på linjerne, men »Indgår i den samlede pris« (når der er en samlet pris), ellers »Se vores besked« eller »Pris efter aftale«. Er forespørgslen kun et forslag til en virksomhed, står der »jeres« i emne og overskrift. Beløb, teamet selv skriver, mærkes ikke med moms.
+- **Uden lejeperiode** står priserne som »fra … kr.« på kvittering, i mails og i admin.
+- **Afsendelse:** en engangsnøgle (`inquiry_tokens`) sikrer, at to tryk kun gemmer én forespørgsel. Kunden venter højst 8 sekunder på mail, før kvitteringen vises. En vare, der er skjult eller slettet siden sidst, nævnes i en besked, og afsendelsen stoppes (409), til kunden har set den. Fejlsider efter en POST sendes med `Cache-Control: private, no-cache`. For store formularer giver en 413-side.
+- **Kvitteringen** viser kundens egen opsummering, indtil teamet har behandlet forespørgslen; derefter henviser den til den seneste mail.
+- **Ordvalg:** datofejlen lyder »Sidste dag kan ikke ligge før første dag.« (samme dag er tilladt).
+- **Admin:** statusruten svarer 409 ved enhver afvist ændring (ukendt status, `tilbud` ad den vej, manglende datoer, dobbeltbooking) og 422 ved ugyldige beløb. Dato- og lagertjek gælder ethvert skift til en reserverende status. En bekræftelse skriver én samlet linje i historikken. Teamet kan bekræfte uden pris eller besked; mailen siger da »Pris efter aftale«, og admin viser en påmindelse.
+- **Forslag til virksomhed:** `POST /forespoergsel/aftale` melder alle fejl og gemmer det indtastede i `req.session.agreementDraft`; `/erhverv` henter det med `cartLib.takeAgreementDraft(req)`.
