@@ -387,7 +387,7 @@ describe('administration', () => {
     const created = await agent.post('/admin/produkter/ny')
       .field('_csrf', _csrf).field('name', 'Nissedør').field('price', '75').field('included_days', '30')
       .field('quantity', '5').field('placement', 'indendoers').field('active', '1').field('summary', 'En lille dør til nissen')
-      .attach('images', Buffer.from('\x89PNG\r\n\x1a\n'), { filename: 'nisse.png', contentType: 'image/png' })
+      .attach('images', Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), { filename: 'nisse.png', contentType: 'image/png' })
       .expect(302);
     const pid = Number(created.headers.location.split('/').pop());
     const p = db.get('SELECT * FROM products WHERE id = :pid', { pid });

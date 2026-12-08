@@ -148,6 +148,9 @@ module.exports = function adminInspiration(r, tools) {
 
     // Billede: nyt upload, fjernet eller uændret. Et billede skal have en beskrivelse til dem, der ikke kan se det.
     const file = tools.filesFor(req, 'image')[0];
+    // En fil, der ikke er et billede, vi kan vise (forkert type – eller fx en html-fil omdøbt til .png), afvises ved feltet.
+    // Ellers ville guiden blive gemt uden billedet – og en ny beskrivelse lande på det gamle billede.
+    if (!file && (req.rejectedFiles || []).includes('image')) errors.files = 'Filen er ikke et billede, vi kan vise. Vælg en JPG-, PNG- eller WebP-fil.';
     const oldImage = existing ? existing.image_url : '';
     const removeImage = !file && !!bool(last(body.remove_image)) && !!oldImage;
     const imageUrl = file ? tools.fileUrl(file) : removeImage ? '' : oldImage;
@@ -164,8 +167,7 @@ module.exports = function adminInspiration(r, tools) {
 
     if (Object.keys(errors).length) {
       // De uploadede filer slettes igen, og det, der blev skrevet, bliver stående i felterne.
-      tools.discardUploads(req, errors);
-      if (errors.files) errors.files = 'Billedet blev ikke gemt – vælg det igen.'; // formularen har kun ét billede
+      if (tools.discardUploads(req, {}).files && !errors.files) errors.files = 'Billedet blev ikke gemt – vælg det igen.'; // formularen har kun ét billede
       res.status(422);
       return guideForm(req, res, {
         ...(existing || emptyGuide(d)), title, slug: typedSlug, summary, steps, image_alt: typedAlt, ...chosen, active, sort, id,
@@ -175,7 +177,10 @@ module.exports = function adminInspiration(r, tools) {
     // Adressen: det, der står i feltet – ellers laves den af titlen. Er den optaget, får den et tal efter sig.
     const wanted = typedSlug || title;
     const free = slugify(slugify(usableAsSlug(wanted) ? wanted : 'guide'));
-    const slug = tools.uniqueSlug(d, 'guides', free, id);
+    // Står der den adresse, guiden allerede har, beholder den den – også når den er længere, end en ny adresse må være
+    // (en adresse på 80 tegn med »-3« efter). Så skifter adressen aldrig, uden at nogen har rettet i feltet.
+    const keptOwn = !!existing && typedSlug === existing.slug;
+    const slug = keptOwn ? existing.slug : tools.uniqueSlug(d, 'guides', free, id);
 
     const data = {
       title, slug, summary, steps, image_url: imageUrl,
@@ -206,7 +211,7 @@ module.exports = function adminInspiration(r, tools) {
     if (replaced) tools.removeUpload(req, replaced);
 
     let message = id ? 'Guiden er gemt.' : 'Guiden er oprettet.';
-    if (slug !== free) message += ` Adressen /inspiration/${free} var optaget, så guiden har fået /inspiration/${slug}.`;
+    if (slug !== free && !keptOwn) message += ` Adressen /inspiration/${free} var optaget, så guiden har fået /inspiration/${slug}.`;
     else if (existing && existing.slug !== slug) message += ` Adressen er nu /inspiration/${slug} – den gamle adresse virker ikke længere.`;
     req.flash('success', message);
     res.redirect(`/admin/inspiration/${guideId}`);

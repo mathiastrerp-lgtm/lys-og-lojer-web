@@ -13,15 +13,39 @@ const { slugify, today, addDays, parseDate } = require('../format');
 const { SETTING_DEFAULTS } = require('../mail');
 
 const IMAGE_TYPES = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif' };
+// Begynder filen som et JPG-, PNG-, WebP- eller GIF-billede? Kun filens første 12 bytes læses.
+function isImageFile(file) {
+  const head = Buffer.alloc(12);
+  let n = 0;
+  try {
+    const fd = fs.openSync(file, 'r');
+    try { n = fs.readSync(fd, head, 0, 12, 0); } finally { fs.closeSync(fd); }
+  } catch {
+    return false;
+  }
+  const b = head.subarray(0, n);
+  const ascii = (from, to) => b.subarray(from, to).toString('latin1');
+  return (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) // JPG
+    || b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) // PNG
+    || (ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP') // WebP
+    || ascii(0, 6) === 'GIF87a' || ascii(0, 6) === 'GIF89a'; // GIF
+}
 // Tegningerne fra demo-indholdet er altid mærket som inspiration; mærket kan kun rettes på andre billeder.
 const { isSeedImage } = catalog;
 
 // ---------- Små hjælpere til formularfelter ----------
 // Linjeskift gemmes altid som \n, uanset hvordan browseren sender dem.
 const str = (v, max = 5000) => String(v ?? '').replace(/\r\n?/g, '\n').trim().slice(0, max);
+// Et tal, som det skrives på dansk: »1.795«, »1 795« og »1795« er det samme tal, og komma er decimaltegn (»12,5«).
+// Et punktum efterfulgt af præcis tre cifre er tusindtalsskilletegn. NaN, når feltet er tomt eller ikke er et tal.
+const number = (v) => {
+  let s = String(v ?? '').replace(/\s/g, '');
+  if (/^-?\d{1,3}(\.\d{3})+(,\d*)?$/.test(s)) s = s.replace(/\./g, '');
+  return s === '' ? NaN : Number(s.replace(',', '.'));
+};
 const int = (v, { min = 0, max = 1e9, fallback = 0 } = {}) => {
-  const n = Math.round(Number(String(v ?? '').replace(/\s/g, '').replace(',', '.')));
-  return Number.isFinite(n) && String(v ?? '').trim() !== '' ? Math.min(max, Math.max(min, n)) : fallback;
+  const n = Math.round(number(v));
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
 };
 const optInt = (v) => (String(v ?? '').trim() === '' ? null : int(v));
 const bool = (v) => (v === '1' || v === 'on' ? 1 : 0);
@@ -124,6 +148,11 @@ module.exports = function adminRoutes() {
       };
       const all = req.files || [];
       req.files = all.filter(wanted);
+      // Typen fra browseren er kun filnavnets endelse. En fil, hvis første bytes ikke er et JPG-, PNG-, WebP- eller GIF-billede
+      // (fx en html- eller svg-fil, der er omdøbt til .png), afvises på samme måde som en fil af forkert type.
+      const fake = req.files.filter((f) => !isImageFile(f.path));
+      if (fake.length) (req.rejectedFiles = req.rejectedFiles || []).push(...fake.map((f) => f.fieldname));
+      req.files = req.files.filter((f) => !fake.includes(f));
       deleteFiles(all.filter((f) => !req.files.includes(f)));
       next();
     });
@@ -161,7 +190,9 @@ module.exports = function adminRoutes() {
   // Erhvervsgalleriet og guides ligger i hver sin fil og får de fælles værktøjer med herfra.
   const tools = {
     db, verifyCsrf, upload, fileUrl, filesFor, removeUpload, discardUploads, forgetImage, uniqueSlug,
-    str, int, optInt, bool, last, oneOf, asArray, isSeedImage,
+    str, int, optInt, bool, last, oneOf, asArray, isSeedImage, number,
+    // Et felt fra Indstillinger (ledetekst, mindste og største tal, standard) – sæsonaftalens regneeksempel rettes også under Erhverv.
+    settingField: (key) => SETTING_FIELDS.find((f) => f.key === key),
   };
   require('./admin-erhverv')(r, tools);
   require('./admin-inspiration')(r, tools);
@@ -616,9 +647,14 @@ module.exports = function adminRoutes() {
   r.post('/pakker/:id/slet', verifyCsrf, (req, res) => {
     const pkg = db(req).get('SELECT * FROM packages WHERE id = :id', { id: Number(req.params.id) });
     if (pkg) {
+      // Guides, der peger på opsætningen, står bagefter uden – det siges, så de kan få en ny under Inspiration.
+      const guides = db(req).all('SELECT title FROM guides WHERE package_id = :id ORDER BY sort, id', { id: pkg.id }).map((g) => `»${g.title}«`);
       db(req).run('DELETE FROM packages WHERE id = :id', { id: pkg.id });
       forgetImage(req, pkg.image_url);
-      req.flash('success', 'Opsætningen er slettet. Tidligere forespørgsler med den er ikke berørt.');
+      const guideNote = guides.length
+        ? ` ${guides.length === 1 ? 'Guiden' : 'Guiderne'} ${guides.join(' og ')} var knyttet til den og står nu uden opsætning – vælg en ny under Inspiration.`
+        : '';
+      req.flash('success', `Opsætningen er slettet. Tidligere forespørgsler med den er ikke berørt.${guideNote}`);
     }
     res.redirect('/admin/pakker');
   });

@@ -123,6 +123,14 @@ function createApp(options = {}) {
     if (err.code === 'LIMIT_FILE_SIZE') {
       return res.status(413).render('error', { pageTitle: 'Billedet er for stort', heading: 'Billedet er for stort', text: 'Billeder må højst fylde 8 MB. Gå tilbage og vælg et mindre billede.' });
     }
+    // Andre grænser i en formular med filer (for mange filer, for lang tekst i et felt, for mange felter …).
+    if (err.name === 'MulterError') {
+      return res.status(413).render('error', { pageTitle: 'Det fylder for meget', heading: 'Det fylder for meget', text: 'Formularen havde for mange billeder eller for meget tekst. Gå tilbage, vælg færre billeder eller gør teksten kortere, og prøv igen.' });
+    }
+    // En adresse med en ødelagt %-kode (fx /inspiration/%zz) er bare en side, der ikke findes.
+    if (err instanceof URIError || (err.status === 400 && /^Failed to decode param/.test(err.message || ''))) {
+      return res.status(404).render('error', { pageTitle: 'Siden findes ikke', heading: 'Siden findes ikke', text: 'Vi kunne ikke finde den side, du leder efter. Måske er pynten pakket væk til næste sæson.' });
+    }
     if (err.status === 400 && err.expose) {
       return res.status(400).render('error', { pageTitle: 'Noget gik galt', heading: 'Noget gik galt', text: err.message });
     }

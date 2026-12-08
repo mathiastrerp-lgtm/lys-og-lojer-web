@@ -5,6 +5,7 @@ const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 // Hjælperne sætter også testenes faste dato (LYS_TODAY = 2026-11-20 – sæsonen er jul), før appen hentes.
 const { setup, csrfOf, productId } = require('./helpers');
@@ -16,7 +17,9 @@ const cartLib = require('../src/cart');
 
 // ---------- Hjælpere: læs siden, som en browser ville ----------
 
+// &shy; er en usynlig bindestreg, der kun viser sig, hvis ordet deles – i teksten er den ingenting.
 const decode = (s) => s
+  .replace(/&shy;/g, '')
   .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
   .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 // Teksten uden mærker. Mærker inde i en linje (span, strong, a …) fjernes helt; alle andre bliver til et mellemrum.
@@ -59,7 +62,8 @@ function figures(html) {
         area: m[1], areaName,
         season: attr(fig, 'data-season'), seasonName: attr(fig, 'data-name'), title: attr(fig, 'data-title'),
         heading: plain(fig.match(/<strong class="erh-saeson">([\s\S]*?)<\/strong>/)[1]),
-        src: attr(img, 'src'), alt: attr(img, 'alt'), img,
+        // alt er billedets egen alt-tekst; describedAs er beskrivelsen i data-alt, som vælgeren bruger (også når alt er tom).
+        src: attr(img, 'src'), alt: attr(img, 'alt'), describedAs: attr(fig, 'data-alt'), img,
         caption: caption ? plain(caption[1]) : '',
         mark: /<span class="mark mark-inspiration">Inspiration</.test(fig),
         link: link ? { href: attr(link[0], 'href'), text: plain(link[0]) } : null,
@@ -67,6 +71,62 @@ function figures(html) {
     }
   }
   return out;
+}
+
+// Et lille DOM til at køre public/js/erhverv.js uden en browser: elementer med egenskaber, attributter, klasser, børn, klik og
+// de få selektorer, scriptet bruger (tag, .klasse, [attribut], tag[attribut] og »forælder barn«).
+function fakeDocument() {
+  const PROPS = { src: 'src', alt: 'alt', id: 'id', type: 'type', width: 'width', height: 'height', className: 'class' };
+  class El {
+    constructor(tag) { this.tagName = tag.toUpperCase(); this.attrs = new Map(); this.children = []; this.parentNode = null; this.listeners = {}; this.text = ''; this.hidden = false; }
+    getAttribute(n) { return this.attrs.has(n) ? this.attrs.get(n) : null; }
+    setAttribute(n, v) { this.attrs.set(n, String(v)); }
+    hasAttribute(n) { return this.attrs.has(n); }
+    get classList() {
+      const el = this;
+      const list = () => (el.getAttribute('class') || '').split(/\s+/).filter(Boolean);
+      return { add: (c) => el.setAttribute('class', [...new Set([...list(), c])].join(' ')), remove: (c) => el.setAttribute('class', list().filter((x) => x !== c).join(' ')), contains: (c) => list().includes(c) };
+    }
+    get firstChild() { return this.children[0] || null; }
+    appendChild(c) { if (c.parentNode) c.parentNode.removeChild(c); c.parentNode = this; this.children.push(c); return c; }
+    removeChild(c) { this.children = this.children.filter((x) => x !== c); c.parentNode = null; return c; }
+    insertBefore(c, ref) { if (c.parentNode) c.parentNode.removeChild(c); c.parentNode = this; const i = ref ? this.children.indexOf(ref) : -1; if (i < 0) this.children.push(c); else this.children.splice(i, 0, c); return c; }
+    cloneNode(deep) { const c = new El(this.tagName); this.attrs.forEach((v, k) => c.attrs.set(k, v)); c.text = this.text; c.hidden = this.hidden; if (deep) this.children.forEach((x) => c.appendChild(x.cloneNode(true))); return c; }
+    get textContent() { return this.text + this.children.map((c) => c.textContent).join(''); }
+    set textContent(v) { this.children.forEach((c) => { c.parentNode = null; }); this.children = []; this.text = String(v); }
+    addEventListener(type, fn) { (this.listeners[type] = this.listeners[type] || []).push(fn); }
+    click() { (this.listeners.click || []).forEach((fn) => fn({ target: this })); }
+    descendants() { return this.children.flatMap((c) => [c, ...c.descendants()]); }
+    matchesSimple(sel) {
+      const m = sel.match(/^([a-z0-9]*)(?:\.([\w-]+))?(?:\[([\w-]+)\])?$/);
+      if (!m) throw new Error(`selektoren kendes ikke: ${sel}`);
+      return (!m[1] || this.tagName === m[1].toUpperCase()) && (!m[2] || this.classList.contains(m[2])) && (!m[3] || this.hasAttribute(m[3]));
+    }
+    querySelectorAll(selector) {
+      const parts = selector.trim().split(/\s+/);
+      const last = parts.pop();
+      return this.descendants().filter((el) => {
+        if (!el.matchesSimple(last)) return false;
+        if (!parts.length) return true;
+        for (let p = el.parentNode; p && p !== this.parentNode; p = p.parentNode) if (p.matchesSimple(parts[0])) return true;
+        return false;
+      });
+    }
+    querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
+  }
+  for (const [prop, name] of Object.entries(PROPS)) {
+    Object.defineProperty(El.prototype, prop, { get() { return this.getAttribute(name) ?? ''; }, set(v) { this.setAttribute(name, v); } });
+  }
+  const body = new El('body');
+  const document = { body, createElement: (tag) => new El(tag), querySelector: (s) => body.querySelector(s), querySelectorAll: (s) => body.querySelectorAll(s) };
+  // $('tag', { attributter }, [børn] | 'tekst')
+  const $ = (tag, attrs = {}, kids = []) => {
+    const el = new El(tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+    for (const kid of [].concat(kids)) { if (typeof kid === 'string') el.appendChild(Object.assign(new El('#text'), { text: kid })); else el.appendChild(kid); }
+    return el;
+  };
+  return { document, $ };
 }
 
 // Sammenligningstabellen: overskriftsrækken og rækkerne som celler med mærke, scope og tekst.
@@ -226,6 +286,38 @@ describe('erhvervssiden: sidens dele', () => {
     assert.equal(count(uden, /<li>/g), 1);
   });
 
+  test('guiden findes også, når ejeren har givet den en ny adresse – eller når der kun er en anden guide til erhverv', async () => {
+    const ctx = setup();
+    const { db } = ctx;
+    const mere = async () => block(await page(ctx), /<section class="section-tight section-alt erh-mere"[^>]*>/, 'section');
+    db.run("UPDATE guides SET slug = 'cafeens-indgang-aaret-rundt' WHERE slug = 'cafeindgang-fire-saesoner'");
+    let del = await mere();
+    assert.match(del, /<a class="tile" href="\/inspiration\/cafeens-indgang-aaret-rundt"><span class="tile-title">Sådan får caféens indgang fire udtryk på et år<\/span>/);
+    assert.match(plain(del), /Læs guiden, eller skriv til os om jeres sted\./);
+    // Skjules den, er der ingen anden guide til erhverv – guiderne til fester bruges ikke
+    db.run("UPDATE guides SET active = 0 WHERE slug = 'cafeens-indgang-aaret-rundt'");
+    del = await mere();
+    assert.doesNotMatch(del, /\/inspiration\//);
+    assert.match(plain(del), /Skriv til os om jeres sted\./);
+    // En anden guide, hvis pakke hører til erhverv, tager pladsen
+    db.run("UPDATE guides SET active = 1, package_id = (SELECT id FROM packages WHERE slug = 'firmaets-indgang'), slug = 'pynt-firmaets-indgang', title = 'Sådan pynter I firmaets indgang' WHERE slug = 'placer-fotobaggrunden'");
+    del = await mere();
+    assert.match(del, /href="\/inspiration\/pynt-firmaets-indgang"/);
+  });
+
+  test('trinene under formularen lover kun det, de næste sider spørger om', async () => {
+    const ctx = setup();
+    const trin = plain(block(forslagOf(await page(ctx)), /<ol class="step-list">/, 'ol'));
+    assert.match(trin, /På næste side skriver I postnummer og gerne, hvornår I vil i gang\. Derefter jeres kontaktoplysninger – og gerne lidt om stedet\./);
+    // Og det passer: trin 1 spørger om postnummer og »hvornår«, trin 2 om kontaktoplysninger og en besked
+    const _csrf = await csrfOf(ctx.agent, '/erhverv');
+    await post(ctx.agent, '/forespoergsel/aftale', { _csrf, place: 'cafe', areas: '1', seasons: ['jul'] }).expect(302);
+    const trin1 = (await ctx.agent.get('/forespoergsel').expect(200)).text;
+    assert.match(trin1, /<label for="postcode">/);
+    assert.match(trin1, /Hvornår vil I gerne i gang\?/);
+    assert.doesNotMatch(trin1, /<label for="(name|email|message)">/);
+  });
+
   test('alle interne links på siden fører til en side, der findes', async () => {
     const ctx = setup();
     const main = mainOf(await page(ctx));
@@ -255,15 +347,19 @@ describe('galleriet »Samme sted – fire sæsoner«', () => {
     }
 
     // Beskrivelse og billedtekst kommer fra catalog.listShowcase: »<område> <sæson>: <billedtekst>«
+    // Toppens billede (Butiksvindue til jul) står først på siden og er beskrevet dér – i rækken er det en gentagelse med alt="",
+    // men vælgeren får beskrivelsen fra data-alt.
     const rows = catalog.listShowcase(ctx.db).flatMap((sted) => sted.rows);
     assert.equal(rows.length, 12);
+    const heroSrc = '/img/seed/erhverv-vindue-jul.svg';
     for (const f of figs) {
       const row = rows.find((r) => r.area === f.area && r.season === f.season);
       assert.equal(f.src, row.image_url);
-      assert.equal(f.alt, row.alt);
+      assert.equal(f.describedAs, row.alt);
+      assert.equal(f.alt, f.src === heroSrc ? '' : row.alt, f.src);
       assert.equal(f.caption, row.caption);
       assert.ok(f.caption.length > 10, `${f.area}/${f.season} mangler billedtekst`);
-      assert.equal(f.alt, `${f.areaName} ${catalog.SEASON_PHRASES[f.season]}: ${f.caption}`);
+      assert.equal(f.describedAs, `${f.areaName} ${catalog.SEASON_PHRASES[f.season]}: ${f.caption}`);
       assert.equal(f.title, `${f.areaName} ${catalog.SEASON_PHRASES[f.season]}`);
       assert.equal(f.mark, true, `${f.src} mangler mærket »Inspiration«`); // tegningerne er ikke vores egne fotos
       assert.match(f.img, /\sloading="lazy"/);
@@ -275,7 +371,7 @@ describe('galleriet »Samme sted – fire sæsoner«', () => {
     assert.equal(figs.find((f) => f.area === 'vindue' && f.season === 'foraar').alt,
       'Butiksvindue om foråret: Grene med påskeæg og forårsblomster i udstillingen og plantekummer med forårsblomster foran');
     assert.equal(new Set(figs.map((f) => f.src)).size, 12); // tolv forskellige billeder
-    assert.equal(new Set(figs.map((f) => f.alt)).size, 12);
+    assert.equal(new Set(figs.map((f) => f.describedAs)).size, 12);
 
     // »Se opsætningen« ved de fire billeder, der har en pakke – de andre steder løses med et forslag
     assert.deepEqual(figs.filter((f) => f.area === 'indgang').map((f) => f.link), [
@@ -298,9 +394,11 @@ describe('galleriet »Samme sted – fire sæsoner«', () => {
     const jul = await page(ctx);
     assert.equal(catalog.currentSeason(process.env.LYS_TODAY), 'jul');
     assert.match(jul, /<div class="erh-galleri" data-erh-galleri data-season="jul">/);
-    // Toppen viser sæsonen fra et andet sted end det, galleriet starter på. Billedet er beskrevet i galleriet og er her en gentagelse.
+    // Toppen viser sæsonen fra et andet sted end det, galleriet starter på. Billedet står først på siden og er beskrevet her
+    // (designbeskrivelsens afsnit 2) – med JavaScript er galleriets rækker skjult, så ellers ville ingen beskrivelse af det være tilbage.
     const top = block(jul, /<section class="hero erh-hero"[^>]*>/, 'section');
-    assert.match(top, /<img src="\/img\/seed\/erhverv-vindue-jul\.svg" alt="" width="1200" height="900" fetchpriority="high">/);
+    assert.match(top, /<img src="\/img\/seed\/erhverv-vindue-jul\.svg" alt="Butiksvindue til jul: [^"]+" width="1200" height="900" fetchpriority="high">/);
+    assert.equal(figures(jul).find((f) => f.area === 'vindue' && f.season === 'jul').alt, ''); // gentagelsen i rækken
     assert.match(top, /<span class="mark mark-inspiration">Inspiration</);
     assert.match(sectionOf(jul, 'enkelt-saeson'), /<p class="card-eyebrow">Lige nu: Jul<\/p>\s*<h3 class="card-title"><a href="\/opsaetninger\/cafe-indgang-jul">/);
 
@@ -310,7 +408,7 @@ describe('galleriet »Samme sted – fire sæsoner«', () => {
       assert.equal(catalog.currentSeason('2026-04-10'), 'foraar');
       const foraar = await page(ctx);
       assert.match(foraar, /<div class="erh-galleri" data-erh-galleri data-season="foraar">/);
-      assert.match(block(foraar, /<section class="hero erh-hero"[^>]*>/, 'section'), /<img src="\/img\/seed\/erhverv-vindue-foraar\.svg" alt=""/);
+      assert.match(block(foraar, /<section class="hero erh-hero"[^>]*>/, 'section'), /<img src="\/img\/seed\/erhverv-vindue-foraar\.svg" alt="Butiksvindue om foråret: /);
       assert.match(sectionOf(foraar, 'enkelt-saeson'), /<p class="card-eyebrow">Lige nu: Forår<\/p>\s*<h3 class="card-title"><a href="\/opsaetninger\/cafe-indgang-foraar">/);
       assert.equal(figures(foraar).length, 12); // rækkerne er de samme hele året
     } finally {
@@ -339,11 +437,11 @@ describe('galleriet »Samme sted – fire sæsoner«', () => {
     assert.doesNotMatch(galleri, /<ul class="erh-raekke plain">\s*<\/ul>/);
     assert.doesNotMatch(html, /\ssrc=""/);
     for (const f of figs) {
-      assert.ok(f.src && f.alt && f.link && f.link.href && f.link.text, `${f.area}/${f.season} er ikke komplet`);
+      assert.ok(f.src && f.describedAs && f.link && f.link.href && f.link.text, `${f.area}/${f.season} er ikke komplet`);
     }
     // Uden billedtekst: beskrivelsen er stedet og sæsonen, og der står ingen tom tekst under billedet
     const udenTekst = figs.find((f) => f.area === 'vindue' && f.season === 'jul');
-    assert.equal(udenTekst.alt, 'Butiksvindue til jul');
+    assert.equal(udenTekst.describedAs, 'Butiksvindue til jul');
     assert.equal(udenTekst.caption, '');
     assert.doesNotMatch(galleri, /<span class="erh-billedtekst">\s*<\/span>/);
     assert.equal(count(html, /<h1\b/g), 1);
@@ -417,6 +515,76 @@ describe('galleriet »Samme sted – fire sæsoner«', () => {
     assert.match(js, /\.hidden = true/); // rækkerne skjules først, når vælgeren er bygget
     // Indhold sættes som tekst – aldrig som html – og intet hentes udefra
     assert.doesNotMatch(js, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function|https?:\/\//);
+  });
+
+  test('vælgeren virker: et klik skifter det store billede, beskrivelsen, aria-pressed og teksten – og de små billeder har mærket', () => {
+    // Scriptet køres mod et lille DOM med samme opbygning som sidens rækker (to steder, to sæsoner hver). Toppens billede går
+    // igen i rækken med alt="" – beskrivelsen står i data-alt, og vælgeren skal bruge den.
+    const { document, $ } = fakeDocument();
+    const rod = $('div', { 'data-erh-galleri': '', 'data-season': 'jul' });
+    document.body.appendChild(rod);
+    const raekke = (area, navn, billeder) => {
+      const afsnit = $('section', { 'data-area': area }, [$('h3', {}, navn)]);
+      for (const b of billeder) {
+        const figur = $('figure', { 'data-season': b.season, 'data-name': b.name, 'data-title': `${navn} ${b.name}`, 'data-alt': b.alt }, [
+          $('div', { class: 'media' }, [$('img', { src: b.src, alt: b.imgAlt ?? b.alt }),
+            $('span', { class: 'mark mark-inspiration' }, ['Inspiration', $('span', { class: 'visually-hidden' }, ': Billedet er en illustration')])]),
+          $('figcaption', {}, [$('span', { class: 'erh-billedtekst' }, b.caption), $('a', { href: b.href }, 'Se opsætningen')]),
+        ]);
+        afsnit.appendChild(figur);
+      }
+      rod.appendChild(afsnit);
+      return afsnit;
+    };
+    const cafe = raekke('indgang', 'Caféindgang', [
+      { season: 'foraar', name: 'Forår', src: '/a-foraar.svg', alt: 'Café om foråret', caption: 'Påskeliljer', href: '/opsaetninger/a' },
+      { season: 'jul', name: 'Jul', src: '/a-jul.svg', alt: 'Café til jul', caption: 'Grantræer', href: '/opsaetninger/b' },
+    ]);
+    const vindue = raekke('vindue', 'Butiksvindue', [
+      { season: 'foraar', name: 'Forår', src: '/b-foraar.svg', alt: 'Vindue om foråret', caption: 'Grene', href: '#forslag' },
+      { season: 'jul', name: 'Jul', src: '/b-jul.svg', alt: 'Vindue til jul', imgAlt: '', caption: 'Juletræ', href: '#forslag' },
+    ]);
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'erhverv.js'), 'utf8'), { document, window: {}, setTimeout: () => 0 });
+
+    // Rækkerne er skjult, og vælgeren står først – den starter på det første sted i sæsonen fra serveren
+    assert.equal(cafe.hidden, true);
+    assert.equal(vindue.hidden, true);
+    const vaelger = rod.children[0];
+    assert.equal(vaelger.className, 'erh-vaelger');
+    const stort = vaelger.querySelector('.erh-scene').querySelector('img');
+    const steder = vaelger.querySelector('.erh-steder').children;
+    const thumbs = () => vaelger.querySelector('.erh-saesoner').children;
+    const om = vaelger.querySelector('.erh-om');
+    const pressed = (list) => list.map((k) => k.getAttribute('aria-pressed'));
+    assert.deepEqual([stort.src, stort.alt], ['/a-jul.svg', 'Café til jul']);
+    assert.deepEqual(pressed(steder), ['true', 'false']);
+    assert.deepEqual(pressed(thumbs()), ['false', 'true']);
+    assert.equal(om.textContent, 'Caféindgang JulGrantræerSe opsætningen');
+    assert.equal(om.getAttribute('aria-live'), 'polite');
+    // Det store billede har mærket med forklaringen; de små har et lille mærke uden forklaring, skjult for skærmlæsere
+    assert.equal(vaelger.querySelector('.erh-scene').querySelector('.mark-inspiration').textContent, 'Inspiration: Billedet er en illustration');
+    for (const knap of thumbs()) {
+      const maerke = knap.querySelector('.mark-inspiration');
+      assert.ok(maerke, 'det lille billede mangler mærket »Inspiration«');
+      assert.equal(maerke.textContent, 'Inspiration');
+      assert.equal(maerke.getAttribute('aria-hidden'), 'true');
+      assert.equal(knap.querySelector('img').alt, '');
+    }
+
+    // Klik på sæsonen »Forår«
+    thumbs()[0].click();
+    assert.deepEqual([stort.src, stort.alt], ['/a-foraar.svg', 'Café om foråret']);
+    assert.deepEqual(pressed(thumbs()), ['true', 'false']);
+    assert.equal(om.textContent, 'Caféindgang ForårPåskeliljerSe opsætningen');
+
+    // Klik på stedet »Butiksvindue«: samme sæson, nyt sted – og beskrivelsen fra data-alt, selv om billedet i rækken har alt=""
+    steder[1].click();
+    assert.deepEqual([stort.src, stort.alt], ['/b-foraar.svg', 'Vindue om foråret']);
+    assert.deepEqual(pressed(steder), ['false', 'true']);
+    thumbs()[1].click();
+    assert.deepEqual([stort.src, stort.alt], ['/b-jul.svg', 'Vindue til jul']);
+    assert.equal(om.querySelector('a').getAttribute('href'), '#forslag');
+    assert.equal(vaelger.querySelector('.erh-scene').querySelectorAll('.mark-inspiration').length, 1); // mærket skiftes, ikke lægges oven på
   });
 });
 
@@ -563,6 +731,31 @@ describe('sammenligningen »Engangsudsmykning eller sæsonaftale?«', () => {
     setting(db, 'service_area', '');
     assert.doesNotMatch(mainOf(await page(ctx)), /serviceområde|erh-omraade/i);
   });
+
+  test('tal skrevet på dansk: »1.795« er 1.795 kr. – og forespørgslen viser samme regneeksempel som siden', async () => {
+    const ctx = setup();
+    const { db, agent } = ctx;
+    setting(db, 'agreement_price', '1.795');
+    setting(db, 'agreement_areas', '2');
+    setting(db, 'agreement_shifts', '1');
+    const t = tableOf(await page(ctx));
+    assert.deepEqual(t.texts.map((r) => r[2]), [
+      'Op til 2 områder', '1 årligt skift', 'Lokal levering og opsætning i aftalt omfang',
+      'Fast pris pr. måned – regneeksempel: 1.795 kr. pr. måned Eksempelpris inkl. moms',
+    ]);
+    // Det samme regneeksempel ved forslaget i »Min forespørgsel« – med ental for ét skift
+    const _csrf = await csrfOf(agent, '/erhverv');
+    await post(agent, '/forespoergsel/aftale', { _csrf, place: 'cafe', areas: '2', seasons: ['foraar', 'jul'] }).expect(302);
+    const kurv = plain(mainOf((await agent.get('/forespoergsel').expect(200)).text));
+    assert.match(kurv, /Regneeksempel: en sæsonaftale med op til 2 områder og 1 årligt skift koster 1\.795 kr\. pr\. måned/);
+    // Tal, siden ikke kan bruge, giver hverken et eksempel på siden eller i forespørgslen
+    for (const skaev of ['0.5', 'Infinity', '-1795']) {
+      setting(db, 'agreement_price', skaev);
+      assert.match(tableOf(await page(ctx)).texts[3][2], /den står i jeres tilbud$/, skaev);
+      const igen = plain(mainOf((await agent.get('/forespoergsel').expect(200)).text));
+      assert.doesNotMatch(igen, /Regneeksempel|∞|NaN|0\.5/, skaev);
+    }
+  });
 });
 
 // ---------- Formularen ----------
@@ -581,10 +774,13 @@ describe('formularen #forslag', () => {
     assert.deepEqual(csrf.map((i) => i.name), ['_csrf']);
     assert.ok(csrf[0].value.length >= 20);
 
-    // Tre grupper med hver sin overskrift (fieldset og legend)
+    // Tre grupper med hver sin overskrift (fieldset og legend). Kravet står i overskriften – ikke kun i fejlen bagefter –
+    // og de to radiogrupper er markeret som påkrævede (formularen har novalidate, så browseren blander sig ikke).
     assert.deepEqual([...f.src.matchAll(/<fieldset\b[^>]*>\s*<legend>([\s\S]*?)<\/legend>/g)].map((m) => plain(m[1])), [
-      'Hvilken type sted er det?', 'Hvor mange områder skal vi pynte?', 'Hvilke sæsoner?',
+      'Hvilken type sted er det? (vælg én)', 'Hvor mange områder skal vi pynte? (vælg én)', 'Hvilke sæsoner? (vælg mindst én)',
     ]);
+    for (const tag of f.src.match(/<input type="radio"[^>]*>/g)) assert.match(tag, /\srequired(?=[\s>])/, tag);
+    for (const tag of f.src.match(/<input type="checkbox"[^>]*>/g)) assert.doesNotMatch(tag, /\srequired/, tag); // én af dem er nok
     const felter = (name) => f.inputs.filter((i) => i.name === name).map((i) => [i.type, i.id, i.value, i.label]);
     assert.deepEqual(felter('place'), Object.entries(catalog.PLACES).map(([key, label]) => ['radio', `place-${key}`, key, label]));
     assert.deepEqual(felter('areas'), [['radio', 'areas-1', '1', '1 område'], ['radio', 'areas-2', '2', '2 områder'], ['radio', 'areas-3', '3', '3 eller flere']]);
@@ -648,7 +844,7 @@ describe('formularen #forslag', () => {
     assert.match(html, /\sid="seasons-foraar"/); // linket i oversigten peger på feltet
 
     // Fejlen står ved feltet og er knyttet til gruppen
-    assert.match(del, /<fieldset class="fieldset has-error" aria-describedby="seasons-hjaelp seasons-fejl">\s*<legend>Hvilke sæsoner\?<\/legend>/);
+    assert.match(del, /<fieldset class="fieldset has-error" aria-describedby="seasons-hjaelp seasons-fejl">\s*<legend>Hvilke sæsoner\? <span class="erh-krav">\(vælg mindst én\)<\/span><\/legend>/);
     assert.match(del, /<p class="error" id="seasons-fejl">Vælg mindst én sæson\.<\/p>/);
     assert.equal(count(del, /has-error/g), 1);
     assert.equal(count(del, /<p class="error"/g), 1);
@@ -705,7 +901,8 @@ describe('formularen #forslag', () => {
     const _csrf = await csrfOf(ctx.agent, '/erhverv');
     await post(ctx.agent, '/forespoergsel/aftale', { _csrf, place: '"><b>hacket', areas: '7', seasons: ['vinter'] }).expect(302);
     const snyd = await page(ctx);
-    assert.doesNotMatch(snyd, /hacket|vinter/);
+    assert.doesNotMatch(snyd, /hacket/);
+    assert.doesNotMatch(forslagOf(snyd), /vinter/); // (»vinteraften« kan godt stå i en billedbeskrivelse længere nede)
     assert.equal(count(forslagOf(snyd), /<p class="error"/g), 3);
     assert.deepEqual(chosen(formOf(snyd), 'seasons'), []);
   });
@@ -729,15 +926,15 @@ describe('formularen #forslag', () => {
     const html = res.text;
     const f = formOf(html);
     assert.deepEqual([chosen(f, 'place'), chosen(f, 'areas'), chosen(f, 'seasons')], [['reception'], ['3'], ['foraar', 'jul']]);
-    // Siden siger, at der allerede ligger et forslag, og at formularen opdaterer det
+    // Siden siger, at der allerede ligger et forslag, og at formularen afløser det. Knappen hedder det samme som altid (10.1).
     const linje = cartLib.agreementLine({ place: 'reception', areas: 3, seasons: ['foraar', 'jul'] });
     assert.equal(linje.name, 'Sæsonaftale med 2 årlige skift');
     const del = forslagOf(html);
     assert.match(del, /<div class="note note-success erh-har-forslag">/);
     assert.match(plain(del), new RegExp(`Der ligger allerede et forslag i jeres forespørgsel: ${linje.name} \\(${linje.note}\\)\\.`));
     assert.match(plain(del), /Kontor eller reception · 3 eller flere områder · Forår og jul/);
-    assert.match(del, /Ret valgene herunder for at opdatere det – eller <a href="\/forespoergsel">gå til »Min forespørgsel«<\/a>\./);
-    assert.equal(f.button, 'Opdater forslaget');
+    assert.match(del, /Sender I formularen igen, afløser det nye forslag det gamle\. Ellers kan I <a href="\/forespoergsel">gå til »Min forespørgsel«<\/a>\./);
+    assert.equal(f.button, 'Få forslag til min virksomhed');
     assert.match(del, /<p class="hint" id="forslag-hjaelp">Det er uforpligtende\. I får et tilbud, før noget er aftalt\.<\/p>/);
     assert.match(del, /^<section class="section section-alt erh-forslag" id="forslag"/); // »Ret forslaget« i forespørgslen lander her
     assert.match(html, /class="badge">1</); // forslaget tæller med i »Min forespørgsel«
@@ -778,8 +975,10 @@ describe('formularen #forslag', () => {
     const f = formOf(html);
     assert.deepEqual([chosen(f, 'place'), chosen(f, 'areas'), chosen(f, 'seasons')], [['butik'], ['2'], []]);
     const del = forslagOf(html);
-    assert.match(del, /<div class="error-summary" role="alert" id="forslag" tabindex="-1" data-error-summary>/);
-    assert.match(plain(del), /Der ligger allerede et forslag i jeres forespørgsel: Sæsonaftale med 4 årlige skift \(Café eller restaurant · 2 områder · Forår, sommer, efterår og jul\)\./);
+    // Overskriften siger, at ændringen ikke er gemt – ikke at forslaget mangler, for det gamle ligger der stadig
+    assert.match(del, /<div class="error-summary" role="alert" id="forslag" tabindex="-1" data-error-summary>\s*<h3>Ændringen er ikke gemt endnu<\/h3>/);
+    assert.doesNotMatch(plain(del), /ikke føjet til jeres forespørgsel/);
+    assert.match(plain(del), /Jeres tidligere forslag ligger stadig i forespørgslen: Sæsonaftale med 4 årlige skift \(Café eller restaurant · 2 områder · Forår, sommer, efterår og jul\)\./);
     assert.equal(count(html, /\sid="forslag"/g), 1);
     // Næste visning: det gemte forslag igen
     const igen = formOf(await page(ctx));
@@ -827,11 +1026,12 @@ describe('»Lej en enkelt sæson«', () => {
     // Hvert beløb har et prismærke: på det fremhævede kort og samlet under de små kort
     assert.match(kort[0], /<span class="amount">745 kr\.<\/span>[\s\S]*<span class="price-note price-note-example">Eksempelpris inkl\. moms<\/span>/);
     assert.match(del, /<p class="price-note price-note-block price-note-example">Alle beløb er eksempelpriser inkl\. moms<\/p>/);
-    // Billeder, der også står i galleriet, er beskrevet dér og er her en gentagelse; de andre har deres egen beskrivelse
-    const galleri = new Set(figures(html).map((f) => f.src));
+    // Kortene har deres egen beskrivelse: med JavaScript er galleriets rækker skjult, så et kort med alt="" ville have mærket
+    // »Inspiration« læst op ved et billede, der aldrig er beskrevet. Kun en gentagelse af toppens billede har alt="".
+    const top = block(html, /<section class="hero erh-hero"[^>]*>/, 'section').match(/<img\b[^>]*>/)[0];
     for (const k of kort) {
       const img = k.match(/<img\b[^>]*>/)[0];
-      if (galleri.has(attr(img, 'src'))) assert.equal(attr(img, 'alt'), '', attr(img, 'src'));
+      if (attr(img, 'src') === attr(top, 'src')) assert.equal(attr(img, 'alt'), '', attr(img, 'src'));
       else assert.ok(attr(img, 'alt').length > 10, `${attr(img, 'src')} mangler en beskrivelse`);
       assert.match(k, /<span class="mark mark-inspiration">Inspiration</);
     }

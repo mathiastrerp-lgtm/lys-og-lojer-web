@@ -113,3 +113,6 @@ module.exports = function inspirationRoutes() {
 
   return r;
 };
+
+// Til erhvervssiden (src/routes/erhverv.js): findes caféindgangens guide ikke på sin adresse, linkes der til en anden guide til erhverv.
+module.exports.isBusiness = isBusiness;

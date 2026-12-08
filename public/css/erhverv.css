@@ -11,7 +11,8 @@
                                       .erh-form (+ .erh-valg-2, .erh-valg-3, .erh-send)
     6. Lej en enkelt sæson            .erh-aktuel (sæsonens opsætning som et bredt kort) og .erh-pakker (resten som små kort)
     7. Administrationen (/admin/erhverv)  klasser med erh-adm-: gitteret .erh-adm-sted > .erh-adm-raekke > .erh-adm-plads
-                                      (.erh-adm-billede eller .erh-adm-tom + .erh-adm-om), regneeksemplet .erh-adm-eksempel,
+                                      (.erh-adm-billede eller .erh-adm-tom + .erh-adm-om, .erh-adm-gemt),
+                                      regneeksemplet .erh-adm-eksempel (formularen .erh-adm-eksempel-felter),
                                       formularen til én plads (.erh-adm-stort, .erh-adm-kort-felt, .erh-adm-fjern)
                                       og spørgsmålet, før et billede fjernes (.erh-adm-bekraeft)
    ========================================================================== */
@@ -42,6 +43,8 @@
 .erh-billede figcaption { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin-top: 10px; font-size: .92rem; line-height: 1.45; color: var(--ink-soft); }
 .erh-saeson { font: 600 1.1rem/1.25 var(--display); letter-spacing: -.01em; color: var(--ink); }
 .erh-se { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; }
+/* Ejerens egen billedtekst kan have lange ord eller en webadresse: den deles frem for at gøre siden bredere end skærmen. */
+.erh-billedtekst, .erh-om-titel, .erh-om-tekst { overflow-wrap: anywhere; }
 
 
 /* ==========================================================================
@@ -59,6 +62,10 @@
 .erh-steder button { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 8px 4px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink); font: 700 clamp(.8rem, 3.7vw, 1rem)/1.2 var(--body); overflow-wrap: anywhere; cursor: pointer; transition: background-color .15s, color .15s; }
 .erh-steder button:hover { background: var(--green-soft); }
 .erh-steder button[aria-pressed="true"] { background: var(--green); color: var(--paper); }
+/* I Windows' kontrasttilstand forsvinder baggrundsfarven – så får det valgte sted systemets markeringsfarve. */
+@media (forced-colors: active) {
+  .erh-steder button[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+}
 
 /* Det store billede. */
 .erh-scene { box-shadow: var(--shadow); }
@@ -76,6 +83,9 @@
 .erh-thumb[aria-pressed="true"] .erh-thumb-navn { color: var(--green-dark); }
 .erh-thumb[aria-pressed="true"] .erh-thumb-navn::before { content: ''; flex: none; width: 10px; height: 6px; margin-top: -3px; border-left: 2.5px solid var(--green); border-bottom: 2.5px solid var(--green); transform: rotate(-45deg); }
 .erh-thumb:focus-visible { outline-offset: 6px; }
+/* Mærket »Inspiration« på de små billeder: lille, så det ikke dækker billedet. */
+.erh-thumb-billede { position: relative; }
+.erh-thumb-billede > .mark-inspiration { position: absolute; left: 4px; top: 4px; min-height: 0; padding: 1px 5px; font-size: .62rem; line-height: 1.3; pointer-events: none; }
 
 /* Billedteksten til det valgte billede og linket videre. Læses op, når valget skifter (aria-live). */
 .erh-om { padding: 18px 20px 20px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--paper); }
@@ -117,16 +127,17 @@
   /* Den tomme celle over rækkeoverskrifterne fylder ikke – men er der stadig, så kolonnerne tæller ens for skærmlæsere. */
   .erh-tabel thead td { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
   .erh-tabel th, .erh-tabel td { width: auto; padding: 12px; }
-  /* »Engangsudsmykning« er et langt ord: skriften følger skærmens bredde, så ordet kan stå på én linje i sin halvdel. */
-  .erh-tabel thead th { font-size: clamp(.8rem, 3.7vw, 1.05rem); overflow-wrap: anywhere; }
+  /* »Engangsudsmykning« er et langt ord: skriften følger skærmens bredde, og ordet kan deles ved bindestregen i html'en (&shy;). */
+  .erh-tabel thead th { font-size: clamp(.9rem, 3.9vw, 1.05rem); hyphens: manual; overflow-wrap: anywhere; }
   .erh-tabel tbody th { grid-column: 1 / -1; width: auto; padding-bottom: 0; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
   .erh-tabel tbody td { padding-top: 4px; border-top: 0; }
   .erh-tabel th + th, .erh-tabel td + td { border-left: 1px solid var(--line); }
-  .erh-tabel .price-note { white-space: normal; }
+  /* Prismærket står på sin egen linje under beløbet, så det ikke deles over to linjer. */
+  .erh-tabel .price-note { display: table; margin: 4px 0 0; }
 }
 @media (max-width: 359.98px) {
   .erh-tabel th, .erh-tabel td { padding-inline: 8px; }
-  .erh-tabel thead th { font-size: .74rem; }
+  .erh-tabel .price-note { white-space: normal; }
 }
 
 
@@ -159,9 +170,12 @@
 .erh-form .choice { align-items: center; min-height: 52px; padding: 12px 14px; }
 .erh-form .choice input { margin: 0; }
 .erh-form .choice strong { font-weight: 700; }
-/* Sæsonerne står to og to – også på mobil. Antal områder står tre ved siden af hinanden, når der er plads. */
+/* Sæsonerne står to og to – også på mobil. Antal områder står tre ved siden af hinanden, når panelet har plads til, at hvert valg
+   kan stå på én linje (det afgøres af panelets egen bredde, ikke skærmens – panelet er smalt igen, når formularen står i højre spalte). */
 .erh-form .erh-valg-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-@media (min-width: 520px) { .erh-form .erh-valg-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.erh-form .erh-valg-3 { grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); }
+/* »(vælg én)« ved spørgsmålet: kravet står i teksten, ikke kun i fejlen bagefter. */
+.erh-krav { font-weight: 400; color: var(--ink-soft); }
 /* Fejl ved et valg: rød ramme om valgene og teksten lige under dem. */
 .erh-form .has-error .choice { border-color: var(--danger); }
 .erh-form .has-error input { box-shadow: none; }
@@ -233,10 +247,16 @@
   .erh-adm-raekke { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
-/* Regneeksemplet: de tal, der gælder nu, og vejen til Indstillinger. */
-.erh-adm-eksempel { max-width: 760px; margin-top: 8px; }
-.erh-adm-eksempel .kv { margin: 0 0 16px; }
-.erh-adm-eksempel .kv dd { color: var(--ink); }
+/* Beskeden ved den plads, der lige er gemt (siden åbner ved pladsen). */
+.erh-adm-gemt { margin: 6px 0 0; padding: 8px 10px 8px 14px; border-radius: var(--radius-sm); background: var(--green-soft); box-shadow: inset 4px 0 0 var(--green); color: var(--ink); font-size: .9rem; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
+
+/* Regneeksemplet: tre tal i en lille formular. Felterne står ved siden af hinanden, når der er plads. */
+.erh-adm-eksempel { max-width: 760px; margin-top: 8px; scroll-margin-top: 16px; }
+.erh-adm-eksempel .flash { margin: 0 0 16px; }
+.erh-adm-eksempel-felter { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 18px; }
+@media (min-width: 620px) { .erh-adm-eksempel-felter { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.erh-adm-eksempel-felter input { width: 100%; max-width: 12rem; }
+.erh-adm-nu { margin: 0 0 14px; color: var(--ink-soft); }
 .erh-adm-eksempel .form-actions { margin: 0 0 14px; }
 .erh-adm-fra { margin: 0; }
 .erh-adm-fra a { padding: 12px 0; font-weight: 700; }
@@ -252,8 +272,8 @@
 .erh-adm-bekraeft { max-width: 640px; }
 .erh-adm-bekraeft-top { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 14px; }
 .erh-adm-bekraeft-top > div { min-width: 0; }
-.erh-adm-bekraeft-top h2 { margin: 0 0 4px; overflow-wrap: break-word; }
-.erh-adm-bekraeft-top p { margin: 0; }
+.erh-adm-bekraeft-top h2 { margin: 0 0 4px; overflow-wrap: anywhere; }
+.erh-adm-bekraeft-top p { margin: 0; overflow-wrap: anywhere; }
 .erh-adm-bekraeft-billede { flex: none; width: 120px; }
 /* Billedet er lille på alle skærme – så er mærket »Inspiration« det også. */
 .erh-adm-bekraeft-billede > .mark-inspiration { left: 6px; top: 6px; min-height: 20px; padding: 1px 6px; font-size: .7rem; }

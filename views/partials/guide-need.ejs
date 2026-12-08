@@ -3,7 +3,10 @@
     pkg og product kommer fra catalog.getGuide() (en skjult eller slettet pakke eller vare er ikke med) – mindst én af dem skal være sat.
     pkgThumb og productThumb er det lille billede ved siden af navnet, eller null (se src/routes/inspiration.js).
     videre er guidens link videre: er det pakken selv (kind 'pakke'), er pakkens knap den grønne knap – og linket bærer antallet af borde.
-    Alle beløb har prismærket. De små billeder er pynt (alt=""): navnet står lige ved siden af. %>
+    Alle beløb har prismærket. De små billeder er pynt (alt=""): navnet står lige ved siden af. Er et af dem en illustration, står
+    mærket »Inspiration« én gang nederst i afsnittet – på billeder i den størrelse ville mærket dække det meste af billedet. %>
+<% const _smaa = [pkgThumb, productThumb].concat(pkg ? pkg.items.map(function (i) { return i.image; }) : []).filter(Boolean);
+   const _illustration = _smaa.some(function (img) { return img.inspiration; }); %>
 <section class="panel insp-need" id="det-skal-du-bruge" aria-labelledby="brug-title">
   <h2 id="brug-title">Det skal du bruge</h2>
 
@@ -62,4 +65,5 @@
     <p class="insp-item-action"><a class="btn btn-ghost btn-block" href="<%= product.url %>">Se varen</a></p>
   </div>
   <% } %>
+  <% if (_illustration) { %><p class="insp-need-note"><span class="mark mark-inspiration"><%= INSPIRATION_LABEL %></span> De små billeder er illustrationer og viser et eksempel på pynten.</p><% } %>
 </section>

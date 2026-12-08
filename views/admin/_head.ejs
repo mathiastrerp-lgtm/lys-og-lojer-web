@@ -17,6 +17,8 @@
   <div class="wrap">
     <a class="logo" href="/admin"><%- include('../partials/logo') %><span>Lys <em>og</em> Løjer</span></a>
     <% if (isAdmin) { %>
+    <%# »Se hjemmesiden« står på logoets række – så kan menuens punkter stå på én række på en computerskærm. %>
+    <a class="admin-site-link" href="/" target="_blank" rel="noopener">Se hjemmesiden ↗</a>
     <nav class="admin-nav" aria-label="Administration">
       <a href="/admin/forespoergsler" <%- path.startsWith('/admin/forespoergsler') ? 'aria-current="page"' : '' %>>Forespørgsler<% if (counts.modtaget) { %> <span class="badge"><%= counts.modtaget %></span><% } %></a>
       <a href="/admin/reservationer" <%- path.startsWith('/admin/reservationer') ? 'aria-current="page"' : '' %>>Reservationer</a>
@@ -27,7 +29,6 @@
       <a href="/admin/erhverv" <%- path.startsWith('/admin/erhverv') ? 'aria-current="page"' : '' %>>Erhverv</a>
       <a href="/admin/beskeder" <%- path.startsWith('/admin/beskeder') ? 'aria-current="page"' : '' %>>Beskeder<% if (unreadMessages) { %> <span class="badge"><%= unreadMessages %></span><% } %></a>
       <a href="/admin/indstillinger" <%- path.startsWith('/admin/indstillinger') ? 'aria-current="page"' : '' %>>Indstillinger</a>
-      <a href="/" target="_blank" rel="noopener">Se hjemmesiden ↗</a>
     </nav>
     <% } %>
   </div>

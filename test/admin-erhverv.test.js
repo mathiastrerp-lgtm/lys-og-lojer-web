@@ -11,7 +11,8 @@ const { setup, csrfOf } = require('./helpers');
 const catalog = require('../src/catalog');
 const { openDb } = require('../src/db');
 
-const PNG = Buffer.from('\x89PNG\r\n\x1a\n');
+// Et billede begynder med sin filsignatur – administrationen tjekker filens første bytes (her PNG).
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const INSPIRATION = 'Mærk som inspiration (ikke vores eget foto af opsætningen)';
 const SEED_DIR = path.join(__dirname, '..', 'public', 'img', 'seed');
 
@@ -100,20 +101,25 @@ async function save(ctx, area, season, changes = {}, files = []) {
   const page = await ctx.agent.get(url).expect(200);
   return post(ctx.agent, url, withFields(formFields(page.text, url), changes), files);
 }
-// Som save(), men kræver, at pladsen blev gemt – og giver beskeden på listen tilbage.
+// Som save(), men kræver, at pladsen blev gemt – og giver beskeden på listen tilbage. Efter at have gemt lander ejeren på
+// gitteret ved den plads, der lige er gemt (ankeret), og beskeden står ved pladsen – ikke øverst på en lang side.
+const backAt = (area, season) => `/admin/erhverv?gemt=${area}-${season}#${area}-${season}`;
 async function saved(ctx, area, season, changes = {}, files = []) {
   const res = await save(ctx, area, season, changes, files);
   assert.equal(res.status, 302, `${area}/${season} blev ikke gemt: ${plain(mainOf(res.text || '')).slice(0, 300)}`);
-  assert.equal(res.headers.location, '/admin/erhverv');
-  const list = await ctx.agent.get('/admin/erhverv').expect(200);
-  const flash = list.text.match(/<div class="flash flash-success" role="status">([\s\S]*?)<\/div>/);
-  return flash ? plain(flash[1]) : '';
+  assert.equal(res.headers.location, backAt(area, season));
+  const list = await ctx.agent.get(res.headers.location.split('#')[0]).expect(200);
+  assert.doesNotMatch(list.text, /<div class="flash flash-success"/); // ikke også øverst
+  const card = list.text.match(new RegExp(`<li class="erh-adm-plads[^"]*" id="${area}-${season}">([\\s\\S]*?)</li>`));
+  assert.ok(card, `pladsen ${area}-${season} findes ikke på listen`);
+  const note = card[1].match(/<p class="erh-adm-gemt" role="status">([\s\S]*?)<\/p>/);
+  return note ? plain(note[1]) : '';
 }
 // Fjerner pladsens billede: siden med spørgsmålet hentes, og dens formular sendes.
 async function removed(ctx, area, season) {
   const url = `${placeUrl(area, season)}/fjern`;
   const page = await ctx.agent.get(url).expect(200);
-  await postForm(ctx.agent, url, formFields(page.text, url)).expect(302).expect('Location', '/admin/erhverv');
+  await postForm(ctx.agent, url, formFields(page.text, url)).expect(302).expect('Location', backAt(area, season));
 }
 
 const row = (db, area, season) => db.get('SELECT * FROM showcase WHERE area = :area AND season = :season', { area, season });
@@ -166,7 +172,8 @@ function figures(html) {
       const link = fig.match(/<a\b[^>]*>[\s\S]*?<\/a>/);
       out.push({
         area: m[1], season: attr(fig, 'data-season'),
-        src: attr(img, 'src'), alt: attr(img, 'alt'),
+        // Beskrivelsen står i data-alt (vælgeren bruger den). Billedet i rækken har alt="", når det samme billede står øverst på siden.
+        src: attr(img, 'src'), alt: attr(fig, 'data-alt'), imgAlt: attr(img, 'alt'),
         caption: caption ? plain(caption[1]) : '',
         mark: /<span class="mark mark-inspiration">Inspiration</.test(fig),
         link: link ? { href: attr(link[0], 'href'), text: plain(link[0]) } : null,
@@ -349,44 +356,105 @@ describe('admin erhverv: gitteret med de tolv pladser', () => {
 // ---------- Regneeksemplet ----------
 
 describe('admin erhverv: sæsonaftalens regneeksempel', () => {
+  // Designbeskrivelsens afsnit 9: »Erhverv: … og sæsonaftalens regneeksempel«. Tallene rettes her – det er de samme
+  // indstillinger som under Indstillinger, så de to steder altid viser det samme.
+  const EXAMPLE = '/admin/erhverv/regneeksempel';
   const example = (html) => {
-    const card = html.match(/<section class="admin-card erh-adm-eksempel"[^>]*>([\s\S]*?)<\/section>/);
+    const card = html.match(/<section class="admin-card erh-adm-eksempel" id="regneeksempel"[^>]*>([\s\S]*?)<\/section>/);
     assert.ok(card, 'siden mangler regneeksemplet');
-    const pairs = [...card[1].matchAll(/<dt>([\s\S]*?)<\/dt>\s*<dd>([\s\S]*?)<\/dd>/g)].map((m) => [plain(m[1]), plain(m[2])]);
-    return { html: card[1], values: Object.fromEntries(pairs), text: plain(card[1]) };
+    const fields = formFields(card[1], EXAMPLE);
+    return { html: card[1], values: Object.fromEntries(fields.filter(([n]) => n.startsWith('agreement_'))), text: plain(card[1]) };
+  };
+  const saveExample = async (ctx, values) => {
+    const html = await listPage(ctx);
+    return postForm(ctx.agent, EXAMPLE, withFields(formFields(html, EXAMPLE), values));
   };
 
-  test('de gældende tal vises med prismærke og et link til Indstillinger – uden en formular mere til de samme tal', async () => {
+  test('tre felter med de gældende tal, en ledetekst og en hjælpetekst hver – og hvad erhvervssiden viser nu', async () => {
     const ctx = await adminSetup();
     const html = await listPage(ctx);
     const ex = example(html);
-    assert.deepEqual(ex.values, { 'Pris pr. måned': '1.795 kr. Eksempelpris inkl. moms', 'Antal områder': '2', 'Årlige skift': '4' });
+    assert.deepEqual(ex.values, { agreement_price: '1795', agreement_areas: '2', agreement_shifts: '4' });
+    const form = formHtml(ex.html, EXAMPLE);
+    assert.match(form, /^<form class="erh-adm-eksempel-form" method="post" action="\/admin\/erhverv\/regneeksempel" novalidate>/);
+    for (const [key, label] of [['agreement_price', 'Pris pr. måned (kr.)'], ['agreement_areas', 'Antal områder'], ['agreement_shifts', 'Årlige skift']]) {
+      assert.match(form, new RegExp(`<label for="${key}">${escapeRe(label)}</label>`));
+      // Et tekstfelt med taltastatur: et talfelt i browseren kan læse »1.795« som et decimaltal
+      const tag = form.match(new RegExp(`<input [^>]*id="${key}"[^>]*>`))[0];
+      assert.equal(attr(tag, 'type'), 'text');
+      assert.equal(attr(tag, 'inputmode'), 'numeric');
+      assert.equal(attr(tag, 'aria-describedby'), `${key}-hint`);
+    }
+    assert.match(plain(form), /Et helt tal fra 1 til 1\.000\.000\./);
+    assert.match(ex.text, /På erhvervssiden nu: 1\.795 kr\. pr\. måned Eksempelpris inkl\. moms Gem/);
     assert.match(ex.html, /<span class="price-note price-note-example">Eksempelpris inkl\. moms<\/span>/);
     assert.match(ex.text, /De er et regneeksempel og ikke en fast pris\./);
-    assert.match(ex.html, /<a class="btn btn-ghost btn-small" href="\/admin\/indstillinger#agreement_price">Ret regneeksemplet under Indstillinger<\/a>/);
-    // Tallene rettes ét sted: her er ingen felter til dem
-    const main = mainOf(html);
-    assert.doesNotMatch(main, /name="agreement_(price|areas|shifts)"/);
-    assert.doesNotMatch(main, /<form\b[^>]*action="\/admin\/indstillinger"/);
-    // Linket lander på feltet under Indstillinger
-    const indstillinger = await ctx.agent.get('/admin/indstillinger').expect(200);
-    assert.match(indstillinger.text, /<input type="number" id="agreement_price" name="agreement_price"/);
+    assert.match(form, /<button class="btn btn-primary btn-small" type="submit">Gem regneeksemplet<\/button>/);
     // »fra«-prisen i samme sammenligning: den billigste synlige erhvervsopsætning med en pris
     assert.match(ex.html, new RegExp(`<a href="/admin/pakker/${packageId(ctx.db, 'cafe-indgang-foraar')}">Caféens indgang – forår</a> til 475 kr\\.`));
   });
 
-  test('tallene følger Indstillinger – og er de samme, som erhvervssiden viser', async () => {
+  test('gemt her: erhvervssiden og Indstillinger viser de nye tal – og »1.795« er 1.795 kr.', async () => {
     const ctx = await adminSetup();
-    const { agent } = ctx;
-    const _csrf = await csrfOf(agent, '/admin/indstillinger');
-    await postForm(agent, '/admin/indstillinger', [['_csrf', _csrf], ['agreement_price', '2450'], ['agreement_areas', '3'], ['agreement_shifts', '6'], ['prices_approved', '1']]).expect(302);
-    const ex = example(await listPage(ctx));
-    assert.deepEqual(ex.values, { 'Pris pr. måned': '2.450 kr. inkl. moms', 'Antal områder': '3', 'Årlige skift': '6' });
-    assert.doesNotMatch(ex.html, /Eksempelpris/);
+    const { db, agent } = ctx;
+    const res = await saveExample(ctx, { agreement_price: '2.450', agreement_areas: ' 3 ', agreement_shifts: '6' });
+    assert.equal(res.status, 302);
+    assert.equal(res.headers.location, '/admin/erhverv?gemt=regneeksempel#regneeksempel');
+    assert.deepEqual(['agreement_price', 'agreement_areas', 'agreement_shifts'].map((k) => db.getSetting(k)), ['2450', '3', '6']);
+    // Beskeden står ved regneeksemplet, hvor ejeren lander – ikke øverst på siden
+    const list = (await agent.get('/admin/erhverv?gemt=regneeksempel').expect(200)).text;
+    assert.match(example(list).html, /<p class="flash flash-success erh-adm-gemt" role="status">Regneeksemplet er gemt og står nu på erhvervssiden\.<\/p>/);
+    assert.doesNotMatch(list, /<div class="flash flash-success"/);
+    assert.deepEqual(example(list).values, { agreement_price: '2450', agreement_areas: '3', agreement_shifts: '6' });
     const side = plain(mainOf(await publicPage(ctx)));
     assert.match(side, /Op til 3 områder/);
     assert.match(side, /6 årlige skift/);
     assert.match(side, /regneeksempel: 2\.450 kr\. pr\. måned/);
+    const indstillinger = await agent.get('/admin/indstillinger').expect(200);
+    assert.match(indstillinger.text, /id="agreement_price" name="agreement_price"[^>]*value="2450"/);
+
+    // Og omvendt: rettes tallene under Indstillinger, står de her
+    const _csrf = await csrfOf(agent, '/admin/indstillinger');
+    await postForm(agent, '/admin/indstillinger', [['_csrf', _csrf], ['agreement_price', '1.995'], ['agreement_areas', '2'], ['agreement_shifts', '4'], ['prices_approved', '1']]).expect(302);
+    assert.equal(db.getSetting('agreement_price'), '1995'); // »1.995« er 1.995 kr. – ikke 2 kr.
+    const ex = example(await listPage(ctx));
+    assert.deepEqual(ex.values, { agreement_price: '1995', agreement_areas: '2', agreement_shifts: '4' });
+    assert.match(ex.text, /På erhvervssiden nu: 1\.995 kr\. pr\. måned inkl\. moms Gem/);
+    assert.doesNotMatch(ex.html, /Eksempelpris/);
+  });
+
+  test('tal, der ikke kan bruges, afvises ved feltet – intet gemmes, og det skrevne står der stadig', async () => {
+    const ctx = await adminSetup();
+    const { db } = ctx;
+    const before = ['agreement_price', 'agreement_areas', 'agreement_shifts'].map((k) => db.getSetting(k));
+    const res = await saveExample(ctx, { agreement_price: '1795,50', agreement_areas: '', agreement_shifts: 'mange' });
+    assert.equal(res.status, 422);
+    assert.deepEqual(['agreement_price', 'agreement_areas', 'agreement_shifts'].map((k) => db.getSetting(k)), before);
+    const ex = example(res.text);
+    assert.deepEqual(ex.values, { agreement_price: '1795,50', agreement_areas: '', agreement_shifts: 'mange' });
+    const fejl = Object.fromEntries([...ex.html.matchAll(/<p class="error" id="(agreement_\w+)-fejl">([^<]+)<\/p>/g)].map((m) => [m[1], decode(m[2])]));
+    assert.deepEqual(fejl, {
+      agreement_price: 'Skriv et helt tal, fx 1.795.',
+      agreement_areas: 'Skriv antallet af områder, fx 2.',
+      agreement_shifts: 'Skriv antallet af årlige skift som et tal, fx 4.',
+    });
+    // Oversigten linker til felterne, og det første felt med en fejl får fokus
+    assert.match(ex.html, /<div class="error-summary" role="alert">\s*<h3>Regneeksemplet blev ikke gemt\. Ret felterne, og prøv igen\.<\/h3>/);
+    assert.deepEqual([...ex.html.matchAll(/<li><a href="#(agreement_\w+)">/g)].map((m) => m[1]), ['agreement_price', 'agreement_areas', 'agreement_shifts']);
+    const price = ex.html.match(/<input [^>]*id="agreement_price"[^>]*>/)[0];
+    assert.equal(attr(price, 'aria-invalid'), 'true');
+    assert.equal(attr(price, 'aria-describedby'), 'agreement_price-fejl agreement_price-hint');
+    assert.ok(hasAttr(price, 'autofocus'));
+    assert.equal(count(ex.html, /\sautofocus/g), 1);
+    // For store og for små tal
+    const res2 = await saveExample(ctx, { agreement_price: '0', agreement_areas: '21', agreement_shifts: '13' });
+    assert.equal(res2.status, 422);
+    assert.deepEqual(Object.values(Object.fromEntries([...example(res2.text).html.matchAll(/<p class="error" id="(agreement_\w+)-fejl">([^<]+)<\/p>/g)].map((m) => [m[1], decode(m[2])]))), [
+      'Skriv et tal fra 1 til 1.000.000.', 'Skriv et tal fra 1 til 20.', 'Skriv et tal fra 1 til 12.',
+    ]);
+    // Uden token: intet gemmes
+    await postForm(ctx.agent, EXAMPLE, [['agreement_price', '999']]).expect(403);
+    assert.equal(db.getSetting('agreement_price'), before[0]);
   });
 
   test('tomme eller ulæselige tal: ingen »0 kr.« og ingen »NaN« – og ingen »fra«-pris uden en erhvervsopsætning med pris', async () => {
@@ -395,9 +463,7 @@ describe('admin erhverv: sæsonaftalens regneeksempel', () => {
     for (const [key, value] of [['agreement_price', ''], ['agreement_areas', 'mange'], ['agreement_shifts', '0']]) db.setSetting(key, value);
     db.run("UPDATE packages SET price = 0 WHERE slug LIKE 'cafe-indgang-%' OR slug = 'firmaets-indgang'");
     const ex = example(await listPage(ctx));
-    assert.equal(ex.values['Pris pr. måned'], 'Ikke sat – erhvervssiden skriver, at prisen står i tilbuddet');
-    assert.equal(ex.values['Antal områder'], 'Ikke sat – erhvervssiden skriver »Efter aftale«');
-    assert.equal(ex.values['Årlige skift'], 'Ikke sat – erhvervssiden skriver »Efter aftale«');
+    assert.match(ex.text, /På erhvervssiden nu: ingen pris – siden skriver, at prisen står i tilbuddet Gem/);
     assert.doesNotMatch(ex.text, /\b0 kr\.|NaN|undefined/);
     assert.match(ex.text, /Engangsudsmykningen står uden »fra«-pris i sammenligningen/);
     assert.doesNotMatch(ex.html, /price-note/);
@@ -744,6 +810,69 @@ describe('admin erhverv: upload af et billede', () => {
     }
     await settle();
     assert.equal(uploads(ctx).length, 1); // hvert nyt billede har afløst det forrige
+  });
+
+  test('en html- eller svg-fil, der er omdøbt til .png, afvises ved feltet – filens første bytes afgør, om det er et billede', async () => {
+    const ctx = await adminSetup();
+    const { db } = ctx;
+    const url = placeUrl('indgang', 'jul');
+    const before = JSON.stringify(row(db, 'indgang', 'jul'));
+    const fakes = [
+      ['side.png', Buffer.from('<!DOCTYPE html><html><body>Hej</body></html>')],
+      ['tegning.png', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>')],
+      ['tom.png', Buffer.alloc(0)],
+      ['kort.jpg', Buffer.from([0xff, 0xd8])],
+    ];
+    for (const [filename, bytes] of fakes) {
+      const page = await ctx.agent.get(url).expect(200);
+      let req = ctx.agent.post(url);
+      for (const [name, value] of withFields(formFields(page.text, url), { image_alt: 'Et forsøg', caption: 'Ny tekst' })) req = req.field(name, String(value));
+      const res = await req.attach('image', bytes, { filename, contentType: filename.endsWith('.jpg') ? 'image/jpeg' : 'image/png' });
+      assert.equal(res.status, 422, filename);
+      assert.deepEqual(errorsOf(res.text).at, { image: 'Filen er ikke et billede, vi kan vise. Vælg en JPG-, PNG- eller WebP-fil.' }, filename);
+    }
+    await settle();
+    assert.deepEqual(uploads(ctx), []);
+    assert.equal(JSON.stringify(row(db, 'indgang', 'jul')), before);
+    // Rigtige billeder af de fire typer tages imod
+    const real = {
+      'foto.jpg': Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1]),
+      'foto.webp': Buffer.concat([Buffer.from('RIFF'), Buffer.from([0x24, 0, 0, 0]), Buffer.from('WEBPVP8 ')]),
+      'foto.gif': Buffer.from('GIF89a\x01\x00\x01\x00', 'latin1'),
+    };
+    for (const [filename, bytes] of Object.entries(real)) {
+      const page = await ctx.agent.get(url).expect(200);
+      let req = ctx.agent.post(url);
+      for (const [name, value] of withFields(formFields(page.text, url), { image_alt: `Foto som ${filename}` })) req = req.field(name, String(value));
+      const type = { jpg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' }[filename.split('.').pop()];
+      const res = await req.attach('image', bytes, { filename, contentType: type });
+      assert.equal(res.status, 302, filename);
+    }
+  });
+
+  test('for mange filer eller et alt for langt felt giver en forklaring på dansk – ikke »Der skete en fejl«', async () => {
+    const ctx = await adminSetup();
+    const { db } = ctx;
+    const before = JSON.stringify(db.all('SELECT * FROM showcase ORDER BY id'));
+    const errors = [];
+    const original = console.error;
+    console.error = (...args) => errors.push(args);
+    try {
+      const files = Array.from({ length: 13 }, (_, i) => ['image', `foto-${i}.png`]);
+      const many = await save(ctx, 'vindue', 'jul', { image_alt: 'Mange billeder' }, files);
+      assert.equal(many.status, 413);
+      assert.match(many.text, /<h1[^>]*>Det fylder for meget<\/h1>/);
+      assert.match(plain(many.text), /Formularen havde for mange billeder eller for meget tekst\./);
+      const long = await save(ctx, 'vindue', 'jul', { caption: 'x'.repeat(2 * 1024 * 1024) });
+      assert.equal(long.status, 413);
+      assert.doesNotMatch(long.text, /Der skete en fejl/);
+    } finally {
+      console.error = original;
+    }
+    assert.deepEqual(errors, [], 'intet stakspor i loggen');
+    await settle();
+    assert.deepEqual(uploads(ctx), []);
+    assert.equal(JSON.stringify(db.all('SELECT * FROM showcase ORDER BY id')), before);
   });
 
   test('kun ét billede pr. plads: det første under feltet »image« gemmes, og filer under andre navne slettes igen', async () => {

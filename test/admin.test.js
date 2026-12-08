@@ -11,7 +11,8 @@ const { setup, csrfOf, productId, sendInquiry } = require('./helpers');
 const catalog = require('../src/catalog');
 const { siteSettings, SETTING_DEFAULTS } = require('../src/mail');
 
-const PNG = Buffer.from('\x89PNG\r\n\x1a\n');
+// Et billede begynder med sin filsignatur – administrationen tjekker filens første bytes (her PNG).
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const INSPIRATION = 'Mærk som inspiration (ikke vores eget foto af opsætningen)';
 const PLADSHOLDERE = ['12 34 56 78', 'hej@lysogloejer.dk'];
 

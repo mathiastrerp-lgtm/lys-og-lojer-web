@@ -6,6 +6,7 @@ const { validateContact, createInquiry, findBySendToken, isUntouched, getInquiry
 const { verifyCsrf } = require('../app');
 const { kr, plural } = require('../format');
 const { db } = require('./faelles');
+const { agreementExample: agreementNumbers } = require('./erhverv');
 
 // Alt under /forespoergsel: »Min forespørgsel« fra første valg til kvittering.
 // Siden afgør aldrig selv, om noget kan bookes: »ser optaget ud« er en venlig besked og spærrer aldrig.
@@ -190,12 +191,11 @@ module.exports = function forespoergselRoutes() {
   });
 
   // Sæsonaftalens regneeksempel – vises som hjælpetekst ved forslaget, aldrig som en pris.
+  // Tallene læses som på erhvervssiden (src/routes/erhverv.js), så de to sider altid er enige.
   function agreementExample(settings) {
-    const price = Number(settings.agreement_price) || 0;
-    if (price <= 0) return '';
-    const areas = Number(settings.agreement_areas) || 0;
-    const shifts = Number(settings.agreement_shifts) || 0;
-    const scope = [areas > 0 ? `op til ${plural(areas, 'område', 'områder')}` : '', shifts > 0 ? `${shifts} årlige skift` : ''].filter(Boolean).join(' og ');
+    const { price, areas, shifts } = agreementNumbers(settings);
+    if (!price) return '';
+    const scope = [areas > 0 ? `op til ${plural(areas, 'område', 'områder')}` : '', shifts > 0 ? plural(shifts, 'årligt skift', 'årlige skift') : ''].filter(Boolean).join(' og ');
     return `Regneeksempel: en sæsonaftale${scope ? ` med ${scope}` : ''} koster ${kr(price)} pr. måned (${catalog.priceNote(settings)}). I får jeres egen pris i tilbuddet.`;
   }
 

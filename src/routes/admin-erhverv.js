@@ -4,11 +4,13 @@ const { today } = require('../format');
 const { agreementExample, comparisonOf } = require('./erhverv');
 
 // Administration af erhvervssiden (designbeskrivelsens afsnit 9, 3.3, 4.3 og 10.1): de tolv pladser i galleriet
-// »Samme sted – fire sæsoner« – tre steder gange fire sæsoner – og et kig på sæsonaftalens regneeksempel.
+// »Samme sted – fire sæsoner« – tre steder gange fire sæsoner – og sæsonaftalens regneeksempel, som også kan rettes her.
 // `r` er administrationens router (kun for den, der er logget ind); `tools` er de fælles værktøjer fra admin.js.
 //
 // Adresser (alle under /admin):
-//   GET  /erhverv                        de tolv pladser som et gitter – og regneeksemplet, som rettes under Indstillinger
+//   GET  /erhverv                        de tolv pladser som et gitter – og sæsonaftalens regneeksempel
+//   POST /erhverv/regneeksempel          gemmer regneeksemplet. Felter: agreement_price, agreement_areas, agreement_shifts
+//                                        (de samme indstillinger, som også kan rettes under Indstillinger)
 //   GET  /erhverv/<sted>/<sæson>         formularen til én plads
 //   POST /erhverv/<sted>/<sæson>         gemmer. Felter: image (fil), image_alt, caption, package_id, inspiration
 //   GET  /erhverv/<sted>/<sæson>/fjern   spørger, om billedet skal fjernes (virker uden JavaScript)
@@ -29,6 +31,13 @@ const FIELDS = [
   { key: 'image_alt', id: 'image_alt', label: 'Billedbeskrivelse' },
   { key: 'caption', id: 'caption', label: 'Billedtekst' },
   { key: 'package_id', id: 'package_id', label: 'Opsætning' },
+];
+
+// Regneeksemplets tre tal – i den rækkefølge, de står i formularen. `what` bruges i fejlbeskeden, `example` er et eksempel på et tal.
+const EXAMPLE_FIELDS = [
+  { key: 'agreement_price', what: 'prisen pr. måned i hele kroner', example: '1.795' },
+  { key: 'agreement_areas', what: 'antallet af områder', example: '2' },
+  { key: 'agreement_shifts', what: 'antallet af årlige skift', example: '4' },
 ];
 
 const tooLong = (what, max, length) => `${what} må højst være ${max} tegn. Du har skrevet ${length}.`;
@@ -86,7 +95,9 @@ module.exports = function adminErhverv(r, tools) {
   const onePlace = (d, { area, season }) => placeView(area, season, catalog.getShowcase(d, area, season), packagesById(d));
 
   // ---------- Gitteret ----------
-  r.get('/erhverv', (req, res) => {
+  // `saved` er pladsen, der lige er gemt eller tømt (»indgang-jul«): beskeden står så ved pladsen i stedet for øverst,
+  // og adressen har pladsens anker, så siden åbner dér. `example` er regneeksemplets felter ved en fejl.
+  function grid(req, res, { saved = '', example = null } = {}) {
     const d = db(req);
     const packages = packagesById(d);
     const listed = catalog.listShowcase(d);
@@ -102,14 +113,68 @@ module.exports = function adminErhverv(r, tools) {
     const filled = all.filter((p) => p.image);
     // Regneeksemplet og »fra«-prisen, præcis som erhvervssiden læser dem.
     const comparison = comparisonOf(catalog.listPackages(d, { primaryGroup: 'erhverv' }), res.locals.settings);
+    // Beskeden om den plads, der lige er gemt, står ved pladsen.
+    const flash = res.locals.flash;
+    const savedPlace = saved && flash && flash.type === 'success' ? all.find((p) => `${p.area}-${p.season}` === saved) : null;
+    if (savedPlace) {
+      savedPlace.savedNote = flash.text;
+      res.locals.flash = null;
+    }
+    const exampleNote = saved === 'regneeksempel' && flash && flash.type === 'success' ? flash.text : '';
+    if (exampleNote) res.locals.flash = null;
+    const settings = res.locals.settings;
+    const errors = example ? example.errors : {};
     res.render('admin/erhverv', {
       pageTitle: 'Erhverv',
       areas,
       counts: { total: all.length, filled: filled.length, drawings: filled.filter((p) => p.seed).length },
       currentSeason: catalog.currentSeason(today()),
-      example: agreementExample(res.locals.settings),
+      example: agreementExample(settings),
+      // Felterne til regneeksemplet: det, der blev skrevet (ved en fejl) – ellers det gemte tal eller standarden.
+      exampleFields: EXAMPLE_FIELDS.map((f) => {
+        const field = tools.settingField(f.key);
+        const stored = settings[f.key] !== undefined && settings[f.key] !== null && String(settings[f.key]).trim() !== '' ? String(settings[f.key]) : String(field.standard ?? '');
+        return { key: f.key, label: field.label, min: field.min, max: field.max, value: example ? example.values[f.key] : stored, error: errors[f.key] || '' };
+      }),
+      exampleNote,
+      exampleErrors: EXAMPLE_FIELDS.filter((f) => errors[f.key]).map((f) => ({ id: f.key, text: errors[f.key] })),
       cheapest: comparison.cheapest,
     });
+  }
+
+  r.get('/erhverv', (req, res) => {
+    const saved = typeof req.query.gemt === 'string' && /^[a-z]+(-[a-z]+)?$/.test(req.query.gemt) ? req.query.gemt : '';
+    grid(req, res, { saved });
+  });
+
+  // ---------- Sæsonaftalens regneeksempel ----------
+  // De samme tre indstillinger som under Indstillinger. Et tal kan skrives, som det står på siden (»1.795«), men skal være et
+  // helt tal mellem feltets mindste og største værdi – ellers står fejlen ved feltet, og intet gemmes.
+  r.post('/erhverv/regneeksempel', tools.verifyCsrf, (req, res) => {
+    const d = db(req);
+    const body = req.body || {};
+    const values = {};
+    const errors = {};
+    const numbers = {};
+    const fmt = (n) => n.toLocaleString('da-DK');
+    for (const f of EXAMPLE_FIELDS) {
+      const field = tools.settingField(f.key);
+      const typedValue = typed(body[f.key], 40);
+      values[f.key] = typedValue;
+      const n = tools.number(typedValue);
+      if (!typedValue) errors[f.key] = `Skriv ${f.what}, fx ${f.example}.`;
+      else if (!Number.isFinite(n)) errors[f.key] = `Skriv ${f.what} som et tal, fx ${f.example}.`;
+      else if (!Number.isInteger(n)) errors[f.key] = `Skriv et helt tal, fx ${f.example}.`;
+      else if (n < field.min || n > field.max) errors[f.key] = `Skriv et tal fra ${fmt(field.min)} til ${fmt(field.max)}.`;
+      else numbers[f.key] = n;
+    }
+    if (Object.keys(errors).length) {
+      res.status(422);
+      return grid(req, res, { example: { values, errors } });
+    }
+    d.tx(() => { for (const [key, n] of Object.entries(numbers)) d.setSetting(key, String(n)); });
+    req.flash('success', 'Regneeksemplet er gemt og står nu på erhvervssiden.');
+    res.redirect('/admin/erhverv?gemt=regneeksempel#regneeksempel');
   });
 
   // ---------- Formularen ----------
@@ -213,7 +278,7 @@ module.exports = function adminErhverv(r, tools) {
     let message = !file ? `${title} er gemt.` : oldImage ? `Billedet til ${title} er skiftet.` : `Billedet til ${title} er gemt og vises nu på erhvervssiden.`;
     if (pkg && !pkg.active) message += ` Opsætningen »${pkg.name}« er skjult, så billedet får ikke linket »Se opsætningen«, før den vises igen.`;
     req.flash('success', message);
-    res.redirect('/admin/erhverv');
+    res.redirect(`/admin/erhverv?gemt=${req.place.area}-${req.place.season}#${req.place.area}-${req.place.season}`);
   });
 
   // ---------- Fjern billedet ----------
@@ -237,6 +302,6 @@ module.exports = function adminErhverv(r, tools) {
     // Et uploadet billede slettes fra disken, og dets inspirationsmærke ryddes væk. Tegningerne i /img/seed/ røres ikke.
     tools.forgetImage(req, place.image.url);
     req.flash('success', `Billedet er fjernet fra ${place.title}. Pladsen er tom og vises ikke på erhvervssiden, før den får et nyt billede.`);
-    res.redirect('/admin/erhverv');
+    res.redirect(`/admin/erhverv?gemt=${req.place.area}-${req.place.season}#${req.place.area}-${req.place.season}`);
   });
 };

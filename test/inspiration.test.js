@@ -586,9 +586,13 @@ describe('inspirationssiderne som helhed', () => {
         const isLarge = (i) => /\swidth="(600|1200)"/.test(i.tag);
         const large = images(main).filter(isLarge);
         const small = images(main).filter((i) => !isLarge(i));
-        assert.equal(count(main, /class="mark mark-inspiration"/g), large.length, `${url}: mærket »Inspiration«`);
+        assert.equal(count(main, /class="mark mark-inspiration">Inspiration<span class="visually-hidden">/g), large.length, `${url}: mærket »Inspiration«`);
         for (const img of large) assert.ok(img.alt.length > 20, `${url}: ${img.src} mangler en beskrivelse`);
         for (const img of small) assert.equal(img.alt, '', `${url}: ${img.src}`);
+        // De små billeder er også tegninger: mærket står én gang under »Det skal du bruge« – ikke på hvert lille billede.
+        const note = /<p class="insp-need-note"><span class="mark mark-inspiration">Inspiration<\/span> De små billeder er illustrationer og viser et eksempel på pynten\.<\/p>/;
+        if (small.length) assert.match(main, note, `${url}: de små billeder mangler mærket »Inspiration«`);
+        else assert.doesNotMatch(main, /insp-need-note/, url);
       }
     }
   });

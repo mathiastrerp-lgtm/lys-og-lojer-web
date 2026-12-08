@@ -29,7 +29,8 @@
         navn: figur.getAttribute('data-name') || '',
         titel: figur.getAttribute('data-title') || '',
         src: img.getAttribute('src'),
-        alt: img.getAttribute('alt') || '',
+        // Beskrivelsen står i data-alt: billedet i rækken kan have alt="", fordi det samme billede står øverst på siden.
+        alt: figur.getAttribute('data-alt') || img.getAttribute('alt') || '',
         maerke: figur.querySelector('.mark-inspiration'), // mærket »Inspiration« – kun på de billeder, det gælder
         tekst: tekst ? tekst.textContent : '',
         link: figur.querySelector('figcaption a'),
@@ -101,6 +102,14 @@
         lille.width = 240;
         lille.height = 180;
         ramme.appendChild(lille);
+        // Er billedet en illustration, får det lille billede også mærket »Inspiration« – i en lille udgave uden forklaringen,
+        // som skærmlæseren allerede får ved det store billede (derfor aria-hidden).
+        if (b.maerke) {
+          var maerke = b.maerke.cloneNode(true);
+          maerke.querySelectorAll('.visually-hidden').forEach(function (skjult) { maerke.removeChild(skjult); });
+          maerke.setAttribute('aria-hidden', 'true');
+          ramme.appendChild(maerke);
+        }
         knap.appendChild(ramme);
         knap.appendChild(el('span', 'erh-thumb-navn', b.navn));
         knap.addEventListener('click', function () { vis(valgt.sted, b.saeson); });

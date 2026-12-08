@@ -1,6 +1,6 @@
 <%- include('_head') %>
 <%# Erhverv i administrationen (designbeskrivelsens afsnit 9): de tolv pladser i erhvervssidens galleri »Samme sted – fire sæsoner«
-    som et gitter – tre steder med hver fire sæsoner – og sæsonaftalens regneeksempel, som rettes under Indstillinger.
+    som et gitter – tre steder med hver fire sæsoner – og sæsonaftalens regneeksempel.
     Ruterne står i src/routes/admin-erhverv.js, stilen i afsnit 7 i public/css/erhverv.css (klasser med erh-adm-).
     På brede skærme står et steds fire sæsoner ved siden af hinanden; på små skærme er hver plads et kort med billedet til venstre. %>
 <div class="section-head"><h1>Erhverv</h1><a class="more-link" href="/erhverv" target="_blank" rel="noopener">Se erhvervssiden ↗</a></div>
@@ -29,6 +29,7 @@
         <% } %>
         <p class="erh-adm-pakke"><% if (p.package) { %>Opsætning: <a href="/admin/pakker/<%= p.package.id %>"><%= p.package.name %></a><% if (p.package.hidden) { %> <span class="muted">(skjult – billedet får ikke linket »Se opsætningen«)</span><% } %><% } else { %><span class="muted">Ingen opsætning tilknyttet</span><% } %></p>
         <% if (p.seed) { %><p class="erh-adm-pakke muted">Tegning fra demo-indholdet</p><% } %>
+        <% if (p.savedNote) { %><p class="erh-adm-gemt" role="status"><%= p.savedNote %></p><% } %>
         <p class="erh-adm-handling"><% if (p.image) { %><a class="btn btn-ghost btn-small" href="<%= p.url %>">Ret<span class="visually-hidden"> billedet til <%= p.title %></span></a><% } else { %><a class="btn btn-primary btn-small" href="<%= p.url %>">Tilføj<span class="visually-hidden"> et billede til <%= p.title %></span></a><% } %></p>
       </div>
     </li>
@@ -37,19 +38,34 @@
 </section>
 <% }) %>
 
-<%# Regneeksemplet rettes under Indstillinger – her vises kun de tal, der gælder nu, og vejen derhen. %>
-<section class="admin-card erh-adm-eksempel" aria-labelledby="eksempel-title">
+<%# Sæsonaftalens regneeksempel (designbeskrivelsens afsnit 9): de samme tre indstillinger som under Indstillinger, så de kan rettes her,
+    hvor de hører til. Felterne er tekstfelter med taltastatur, så »1.795« sendes, som det er skrevet (et talfelt i browseren kan læse
+    punktummet som decimaltegn). Fejl står ved feltet og i en oversigt; det første felt med en fejl får fokus. %>
+<section class="admin-card erh-adm-eksempel" id="regneeksempel" aria-labelledby="eksempel-title">
   <h2 id="eksempel-title">Sæsonaftalens regneeksempel</h2>
-  <p class="small muted">Tallene står i sammenligningen »Engangsudsmykning eller sæsonaftale?« på erhvervssiden. De er et regneeksempel og ikke en fast pris.</p>
-  <dl class="kv">
-    <dt>Pris pr. måned</dt>
-    <dd><% if (example.price) { %><%= kr(example.price) %> <%- include('../partials/price-note') %><% } else { %>Ikke sat – erhvervssiden skriver, at prisen står i tilbuddet<% } %></dd>
-    <dt>Antal områder</dt>
-    <dd><%= example.areas || 'Ikke sat – erhvervssiden skriver »Efter aftale«' %></dd>
-    <dt>Årlige skift</dt>
-    <dd><%= example.shifts || 'Ikke sat – erhvervssiden skriver »Efter aftale«' %></dd>
-  </dl>
-  <p class="form-actions"><a class="btn btn-ghost btn-small" href="/admin/indstillinger#agreement_price">Ret regneeksemplet under Indstillinger</a></p>
+  <p class="small muted">Tallene står i sammenligningen »Engangsudsmykning eller sæsonaftale?« på erhvervssiden og som hjælpetekst ved et forslag i »Min forespørgsel«. De er et regneeksempel og ikke en fast pris.</p>
+  <% if (exampleNote) { %><p class="flash flash-success erh-adm-gemt" role="status"><%= exampleNote %></p><% } %>
+  <% if (exampleErrors.length) { %>
+  <div class="error-summary" role="alert">
+    <h3>Regneeksemplet blev ikke gemt. Ret felterne, og prøv igen.</h3>
+    <ul><% exampleErrors.forEach(function (e) { %><li><a href="#<%= e.id %>"><%= e.text %></a></li><% }) %></ul>
+  </div>
+  <% } %>
+  <form class="erh-adm-eksempel-form" method="post" action="/admin/erhverv/regneeksempel" novalidate>
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="erh-adm-eksempel-felter">
+      <% let fokusFri = true; exampleFields.forEach(function (f) { const fokus = f.error && fokusFri; if (fokus) fokusFri = false; %>
+      <div class="field<%= f.error ? ' has-error' : '' %>">
+        <label for="<%= f.key %>"><%= f.label %></label>
+        <input type="text" inputmode="numeric" id="<%= f.key %>" name="<%= f.key %>" value="<%= f.value %>" autocomplete="off" aria-describedby="<%= f.error ? f.key + '-fejl ' : '' %><%= f.key %>-hint"<%- f.error ? ' aria-invalid="true"' : '' %><%- fokus ? ' autofocus' : '' %>>
+        <% if (f.error) { %><p class="error" id="<%= f.key %>-fejl"><%= f.error %></p><% } %>
+        <p class="hint" id="<%= f.key %>-hint">Et helt tal fra <%= f.min.toLocaleString('da-DK') %> til <%= f.max.toLocaleString('da-DK') %>.</p>
+      </div>
+      <% }) %>
+    </div>
+    <p class="erh-adm-nu">På erhvervssiden nu: <% if (example.price) { %><strong><%= kr(example.price) %> pr. måned</strong> <%- include('../partials/price-note') %><% } else { %>ingen pris – siden skriver, at prisen står i tilbuddet<% } %></p>
+    <p class="form-actions"><button class="btn btn-primary btn-small" type="submit">Gem regneeksemplet</button></p>
+  </form>
   <p class="small muted erh-adm-fra"><% if (cheapest) { %>Engangsudsmykningens »fra«-pris i samme sammenligning er den billigste synlige erhvervsopsætning med en pris – lige nu <a href="/admin/pakker/<%= cheapest.id %>"><%= cheapest.name %></a> til <%= kr(cheapest.price) %> <%- include('../partials/price-note') %><% } else { %>Engangsudsmykningen står uden »fra«-pris i sammenligningen, fordi ingen synlig erhvervsopsætning har en pris.<% } %></p>
 </section>
 <%- include('_foot') %>

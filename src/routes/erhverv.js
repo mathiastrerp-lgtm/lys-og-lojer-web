@@ -4,12 +4,14 @@ const catalog = require('../catalog');
 const cartLib = require('../cart');
 const { kr, plural, today } = require('../format');
 const { db } = require('./faelles');
+const { isBusiness: isBusinessGuide } = require('./inspiration');
 
 // Erhvervssiden (/erhverv) – designbeskrivelsens afsnit 10.1. Delene står i den rækkefølge, de vises:
 // top, galleriet »Samme sted – fire sæsoner«, sammenligningen, formularen #forslag, »Lej en enkelt sæson« og links videre.
 // På denne side tiltales kunden »I« og »jeres«.
 
-// Guiden om caféens indgang, som siden linker til, når den findes og er aktiv.
+// Guiden om caféens indgang, som siden linker til, når den findes og er aktiv. Har ejeren givet den en anden adresse
+// (eller skrevet sin egen), bruges den første synlige guide, der hører til erhverv (se guideOf).
 const GUIDE_SLUG = 'cafeindgang-fire-saesoner';
 // Rækkefølgen af formularens felter – i fejloversigten og i beskeden fra POST /forespoergsel/aftale.
 const FORM_FIELDS = [['place', 'place-cafe'], ['areas', 'areas-1'], ['seasons', 'seasons-foraar']];
@@ -19,8 +21,11 @@ const AREA_CHOICES = [[1, '1 område'], [2, '2 områder'], [3, '3 eller flere']]
 const text = (v) => (typeof v === 'string' ? v.trim() : '');
 
 // Et tal fra indstillingerne. Et tomt felt, en tekst og et tal under 1 giver 0 – så udelades tallet på siden.
+// Tallet læses, som det skrives på dansk: »1.795« er 1795 (punktum før præcis tre cifre er tusindtalsskilletegn), komma er decimaltegn.
 function positive(value) {
-  const n = Number(text(String(value ?? '')).replace(',', '.'));
+  let s = text(String(value ?? '')).replace(/\s/g, '');
+  if (/^\d{1,3}(\.\d{3})+(,\d*)?$/.test(s)) s = s.replace(/\./g, '');
+  const n = Number(s.replace(',', '.'));
   return Number.isFinite(n) && n >= 1 ? n : 0;
 }
 const whole = (value) => Math.floor(positive(value));
@@ -31,7 +36,7 @@ function agreementExample(settings) {
   return {
     areas: whole(settings.agreement_areas),
     shifts: whole(settings.agreement_shifts),
-    price: positive(settings.agreement_price),
+    price: Math.round(positive(settings.agreement_price)),
   };
 }
 
@@ -149,8 +154,17 @@ function formOf(req) {
   };
 }
 
-// Billedbeskrivelser, når samme billedfil står flere steder på siden: galleriets billeder er beskrevet dér, og en gentagelse
-// på et kort længere nede er ren pynt og får alt="" (designbeskrivelsens afsnit 2). Kortene bruger funktionen selv.
+// Guiden, siden linker til under »Vil I vide mere?«: caféindgangens guide – ellers den første synlige guide til erhverv
+// (en guide, hvis pakke hører til erhverv). Findes ingen, er der ingen guide at linke til.
+function guideOf(d) {
+  const guides = catalog.listGuides(d);
+  return guides.find((g) => g.slug === GUIDE_SLUG) || guides.find((g) => isBusinessGuide(d, g)) || null;
+}
+
+// Billedbeskrivelser, når samme billedfil står flere steder på siden (designbeskrivelsens afsnit 2): toppens billede er beskrevet,
+// og en gentagelse af det er ren pynt med alt="". Galleriets rækker er skjult, når vælgeren er bygget (public/js/erhverv.js), så
+// kortene under »Lej en enkelt sæson« har deres egen beskrivelse – ellers ville en skærmlæser høre mærket »Inspiration« ved
+// et billede, den aldrig har fået beskrevet. `urls` er de billeder, der allerede er beskrevet; kortene bruger funktionen selv.
 function describeOnce(urls) {
   const shown = new Set(urls);
   return (url, alt) => {
@@ -181,13 +195,14 @@ module.exports = function erhvervRoutes() {
     // så viser Tilbage-knappen ikke en gammel fejl, efter at forslaget er gemt.
     if (form.errorList.length || form.existing) res.set('Cache-Control', 'no-store');
 
+    const hero = heroOf(gallery, season);
     res.render('erhverv', {
       pageTitle: 'Sæsonudsmykning til virksomheder',
       metaDescription: 'Sæsonudsmykning til caféer, butikker og kontorer i Roskilde. Se det samme sted i fire sæsoner, sammenlign engangsudsmykning og sæsonaftale, og få et uforpligtende forslag.',
       scripts: ['/js/erhverv.js'],
       season,
       gallery,
-      hero: heroOf(gallery, season),
+      hero,
       comparison: comparisonOf(packages, settings),
       form,
       places: Object.entries(catalog.PLACES),
@@ -196,8 +211,8 @@ module.exports = function erhvervRoutes() {
       packages,
       single: seasonalFirst(packages, gallery, season),
       seasonName: catalog.SEASONS[season],
-      guide: catalog.listGuides(d).find((g) => g.slug === GUIDE_SLUG) || null,
-      altOnce: describeOnce(gallery.flatMap((sted) => sted.rows.map((row) => row.image.url))),
+      guide: guideOf(d),
+      altOnce: describeOnce(hero ? [hero.image.url] : []),
     });
   });
 

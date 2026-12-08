@@ -11,7 +11,8 @@ const request = require('supertest');
 const { setup, csrfOf, productId } = require('./helpers');
 const catalog = require('../src/catalog');
 
-const PNG = Buffer.from('\x89PNG\r\n\x1a\n');
+// Et billede begynder med sin filsignatur – administrationen tjekker filens første bytes (her PNG).
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const LIST = '/admin/inspiration';
 const NEW = '/admin/inspiration/ny';
 const SEED_DIR = path.join(__dirname, '..', 'public', 'img', 'seed');
