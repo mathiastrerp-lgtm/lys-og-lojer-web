@@ -210,24 +210,6 @@
           <% } %>
         </section>
 
-        <% if (resolved.hasLines) { %>
-          <section class="fq-panel" id="arrangement" aria-labelledby="arrangement-titel">
-            <h2 id="arrangement-titel">Om arrangementet</h2>
-            <p class="fq-intro">Valgfrit. Tallene hjælper os med at tjekke, at der er pynt nok.</p>
-            <div class="fq-row">
-              <div class="field <%= errors.guests ? 'has-error' : '' %>">
-                <label for="guests">Antal gæster <span class="fq-optional">(valgfrit)</span></label>
-                <input type="text" id="guests" name="guests" value="<%= values.guests %>" inputmode="numeric" maxlength="5" autocomplete="off"<%- describedBy('guests') %>>
-                <%- include('partials/err', { name: 'guests' }) %>
-              </div>
-              <div class="field <%= errors.tables ? 'has-error' : '' %>">
-                <label for="tables">Antal borde <span class="fq-optional">(valgfrit)</span></label>
-                <input type="text" id="tables" name="tables" value="<%= values.tables %>" inputmode="numeric" maxlength="5" autocomplete="off"<%- describedBy('tables') %>>
-                <%- include('partials/err', { name: 'tables' }) %>
-              </div>
-            </div>
-          </section>
-        <% } %>
       </div>
 
       <aside class="fq-aside" aria-labelledby="overblik-titel">

@@ -6,8 +6,8 @@ const { SETTING_DEFAULTS } = require('../mail');
 const { today } = require('../format');
 const { db } = require('./faelles');
 
-// Emnerne i kontaktformularen. Et andet emne kan komme med i adressen (?emne=…), fx fra pakkefinderen.
-const CONTACT_TOPICS = ['Spørgsmål om leje', 'Forslag til fest', 'Større udsmykning', 'Firma eller forening', 'Særlig løsning', 'Andet'];
+// Emnerne i kontaktformularen. Et andet emne kan komme med i adressen (?emne=…).
+const CONTACT_TOPICS = ['Spørgsmål om leje', 'Påskepynt', 'Halloweenpynt', 'Julepynt', 'Pynt til butik eller virksomhed', 'Andet'];
 
 // En værdi fra adressen kan være hvad som helst (Express giver en liste for ?a=1&a=2). Kun en tekst er et svar.
 const text = (v) => (typeof v === 'string' ? v.trim() : '');
@@ -18,6 +18,7 @@ function heroOf(settings) {
   const url = text(settings.hero_image);
   return {
     heading: text(settings.frontpage_heading) || SETTING_DEFAULTS.frontpage_heading,
+    text: text(settings.hero_text),
     tagline: text(settings.tagline),
     image: url ? { url, alt: text(settings.hero_image_alt) || `Dekorationer fra ${settings.company_name || SETTING_DEFAULTS.company_name}` } : null,
   };
@@ -48,6 +49,28 @@ function seasonImageAlt(d, season) {
   return row ? row.alt : `Eksempel på pynt til ${season.name.toLowerCase()}`;
 }
 
+// De tre målgrupper på forsiden. Billederne er tegninger (mærket »Inspiration«) af pynt fra sortimentet.
+const AUDIENCES = Object.freeze([
+  {
+    type: 'privat', eyebrow: 'Private', title: 'Haven, hoveddøren og terrassen',
+    text: 'Lej pynt til haven, hoveddøren eller terrassen – og slip for at opbevare den bagefter.',
+    cta: 'Få et tilbud til hjemmet',
+    image: '/img/seed/doerkrans-foraar.svg', alt: 'Forårskrans med lyse blade, små blomster og æg på en hoveddør',
+  },
+  {
+    type: 'butik', eyebrow: 'Butikker', title: 'Butiksvinduet og indgangen',
+    text: 'Skab blikfang i butiksvinduet, eller byd kunderne velkommen med sæsonpynt ved indgangen.',
+    cta: 'Få et tilbud til butikken',
+    image: '/img/seed/erhverv-vindue-foraar.svg', alt: 'Butiksvindue om foråret med grene med påskeæg og forårsblomster i udstillingen og to plantekummer med forårsblomster foran',
+  },
+  {
+    type: 'erhverv', eyebrow: 'Øvrige virksomheder', title: 'Receptionen og fællesarealerne',
+    text: 'Pynt receptionen, indgangspartiet eller fællesarealerne op til højtiden.',
+    cta: 'Få et tilbud til virksomheden',
+    image: '/img/seed/erhverv-reception-foraar.svg', alt: 'Reception om foråret med en forårsbuket på skranken og blomstrende grene i en gulvvase',
+  },
+].map((a) => Object.freeze(a)));
+
 // Billedbeskrivelser på en side, hvor samme billedfil kan stå flere steder (på forsiden fx sæsonens billede og pakkens kort
 // lige efter): første gang får billedet sin beskrivelse, en gentagelse er ren pynt og får alt="" (designbeskrivelsens afsnit 2).
 // Funktionen kaldes i den rækkefølge, billederne står på siden.
@@ -66,7 +89,7 @@ function contactPage(res, { values = {}, errors = {}, sent = false } = {}) {
   const topics = values.topic && !CONTACT_TOPICS.includes(values.topic) ? [values.topic, ...CONTACT_TOPICS] : CONTACT_TOPICS;
   res.render('contact', {
     pageTitle: 'Kontakt',
-    metaDescription: 'Kontakt Pyntvognen i Roskilde. Skriv til os om leje af dekorationer, pynt til festen eller sæsonudsmykning til din virksomhed.',
+    metaDescription: 'Kontakt Pyntvognen i Roskilde. Skriv til os om leje af sæsonpynt til påske, halloween og jul – til hjemmet, butikken eller virksomheden.',
     errors, values, sent, topics,
   });
 }
@@ -76,23 +99,23 @@ module.exports = function siteRoutes() {
   const r = express.Router();
 
   // ---------- Forside ----------
-  // Delene står i den rækkefølge, de vises: hero, tre opsætninger, budget, sæsonens plads, grupper, guides og de tre trin.
+  // Delene står i den rækkefølge, de vises: hero med påsken, de tre målgrupper, det gør vi for dig, sæsonens pynt,
+  // andre sæsoner, inspiration og kontakt.
   r.get('/', (req, res) => {
     const d = db(req);
-    const dato = today();
-    const picks = catalog.frontpagePackages(d, dato);
-    const season = catalog.frontpageOccasion(d, dato);
+    const season = catalog.frontpageOccasion(d, today());
+    // Andre sæsoner: de øvrige anledninger i højtiderne og haven – erhverv er en målgruppe, ikke en sæson.
+    const otherSeasons = catalog.listOccasions(d).filter((o) => o.group_slug !== 'erhverv' && (!season || o.id !== season.id));
     res.render('home', {
       hero: heroOf(res.locals.settings),
-      picks,
-      budgets: catalog.frontpageBudgets(d),
+      audiences: AUDIENCES,
       season,
       seasonAlt: season && season.hero_image ? seasonImageAlt(d, season) : '',
-      seasonItems: seasonHighlights(d, season, picks),
-      groups: catalog.listGroups(d),
+      seasonItems: seasonHighlights(d, season, []),
+      otherSeasons,
       guides: catalog.listGuides(d, { limit: 3 }),
       altOnce: describeOnce(),
-      metaDescription: 'Lej dekorationer til fest og erhverv hos Pyntvognen i Roskilde. Find en færdig pakke, eller lej pynten enkeltvis, og send en uforpligtende forespørgsel.',
+      metaDescription: 'Pyntvognen udlejer sæsonpynt til private, butikker og virksomheder i Roskilde og omegn. Vi pynter op til påske, halloween og jul – og henter pynten igen bagefter.',
     });
   });
 
@@ -108,7 +131,7 @@ module.exports = function siteRoutes() {
   r.get('/praktisk-info', (req, res) => {
     res.render('praktisk-info', {
       pageTitle: 'Praktisk info',
-      metaDescription: 'Praktisk info om at leje dekorationer hos Pyntvognen: betaling, depositum, levering, afhentning, opsætning, returnering og ændring af dato.',
+      metaDescription: 'Praktisk info om at leje sæsonpynt hos Pyntvognen: betaling, depositum, levering, afhentning, opsætning, returnering og ændring af dato.',
     });
   });
 
@@ -127,7 +150,7 @@ module.exports = function siteRoutes() {
       pageTitle: 'Om os',
       // Et tomt felt i admin giver standardteksten – siden skal aldrig stå tom.
       about: aboutPage(res.locals.settings),
-      metaDescription: 'Vi er Mathias, Kenneth og Benjamin Debes fra Roskilde. Hos Pyntvognen kan du leje pynt til jul, påske, halloween og fest – og aflevere den igen bagefter.',
+      metaDescription: 'Vi er Mathias, Kenneth og Benjamin Debes fra Roskilde. Hos Pyntvognen kan du leje pynt til påske, halloween og jul – og aflevere den igen bagefter.',
     });
   });
 

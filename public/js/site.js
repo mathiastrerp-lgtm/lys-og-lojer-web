@@ -36,7 +36,7 @@
     });
     // På brede skærme står menuen altid fremme – nulstil, når vinduet bliver bredt.
     if (window.matchMedia) {
-      var bred = window.matchMedia('(min-width: 1180px)');
+      var bred = window.matchMedia('(min-width: 1360px)');
       var nulstil = function () { if (bred.matches) saet(false); };
       if (bred.addEventListener) bred.addEventListener('change', nulstil);
       else if (bred.addListener) bred.addListener(nulstil);

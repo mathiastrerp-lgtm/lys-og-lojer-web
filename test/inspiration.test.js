@@ -61,11 +61,45 @@ function onward(main) {
 // Rækkerne i listen over pakkens dele som tekst, fx »8 × Borddekoration til ét bord …«.
 const partRows = (need) => [...need.matchAll(/<li class="insp-part">([\s\S]*?)<\/li>/g)].map((m) => ({ html: m[1], text: textOf(m[1]), links: links(m[1]) }));
 
+// De to guides i demo-indholdet. Påskeguiden har en pakke, caféguiden en pakke til erhverv.
 const GUIDES = {
-  borde: { slug: 'otte-konfirmationsborde', title: 'Sådan pynter du otte konfirmationsborde', image: '/img/seed/konfirmation-borde.svg' },
+  paaske: { slug: 'paaskepynt-hjemme-butik-kontor', title: 'Sådan pynter du op til påske – hjemme, i butikken og på kontoret', image: '/img/seed/paaske-indgang.svg' },
   cafe: { slug: 'cafeindgang-fire-saesoner', title: 'Sådan får caféens indgang fire udtryk på et år', image: '/img/seed/erhverv-indgang-foraar.svg' },
-  foto: { slug: 'placer-fotobaggrunden', title: 'Sådan placerer du en fotobaggrund', image: '/img/seed/fotobaggrund.svg' },
 };
+// Demo-indholdet har ingen guide med en enkelt vare. Testene, der skal bruge én, lægger den ind med addVareguide.
+const VAREGUIDE = { slug: 'lyskaede-over-terrassen', title: 'Sådan hænger du en lyskæde op over terrassen', image: '/img/seed/lyskaede.svg' };
+const VAREGUIDE_TRIN = [
+  ['Mål terrassen op', 'Lyskæden er 20 meter lang. Mål, hvor den skal hænge, og læg et par meter til at hænge den i bue.'],
+  ['Find fastgørelsespunkter', 'Brug husmuren, en pergola eller stolper. Der skal være et punkt for hver tre til fire meter.'],
+  ['Hæng kæden i bue', 'Lad kæden hænge lidt ned mellem punkterne – det giver et blødere lys og mindre træk i kæden.'],
+  ['Sæt stikket i', 'Kæden skal have en udendørs stikkontakt. Tænd den, når det begynder at blive mørkt.'],
+];
+function addVareguide(db) {
+  db.run(`INSERT INTO guides (slug, title, summary, image_url, image_alt, steps, product_id, sort)
+    VALUES (:slug, :title, 'Mål op, find fastgørelsespunkter og hæng lyskæden i bue, så terrassen lyser op om aftenen.', :image,
+      'Terrasse med en lyskæde med store pærer hængt i bue over et bord', :steps, :product_id, 3)`,
+  { ...VAREGUIDE, steps: VAREGUIDE_TRIN.map((s) => s.join('\n')).join('\n\n'), product_id: productId(db, 'lyskaede-20-m') });
+}
+// Alle tre guides: de to fra demo-indholdet og vareguiden.
+const ALL = [GUIDES.paaske, GUIDES.cafe, VAREGUIDE];
+function setupAlle() {
+  const ctx = setup();
+  addVareguide(ctx.db);
+  return ctx;
+}
+
+// Ingen pakke i demo-indholdet er til borde længere. Mekanikken findes stadig, så testene lægger selv en pakke ind.
+function addBordpakke(db) {
+  const sommer = db.get("SELECT id FROM occasions WHERE slug = 'sommer'").id;
+  db.run(`INSERT INTO packages (slug, name, summary, price, included_days, image_url, occasion_id, tables, sort)
+    VALUES ('bordlanterner-otte-borde', 'Bordlanterner til otte borde', 'Lanterner og bordlys til otte borde på terrassen.', 995, 7, '/img/seed/bordlys.svg', :sommer, 8, 50)`, { sommer });
+  const id = db.get("SELECT id FROM packages WHERE slug = 'bordlanterner-otte-borde'").id;
+  db.run('INSERT INTO package_occasions (package_id, occasion_id) VALUES (:id, :sommer)', { id, sommer });
+  db.run('INSERT INTO package_items (package_id, product_id, quantity) VALUES (:id, :p, 8)', { id, p: productId(db, 'bordlys-led') });
+  db.run('INSERT INTO package_items (package_id, product_id, quantity) VALUES (:id, :p, 1)', { id, p: productId(db, 'lyskaede-20-m') });
+  return id;
+}
+
 const urlOf = (g) => `/inspiration/${g.slug}`;
 const guideRow = (db, slug) => db.get('SELECT * FROM guides WHERE slug = :slug', { slug });
 const setGuide = (db, slug, column, value) => db.run(`UPDATE guides SET ${column} = :value WHERE slug = :slug`, { slug, value });
@@ -88,11 +122,11 @@ describe('/inspiration – listen med guides', () => {
     assert.match(headerOf(res.text), /<a href="\/inspiration" aria-current="page">Inspiration<\/a>/);
   });
 
-  test('viser de tre guides som kort i rækkefølge – med overskrift, intro, billede og mærket »Inspiration«', async () => {
+  test('viser de to guides som kort i rækkefølge – med overskrift, intro, billede og mærket »Inspiration«', async () => {
     const { agent, db } = setup();
     const main = await pageOf(agent, '/inspiration');
-    assert.deepEqual(cardHrefs(main), [urlOf(GUIDES.borde), urlOf(GUIDES.cafe), urlOf(GUIDES.foto)]);
-    for (const [i, g] of [GUIDES.borde, GUIDES.cafe, GUIDES.foto].entries()) {
+    assert.deepEqual(cardHrefs(main), [urlOf(GUIDES.paaske), urlOf(GUIDES.cafe)]);
+    for (const [i, g] of [GUIDES.paaske, GUIDES.cafe].entries()) {
       const card = cards(main)[i];
       const row = guideRow(db, g.slug);
       // Kortet står lige under sidens h1 – derfor h2
@@ -107,18 +141,19 @@ describe('/inspiration – listen med guides', () => {
     }
   });
 
-  test('har veje videre til pakkefinderen, pakkerne og erhverv', async () => {
+  test('har veje videre til tilbudsformularen, pakkerne og erhverv', async () => {
     const { agent } = setup();
     const hrefs = links(await pageOf(agent, '/inspiration')).map((l) => l.href);
-    for (const href of ['/fest', '/opsaetninger', '/erhverv']) assert.ok(hrefs.includes(href), `linket til ${href} mangler`);
+    for (const href of ['/tilbud', '/opsaetninger', '/erhverv']) assert.ok(hrefs.includes(href), `linket til ${href} mangler`);
   });
 
   test('følger rækkefølgen (sort), og en skjult guide er ikke med', async () => {
-    const { agent, db } = setup();
-    setGuide(db, GUIDES.foto.slug, 'sort', 0);
-    assert.deepEqual(cardHrefs(await pageOf(agent, '/inspiration')), [urlOf(GUIDES.foto), urlOf(GUIDES.borde), urlOf(GUIDES.cafe)]);
-    setGuide(db, GUIDES.borde.slug, 'active', 0);
-    assert.deepEqual(cardHrefs(await pageOf(agent, '/inspiration')), [urlOf(GUIDES.foto), urlOf(GUIDES.cafe)]);
+    const { agent, db } = setupAlle();
+    assert.deepEqual(cardHrefs(await pageOf(agent, '/inspiration')), ALL.map(urlOf));
+    setGuide(db, VAREGUIDE.slug, 'sort', -1);
+    assert.deepEqual(cardHrefs(await pageOf(agent, '/inspiration')), [urlOf(VAREGUIDE), urlOf(GUIDES.paaske), urlOf(GUIDES.cafe)]);
+    setGuide(db, GUIDES.paaske.slug, 'active', 0);
+    assert.deepEqual(cardHrefs(await pageOf(agent, '/inspiration')), [urlOf(VAREGUIDE), urlOf(GUIDES.cafe)]);
   });
 
   test('uden guides er siden stadig en venlig side med veje videre – ikke en fejl', async () => {
@@ -130,7 +165,7 @@ describe('/inspiration – listen med guides', () => {
     assert.equal(cards(main).length, 0);
     assert.match(textOf(main), /Der er ingen guides at læse lige nu\./);
     const hrefs = links(main).map((l) => l.href);
-    for (const href of ['/fest', '/opsaetninger', '/erhverv', '/kontakt']) assert.ok(hrefs.includes(href), `linket til ${href} mangler`);
+    for (const href of ['/tilbud', '/opsaetninger', '/erhverv', '/kontakt']) assert.ok(hrefs.includes(href), `linket til ${href} mangler`);
     assert.ok(!hrefs.some((h) => h.startsWith('/inspiration/')));
     // … og det gælder også, når tabellen er helt tom
     db.run('DELETE FROM guides');
@@ -140,9 +175,9 @@ describe('/inspiration – listen med guides', () => {
 
   test('deler to guides samme billede, beskrives det kun første gang (en gentagelse er pynt)', async () => {
     const { agent, db } = setup();
-    setGuide(db, GUIDES.cafe.slug, 'image_url', GUIDES.borde.image);
+    setGuide(db, GUIDES.cafe.slug, 'image_url', GUIDES.paaske.image);
     const [first, second] = cards(await pageOf(agent, '/inspiration'));
-    assert.equal(images(first)[0].alt, guideRow(db, GUIDES.borde.slug).image_alt);
+    assert.equal(images(first)[0].alt, guideRow(db, GUIDES.paaske.slug).image_alt);
     assert.equal(images(second)[0].alt, '');
   });
 });
@@ -151,8 +186,8 @@ describe('/inspiration – listen med guides', () => {
 
 describe('guidesiden', () => {
   test('hver guide har sin titel, introen som metabeskrivelse, én h1 og en vej tilbage til listen', async () => {
-    const { agent, db } = setup();
-    for (const g of Object.values(GUIDES)) {
+    const { agent, db } = setupAlle();
+    for (const g of ALL) {
       const res = await agent.get(urlOf(g)).expect(200);
       const row = guideRow(db, g.slug);
       assert.match(res.text, /<html lang="da">/);
@@ -168,8 +203,8 @@ describe('guidesiden', () => {
   });
 
   test('billedet har guidens danske beskrivelse og mærket »Inspiration«', async () => {
-    const { agent, db } = setup();
-    for (const g of Object.values(GUIDES)) {
+    const { agent, db } = setupAlle();
+    for (const g of ALL) {
       const figure = figureOf(await pageOf(agent, urlOf(g)));
       const [img] = images(figure);
       assert.equal(img.src, g.image);
@@ -180,56 +215,55 @@ describe('guidesiden', () => {
 
   test('mærket »Inspiration« følger billedet: ejerens eget foto har det ikke, før det er mærket i admin', async () => {
     const { agent, db } = setup();
-    setGuide(db, GUIDES.borde.slug, 'image_url', '/uploads/egne-borde.jpg');
-    let figure = figureOf(await pageOf(agent, urlOf(GUIDES.borde)));
-    assert.equal(images(figure)[0].src, '/uploads/egne-borde.jpg');
+    setGuide(db, GUIDES.paaske.slug, 'image_url', '/uploads/egen-paaskehave.jpg');
+    let figure = figureOf(await pageOf(agent, urlOf(GUIDES.paaske)));
+    assert.equal(images(figure)[0].src, '/uploads/egen-paaskehave.jpg');
     assert.doesNotMatch(figure, /mark-inspiration/);
-    catalog.markInspiration(db, '/uploads/egne-borde.jpg');
-    figure = figureOf(await pageOf(agent, urlOf(GUIDES.borde)));
+    catalog.markInspiration(db, '/uploads/egen-paaskehave.jpg');
+    figure = figureOf(await pageOf(agent, urlOf(GUIDES.paaske)));
     assert.match(figure, /<span class="mark mark-inspiration">Inspiration</);
   });
 
   test('uden billede og uden beskrivelse virker siden stadig', async () => {
     const { agent, db } = setup();
-    setGuide(db, GUIDES.borde.slug, 'image_url', '');
-    const main = await pageOf(agent, urlOf(GUIDES.borde));
+    setGuide(db, GUIDES.paaske.slug, 'image_url', '');
+    const main = await pageOf(agent, urlOf(GUIDES.paaske));
     assert.ok(!main.includes('insp-figure'));
-    assert.ok(main.includes(`<h1>${GUIDES.borde.title}</h1>`));
+    assert.ok(main.includes(`<h1>${GUIDES.paaske.title}</h1>`));
     // På listen og under »Flere guides« har kortet ingen tom billedflade – det er bare et kort med tekst
-    for (const url of ['/inspiration', urlOf(GUIDES.foto)]) {
-      const card = (await pageOf(agent, url)).match(new RegExp(`<article class="card card-guide[^"]*">(?:(?!</article>)[\\s\\S])*?href="${urlOf(GUIDES.borde)}"[\\s\\S]*?</article>`));
+    for (const url of ['/inspiration', urlOf(GUIDES.cafe)]) {
+      const card = (await pageOf(agent, url)).match(new RegExp(`<article class="card card-guide[^"]*">(?:(?!</article>)[\\s\\S])*?href="${urlOf(GUIDES.paaske)}"[\\s\\S]*?</article>`));
       assert.ok(card, `${url}: kortet mangler`);
       assert.doesNotMatch(card[0], /card-img/, url);
     }
     // Et billede uden beskrivelse får guidens titel som beskrivelse
-    setGuide(db, GUIDES.foto.slug, 'image_alt', '');
-    assert.equal(images(figureOf(await pageOf(agent, urlOf(GUIDES.foto))))[0].alt, GUIDES.foto.title);
+    setGuide(db, GUIDES.cafe.slug, 'image_alt', '');
+    assert.equal(images(figureOf(await pageOf(agent, urlOf(GUIDES.cafe))))[0].alt, GUIDES.cafe.title);
     // En guide uden intro har stadig en metabeskrivelse
-    setGuide(db, GUIDES.foto.slug, 'summary', '');
-    assert.match((await agent.get(urlOf(GUIDES.foto)).expect(200)).text, /<meta name="description" content="[^"]*Sådan placerer du en fotobaggrund[^"]*">/);
+    setGuide(db, GUIDES.cafe.slug, 'summary', '');
+    assert.match((await agent.get(urlOf(GUIDES.cafe)).expect(200)).text, /<meta name="description" content="[^"]*Sådan får caféens indgang fire udtryk på et år[^"]*">/);
   });
 
   test('trinene står i rækkefølge i en nummereret liste – overskrift (h3) og tekst for hvert trin', async () => {
-    const { agent, db } = setup();
-    const main = await pageOf(agent, urlOf(GUIDES.borde));
+    const { agent, db } = setupAlle();
+    const main = await pageOf(agent, urlOf(GUIDES.paaske));
     const items = stepItems(main);
     assert.deepEqual(items.map((s) => s.heading), [
-      'Læg en bordløber på hvert bord',
-      'Stil én dekoration midt på hvert bord',
-      'Tænd lanternerne',
-      'Stil velkomstskiltet ved indgangen',
-      'Har du ti borde?',
+      'Hjemme: haven, hoveddøren og terrassen',
+      'Butikken: blikfang i vinduet og ved døren',
+      'Kontoret: receptionen og indgangspartiet',
+      'Fortæl os om stedet',
     ]);
-    assert.match(items[2].text, /Tænd LED-lysene, lige før gæsterne kommer\./);
-    assert.match(items[4].text, /Vælg tilvalget »To ekstra borddekorationer« på pakken, så har du pynt til ti borde\./);
+    assert.match(items[1].text, /^Plantekummer med påskeliljer og tulipaner på hver sin side af døren byder kunderne velkommen\./);
+    assert.match(items[3].text, /Send gerne et billede af stedet med, så foreslår vi pynt, der passer\./);
     // Listen er en rigtig <ol>, og den står under sin egen overskrift på niveauet over trinenes
     assert.match(stepsOf(main), /^<ol class="step-list insp-steps"/);
     const how = cut(main, '<section class="insp-how"', '</section>');
     assert.match(how, /<h2 id="trin-title">Trin for trin<\/h2>\s*<ol/);
-    assert.equal(count(how, /<h3>/g), 5);
+    assert.equal(count(how, /<h3>/g), 4);
     assert.equal(count(main, /<h[456][\s>]/g) - count(main, /<h4 class="insp-parts-title">/g), 0, 'ingen overskrifter på et forkert niveau');
     // De to andre guides: samme trin som i databasen, i samme rækkefølge
-    for (const g of [GUIDES.cafe, GUIDES.foto]) {
+    for (const g of [GUIDES.cafe, VAREGUIDE]) {
       const expected = catalog.parseSteps(guideRow(db, g.slug).steps);
       assert.ok(expected.length >= 4, `${g.slug} skal have 4–5 trin`);
       assert.deepEqual(stepItems(await pageOf(agent, urlOf(g))).map((s) => [s.heading, s.text]), expected.map((s) => [s.heading, s.text]));
@@ -238,49 +272,59 @@ describe('guidesiden', () => {
 
   test('»Det skal du bruge«: pakken med pris og prismærke – og dens dele med antal og link', async () => {
     const { agent } = setup();
-    const main = await pageOf(agent, urlOf(GUIDES.borde));
+    const main = await pageOf(agent, urlOf(GUIDES.paaske));
     const need = needOf(main);
     assert.match(need, /<h2 id="brug-title">Det skal du bruge<\/h2>/);
-    assert.ok(links(need).some((l) => l.href === '/opsaetninger/lille-festpakke' && l.text === 'Lille festpakke til otte borde'), 'pakkens navn linker til pakken');
+    assert.ok(links(need).some((l) => l.href === '/opsaetninger/paaskehaven' && l.text === 'Påske i forhaven'), 'pakkens navn linker til pakken');
     const text = textOf(need);
-    assert.match(text, /995 kr\. Eksempelpris inkl\. moms/);
-    assert.match(text, /Dækker op til 8 borde/);
+    assert.match(text, /525 kr\. for op til 14 dage Eksempelpris inkl\. moms/);
+    // Pakken er ikke til borde
+    assert.doesNotMatch(text, /Dækker op til|borde/);
     const rows = partRows(need);
     assert.equal(rows.length, 2);
-    const dekoration = rows.find((r) => r.links.some((l) => l.href === '/pynt/borddekoration'));
-    const skilt = rows.find((r) => r.links.some((l) => l.href === '/pynt/velkomstskilt'));
-    assert.ok(dekoration && skilt, 'hver del linker til sin vare');
-    assert.match(dekoration.text, /^8 × Borddekoration til ét bord/);
-    assert.match(skilt.text, /^1 × Velkomstskilt på staffeli/);
+    const hare = rows.find((r) => r.links.some((l) => l.href === '/pynt/paaskehare-120-cm'));
+    const aeg = rows.find((r) => r.links.some((l) => l.href === '/pynt/kaempe-paaskeaeg'));
+    assert.ok(hare && aeg, 'hver del linker til sin vare');
+    assert.match(hare.text, /^1 × Påskehare 120 cm/);
+    assert.match(aeg.text, /^1 × Kæmpe påskeæg \(sæt af 4\)/);
     // Delenes små billeder er pynt – navnet står lige ved siden af
     for (const img of images(need)) assert.equal(img.alt, '');
     // Introens genvej fører ned til afsnittet
-    assert.ok(links(main).some((l) => l.href === '#det-skal-du-bruge' && l.text === 'Lille festpakke til otte borde'));
+    assert.ok(links(main).some((l) => l.href === '#det-skal-du-bruge' && l.text === 'Påske i forhaven'));
     // Og linkene virker
-    for (const href of ['/opsaetninger/lille-festpakke', '/pynt/borddekoration', '/pynt/velkomstskilt']) await agent.get(href).expect(200);
+    for (const href of ['/opsaetninger/paaskehaven', '/pynt/paaskehare-120-cm', '/pynt/kaempe-paaskeaeg']) await agent.get(href).expect(200);
   });
 
-  test('guiden om de otte borde sender videre til pakken med antallet af borde', async () => {
-    const { agent } = setup();
-    const main = await pageOf(agent, urlOf(GUIDES.borde));
+  test('en guide til en pakke til borde sender videre til pakken med antallet af borde', async () => {
+    const { agent, db } = setup();
+    setGuide(db, GUIDES.paaske.slug, 'package_id', addBordpakke(db));
+    const main = await pageOf(agent, urlOf(GUIDES.paaske));
+    const need = needOf(main);
+    assert.match(textOf(need), /Dækker op til 8 borde/);
+    const rows = partRows(need);
+    assert.match(rows.find((r) => r.links.some((l) => l.href === '/pynt/bordlys-led')).text, /^8 × Bordlys med LED \(sæt af 6\)/);
     const link = onward(main);
-    assert.equal(link.href, '/opsaetninger/lille-festpakke?borde=8');
+    assert.equal(link.href, '/opsaetninger/bordlanterner-otte-borde?borde=8');
     assert.equal(link.text, 'Se pakken til 8 borde');
     assert.match(link.cls, /\bbtn-primary\b/);
     await agent.get(link.href).expect(200);
-    // Den, der har et andet antal borde, kan gå til pakkefinderen
-    assert.ok(links(needOf(main)).some((l) => l.href === '/fest' && l.text === 'Find pynt til min fest'));
+    // Den, der skal have pyntet mere op, kan bede om et tilbud
+    assert.ok(links(need).some((l) => l.href === '/tilbud' && l.text === 'Få et tilbud'));
   });
 
   test('en pakke, der ikke er til borde, får ikke et antal med i linket videre', async () => {
     const { agent, db } = setup();
-    setGuide(db, GUIDES.borde.slug, 'package_id', db.get("SELECT id FROM packages WHERE slug = 'julehuset'").id);
-    const main = await pageOf(agent, urlOf(GUIDES.borde));
-    const link = onward(main);
+    let main = await pageOf(agent, urlOf(GUIDES.paaske));
+    let link = onward(main);
+    assert.equal(link.href, '/opsaetninger/paaskehaven');
+    assert.equal(link.text, 'Se pakken');
+    setGuide(db, GUIDES.paaske.slug, 'package_id', db.get("SELECT id FROM packages WHERE slug = 'julehuset'").id);
+    main = await pageOf(agent, urlOf(GUIDES.paaske));
+    link = onward(main);
     assert.equal(link.href, '/opsaetninger/julehuset');
     assert.equal(link.text, 'Se pakken');
     assert.doesNotMatch(textOf(needOf(main)), /borde/);
-    assert.ok(!links(needOf(main)).some((l) => l.href === '/fest'));
+    assert.ok(!links(needOf(main)).some((l) => l.href === '/tilbud'));
   });
 
   test('guiden om caféens indgang viser forårspakken med dens dele og sender videre til /erhverv#forslag', async () => {
@@ -301,30 +345,30 @@ describe('guidesiden', () => {
     for (const href of ['/opsaetninger/cafe-indgang-foraar', '/pynt/doerkrans-foraar', '/pynt/plantekummer-foraar']) await agent.get(href).expect(200);
   });
 
-  test('guiden om fotobaggrunden viser varen med pris og prismærke og sender videre til pakkefinderen', async () => {
-    const { agent } = setup();
-    const main = await pageOf(agent, urlOf(GUIDES.foto));
+  test('en guide med en vare viser varen med pris og prismærke og sender videre til tilbudsformularen', async () => {
+    const { agent } = setupAlle();
+    const main = await pageOf(agent, urlOf(VAREGUIDE));
     const need = needOf(main);
-    assert.ok(links(need).some((l) => l.href === '/pynt/fotobaggrund' && l.text === 'Fotobaggrund med blomster og lys'));
-    assert.ok(links(need).some((l) => l.href === '/pynt/fotobaggrund' && /\bbtn\b/.test(l.cls)));
-    assert.match(textOf(need), /895 kr\. Eksempelpris inkl\. moms/);
-    assert.match(textOf(need), /Mål: Bredde 220 cm/);
+    assert.ok(links(need).some((l) => l.href === '/pynt/lyskaede-20-m' && l.text === 'Lyskæde 20 m med store pærer'));
+    assert.ok(links(need).some((l) => l.href === '/pynt/lyskaede-20-m' && /\bbtn\b/.test(l.cls)));
+    assert.match(textOf(need), /225 kr\. .*Eksempelpris inkl\. moms/);
+    assert.match(textOf(need), /Mål: Længde 20 m · 40 pærer med 50 cm mellemrum/);
     assert.equal(partRows(need).length, 0, 'en vare har ingen dele');
     const link = onward(main);
-    assert.equal(link.href, '/fest');
-    assert.equal(link.text, 'Find pynt til min fest');
-    await agent.get('/pynt/fotobaggrund').expect(200);
+    assert.equal(link.href, '/tilbud');
+    assert.equal(link.text, 'Få et tilbud');
+    await agent.get('/pynt/lyskaede-20-m').expect(200);
   });
 
   test('prismærket: »Eksempelpris inkl. moms«, indtil priserne er godkendt – derefter »inkl. moms«', async () => {
-    const { agent, db } = setup();
-    for (const g of Object.values(GUIDES)) {
+    const { agent, db } = setupAlle();
+    for (const g of ALL) {
       const need = needOf(await pageOf(agent, urlOf(g)));
       assert.match(need, /<span class="price-note price-note-example">Eksempelpris inkl\. moms<\/span>/, g.slug);
       assert.equal(count(need, /class="price-note/g), count(need, /class="amount"/g), `${g.slug}: hvert beløb har sit prismærke`);
     }
     db.setSetting('prices_approved', '1');
-    for (const g of Object.values(GUIDES)) {
+    for (const g of ALL) {
       const html = (await agent.get(urlOf(g)).expect(200)).text;
       assert.doesNotMatch(html, /[Ee]ksempelpris/, g.slug);
       assert.match(needOf(mainOf(html)), /<span class="price-note">inkl\. moms<\/span>/, g.slug);
@@ -333,8 +377,8 @@ describe('guidesiden', () => {
 
   test('en pakke uden pris står som »Pris efter aftale« – uden prismærke', async () => {
     const { agent, db } = setup();
-    db.run("UPDATE packages SET price = 0 WHERE slug = 'lille-festpakke'");
-    const need = needOf(await pageOf(agent, urlOf(GUIDES.borde)));
+    db.run("UPDATE packages SET price = 0 WHERE slug = 'paaskehaven'");
+    const need = needOf(await pageOf(agent, urlOf(GUIDES.paaske)));
     assert.match(textOf(need), /Pris efter aftale/);
     assert.doesNotMatch(need, /price-note/);
     assert.doesNotMatch(textOf(need), /\b0 kr\./);
@@ -342,53 +386,59 @@ describe('guidesiden', () => {
 
   test('en del, der er skjult i kataloget, står i listen uden link', async () => {
     const { agent, db } = setup();
-    db.run("UPDATE products SET active = 0 WHERE slug = 'velkomstskilt'");
-    await agent.get('/pynt/velkomstskilt').expect(404);
-    const main = await pageOf(agent, urlOf(GUIDES.borde));
+    db.run("UPDATE products SET active = 0 WHERE slug = 'kaempe-paaskeaeg'");
+    await agent.get('/pynt/kaempe-paaskeaeg').expect(404);
+    const main = await pageOf(agent, urlOf(GUIDES.paaske));
     const rows = partRows(needOf(main));
     assert.equal(rows.length, 2);
-    assert.match(rows.find((r) => /Velkomstskilt/.test(r.text)).text, /^1 × Velkomstskilt på staffeli/);
-    assert.ok(!links(main).some((l) => l.href === '/pynt/velkomstskilt'), 'ingen links til en side, der ikke findes');
+    assert.match(rows.find((r) => /Kæmpe påskeæg/.test(r.text)).text, /^1 × Kæmpe påskeæg \(sæt af 4\)/);
+    assert.ok(!links(main).some((l) => l.href === '/pynt/kaempe-paaskeaeg'), 'ingen links til en side, der ikke findes');
   });
 
   test('har guiden både en pakke og en vare, vises begge – men en vare, der er en del af pakken, kun én gang', async () => {
     const { agent, db } = setup();
-    setGuide(db, GUIDES.borde.slug, 'product_id', productId(db, 'fotobaggrund'));
-    let need = needOf(await pageOf(agent, urlOf(GUIDES.borde)));
-    assert.ok(links(need).some((l) => l.href === '/opsaetninger/lille-festpakke'));
-    assert.ok(links(need).some((l) => l.href === '/pynt/fotobaggrund' && l.text === 'Fotobaggrund med blomster og lys'));
-    assert.match(textOf(need), /895 kr\. Eksempelpris inkl\. moms/);
-    assert.equal(onward(await pageOf(agent, urlOf(GUIDES.borde))).href, '/opsaetninger/lille-festpakke?borde=8');
-    setGuide(db, GUIDES.borde.slug, 'product_id', productId(db, 'borddekoration'));
-    need = needOf(await pageOf(agent, urlOf(GUIDES.borde)));
-    assert.equal(links(need).filter((l) => l.href === '/pynt/borddekoration').length, 1);
+    setGuide(db, GUIDES.paaske.slug, 'product_id', productId(db, 'paasketrae'));
+    let need = needOf(await pageOf(agent, urlOf(GUIDES.paaske)));
+    assert.ok(links(need).some((l) => l.href === '/opsaetninger/paaskehaven'));
+    assert.ok(links(need).some((l) => l.href === '/pynt/paasketrae' && l.text === 'Påsketræ med æg'));
+    assert.match(textOf(need), /165 kr\. .*Eksempelpris inkl\. moms/);
+    assert.equal(onward(await pageOf(agent, urlOf(GUIDES.paaske))).href, '/opsaetninger/paaskehaven');
+    setGuide(db, GUIDES.paaske.slug, 'product_id', productId(db, 'paaskehare-120-cm'));
+    need = needOf(await pageOf(agent, urlOf(GUIDES.paaske)));
+    assert.equal(links(need).filter((l) => l.href === '/pynt/paaskehare-120-cm').length, 1);
   });
 
   test('er pakkens billede et andet end guidens, vises det som et lille billede uden beskrivelse', async () => {
     const { agent, db } = setup();
-    // Som demo-indholdet er: guiden og pakken deler billede – det vises kun én gang (øverst)
-    let main = await pageOf(agent, urlOf(GUIDES.borde));
-    assert.equal(images(main).filter((i) => i.src === GUIDES.borde.image).length, 1);
-    setGuide(db, GUIDES.borde.slug, 'image_url', '/img/seed/bordlys.svg');
-    main = await pageOf(agent, urlOf(GUIDES.borde));
-    const thumb = images(needOf(main)).find((i) => i.src === GUIDES.borde.image);
+    // Som demo-indholdet er: caféguiden og dens pakke deler billede – det vises kun én gang (øverst)
+    let main = await pageOf(agent, urlOf(GUIDES.cafe));
+    assert.equal(images(main).filter((i) => i.src === GUIDES.cafe.image).length, 1);
+    // Påskeguiden har sit eget billede, og pakkens står som et lille billede
+    const pakkebillede = '/img/seed/paaske-hero.svg';
+    main = await pageOf(agent, urlOf(GUIDES.paaske));
+    const thumb = images(needOf(main)).find((i) => i.src === pakkebillede);
     assert.ok(thumb, 'pakkens billede mangler');
     assert.equal(thumb.alt, '');
+    // Får guiden pakkens billede, vises det kun øverst
+    setGuide(db, GUIDES.paaske.slug, 'image_url', pakkebillede);
+    main = await pageOf(agent, urlOf(GUIDES.paaske));
+    assert.equal(images(main).filter((i) => i.src === pakkebillede).length, 1);
+    assert.ok(!images(needOf(main)).some((i) => i.src === pakkebillede));
   });
 
   test('»Flere guides« viser de andre guides – ikke guiden selv og ikke skjulte', async () => {
-    const { agent, db } = setup();
-    let main = await pageOf(agent, urlOf(GUIDES.borde));
+    const { agent, db } = setupAlle();
+    let main = await pageOf(agent, urlOf(GUIDES.paaske));
     let more = cut(main, '<section class="insp-more"', '</section>');
     assert.match(more, /<h2 id="flere-title">Flere guides<\/h2>/);
-    assert.deepEqual(cardHrefs(more), [urlOf(GUIDES.cafe), urlOf(GUIDES.foto)]);
+    assert.deepEqual(cardHrefs(more), [urlOf(GUIDES.cafe), urlOf(VAREGUIDE)]);
     assert.ok(links(more).some((l) => l.href === '/inspiration'), 'link til hele listen');
     for (const img of images(more)) assert.ok(img.alt.length > 20, 'kortenes billeder er beskrevet');
     setGuide(db, GUIDES.cafe.slug, 'active', 0);
-    main = await pageOf(agent, urlOf(GUIDES.borde));
-    assert.deepEqual(cardHrefs(cut(main, '<section class="insp-more"', '</section>')), [urlOf(GUIDES.foto)]);
-    setGuide(db, GUIDES.foto.slug, 'active', 0);
-    main = await pageOf(agent, urlOf(GUIDES.borde));
+    main = await pageOf(agent, urlOf(GUIDES.paaske));
+    assert.deepEqual(cardHrefs(cut(main, '<section class="insp-more"', '</section>')), [urlOf(VAREGUIDE)]);
+    setGuide(db, VAREGUIDE.slug, 'active', 0);
+    main = await pageOf(agent, urlOf(GUIDES.paaske));
     assert.ok(!main.includes('Flere guides'));
     assert.ok(links(main).some((l) => l.href === '/inspiration'), 'brødkrummen fører stadig tilbage til listen');
   });
@@ -397,9 +447,9 @@ describe('guidesiden', () => {
     const { agent, db } = setup();
     for (let i = 1; i <= 4; i += 1) {
       db.run(`INSERT INTO guides (slug, title, summary, image_url, image_alt, steps, sort) VALUES (:slug, :title, 'En kort intro.', :image, 'En beskrivelse af billedet', 'Trin\nTekst', :sort)`,
-        { slug: `ekstra-${i}`, title: `Ekstra guide ${i}`, image: GUIDES.borde.image, sort: -i });
+        { slug: `ekstra-${i}`, title: `Ekstra guide ${i}`, image: GUIDES.paaske.image, sort: -i });
     }
-    const main = await pageOf(agent, urlOf(GUIDES.borde));
+    const main = await pageOf(agent, urlOf(GUIDES.paaske));
     const more = cut(main, '<section class="insp-more"', '</section>');
     assert.deepEqual(cardHrefs(more), ['/inspiration/ekstra-4', '/inspiration/ekstra-3', '/inspiration/ekstra-2']);
     for (const img of images(more)) assert.equal(img.alt, '', 'samme billedfil som guidens eget billede');
@@ -410,25 +460,27 @@ describe('guidesiden', () => {
 
 describe('en skjult eller ukendt guide', () => {
   test('en skjult guide svarer 404 og står hverken i listen, på forsiden eller under »Flere guides«', async () => {
-    const { agent, db } = setup();
-    await agent.get(urlOf(GUIDES.borde)).expect(200);
-    setGuide(db, GUIDES.borde.slug, 'active', 0);
-    const res = await agent.get(urlOf(GUIDES.borde)).expect(404);
+    const { agent, db } = setupAlle();
+    await agent.get(urlOf(GUIDES.paaske)).expect(200);
+    setGuide(db, GUIDES.paaske.slug, 'active', 0);
+    const res = await agent.get(urlOf(GUIDES.paaske)).expect(404);
     assert.match(res.text, /<h1>Siden findes ikke<\/h1>/);
-    for (const url of ['/inspiration', '/', urlOf(GUIDES.cafe), urlOf(GUIDES.foto)]) {
+    for (const url of ['/inspiration', '/', urlOf(GUIDES.cafe), urlOf(VAREGUIDE)]) {
       const html = (await agent.get(url).expect(200)).text;
-      assert.ok(!html.includes(urlOf(GUIDES.borde)), `${url} linker til den skjulte guide`);
-      assert.ok(!html.includes(GUIDES.borde.title), `${url} nævner den skjulte guide`);
+      assert.ok(!html.includes(urlOf(GUIDES.paaske)), `${url} linker til den skjulte guide`);
+      assert.ok(!html.includes(GUIDES.paaske.title), `${url} nævner den skjulte guide`);
     }
     // De andre guides står der stadig
-    assert.deepEqual(cardHrefs(await pageOf(agent, '/inspiration')), [urlOf(GUIDES.cafe), urlOf(GUIDES.foto)]);
+    assert.deepEqual(cardHrefs(await pageOf(agent, '/inspiration')), [urlOf(GUIDES.cafe), urlOf(VAREGUIDE)]);
     assert.ok((await agent.get('/')).text.includes(urlOf(GUIDES.cafe)));
   });
 
   test('en ukendt adresse svarer 404 på dansk – også mærkelige adresser', async () => {
     const { agent } = setup();
-    // Også adresser med en ødelagt %-kode (dem kan Express ikke læse) er bare sider, der ikke findes – ikke »Der skete en fejl«
-    for (const url of ['/inspiration/findes-ikke', '/inspiration/constructor', '/inspiration/__proto__', '/inspiration/%3Cscript%3E', '/inspiration/1', `/inspiration/${'a'.repeat(300)}`, '/inspiration/otte-konfirmationsborde/mere',
+    // Også adresser med en ødelagt %-kode (dem kan Express ikke læse) er bare sider, der ikke findes – ikke »Der skete en fejl«.
+    // De to guides, der blev taget ud med festerne, findes heller ikke.
+    for (const url of ['/inspiration/findes-ikke', '/inspiration/constructor', '/inspiration/__proto__', '/inspiration/%3Cscript%3E', '/inspiration/1', `/inspiration/${'a'.repeat(300)}`, `${urlOf(GUIDES.paaske)}/mere`,
+      '/inspiration/otte-konfirmationsborde', '/inspiration/placer-fotobaggrunden',
       '/inspiration/%E0%A4%A', '/inspiration/%', '/inspiration/%zz']) {
       const res = await agent.get(url);
       assert.equal(res.status, 404, url);
@@ -442,33 +494,33 @@ describe('en skjult eller ukendt guide', () => {
 // ---------- Guidens pakke eller vare er skjult eller slettet ----------
 
 describe('en guide, hvis pakke eller vare er væk', () => {
-  test('skjult pakke: siden svarer 200 uden »Det skal du bruge«, og linket videre går til pakkefinderen', async () => {
+  test('skjult pakke: siden svarer 200 uden »Det skal du bruge«, og linket videre går til tilbudsformularen', async () => {
     const { agent, db } = setup();
-    db.run("UPDATE packages SET active = 0 WHERE slug = 'lille-festpakke'");
-    await agent.get('/opsaetninger/lille-festpakke').expect(404);
-    const res = await agent.get(urlOf(GUIDES.borde)).expect(200);
+    db.run("UPDATE packages SET active = 0 WHERE slug = 'paaskehaven'");
+    await agent.get('/opsaetninger/paaskehaven').expect(404);
+    const res = await agent.get(urlOf(GUIDES.paaske)).expect(200);
     const main = mainOf(res.text);
     assert.ok(!hasNeed(main));
     assert.ok(!textOf(main).includes('Det skal du bruge'));
-    assert.ok(!links(main).some((l) => l.href.startsWith('/opsaetninger/lille-festpakke')), 'ingen links til en side, der ikke findes');
+    assert.ok(!links(main).some((l) => l.href.startsWith('/opsaetninger/paaskehaven')), 'ingen links til en side, der ikke findes');
     assert.ok(!links(main).some((l) => l.href === '#det-skal-du-bruge'), 'ingen genvej til et afsnit, der ikke er der');
     assert.doesNotMatch(main, /price-note/);
     // Resten af guiden er der stadig
-    assert.ok(main.includes(`<h1>${GUIDES.borde.title}</h1>`));
-    assert.equal(stepItems(main).length, 5);
+    assert.ok(main.includes(`<h1>${GUIDES.paaske.title}</h1>`));
+    assert.equal(stepItems(main).length, 4);
     const link = onward(main);
-    assert.equal(link.href, '/fest');
-    assert.equal(link.text, 'Find pynt til min fest');
+    assert.equal(link.href, '/tilbud');
+    assert.equal(link.text, 'Få et tilbud');
   });
 
   test('slettet pakke: siden svarer 200 uden afsnittet', async () => {
     const { agent, db } = setup();
-    db.run("DELETE FROM packages WHERE slug = 'lille-festpakke'");
-    assert.equal(guideRow(db, GUIDES.borde.slug).package_id, null, 'koblingen forsvinder med pakken');
-    const main = await pageOf(agent, urlOf(GUIDES.borde));
+    db.run("DELETE FROM packages WHERE slug = 'paaskehaven'");
+    assert.equal(guideRow(db, GUIDES.paaske.slug).package_id, null, 'koblingen forsvinder med pakken');
+    const main = await pageOf(agent, urlOf(GUIDES.paaske));
     assert.ok(!hasNeed(main));
-    assert.equal(stepItems(main).length, 5);
-    assert.equal(onward(main).href, '/fest');
+    assert.equal(stepItems(main).length, 4);
+    assert.equal(onward(main).href, '/tilbud');
   });
 
   test('erhvervsguiden sender stadig videre til /erhverv#forslag, når dens pakke er skjult', async () => {
@@ -477,42 +529,47 @@ describe('en guide, hvis pakke eller vare er væk', () => {
     const main = await pageOf(agent, urlOf(GUIDES.cafe));
     assert.ok(!hasNeed(main));
     assert.equal(onward(main).href, '/erhverv#forslag');
-    // Er pakken slettet, ved vi ikke længere, hvem guiden er til – så er det pakkefinderen
+    // Er pakken slettet, ved vi ikke længere, hvem guiden er til – så er det tilbudsformularen
     db.run("DELETE FROM packages WHERE slug = 'cafe-indgang-foraar'");
-    assert.equal(onward(await pageOf(agent, urlOf(GUIDES.cafe))).href, '/fest');
+    assert.equal(onward(await pageOf(agent, urlOf(GUIDES.cafe))).href, '/tilbud');
   });
 
   test('skjult eller slettet vare: siden svarer 200 uden afsnittet', async () => {
-    const { agent, db } = setup();
-    db.run("UPDATE products SET active = 0 WHERE slug = 'fotobaggrund'");
-    let main = await pageOf(agent, urlOf(GUIDES.foto));
+    const { agent, db } = setupAlle();
+    db.run("UPDATE products SET active = 0 WHERE slug = 'lyskaede-20-m'");
+    let main = await pageOf(agent, urlOf(VAREGUIDE));
     assert.ok(!hasNeed(main));
-    assert.ok(!links(main).some((l) => l.href === '/pynt/fotobaggrund'));
-    assert.equal(stepItems(main).length, 5);
-    assert.equal(onward(main).href, '/fest');
-    db.run("DELETE FROM products WHERE slug = 'fotobaggrund'");
-    main = await pageOf(agent, urlOf(GUIDES.foto));
+    assert.ok(!links(main).some((l) => l.href === '/pynt/lyskaede-20-m'));
+    assert.equal(stepItems(main).length, 4);
+    assert.equal(onward(main).href, '/tilbud');
+    db.run("DELETE FROM products WHERE slug = 'lyskaede-20-m'");
+    assert.equal(guideRow(db, VAREGUIDE.slug).product_id, null, 'koblingen forsvinder med varen');
+    main = await pageOf(agent, urlOf(VAREGUIDE));
     assert.ok(!hasNeed(main));
-    assert.equal(onward(main).href, '/fest');
+    assert.equal(onward(main).href, '/tilbud');
   });
 
   test('en guide uden pakke og vare har stadig et link videre', async () => {
-    const { agent, db } = setup();
+    const { agent, db } = setupAlle();
     db.run('UPDATE guides SET package_id = NULL, product_id = NULL');
-    for (const g of Object.values(GUIDES)) {
+    for (const g of ALL) {
       const main = await pageOf(agent, urlOf(g));
       assert.ok(!hasNeed(main));
-      assert.equal(onward(main).href, '/fest');
+      assert.equal(onward(main).href, '/tilbud');
     }
   });
 
   test('en vare-guide hører kun til erhverv, når varen ikke også hører til en anden gruppe', async () => {
     const { agent, db } = setup();
-    db.run('UPDATE guides SET package_id = NULL, product_id = :id WHERE slug = :slug', { id: productId(db, 'plantekummer-foraar'), slug: GUIDES.cafe.slug });
+    // Alle varer i demo-indholdet til erhverv hører også til en højtid eller haven – så vi lægger én ind, der kun er til erhverv
+    db.run("INSERT INTO products (slug, name, summary, price) VALUES ('blomster-til-receptionen', 'Blomster til receptionen', 'En stor krukke med sæsonens blomster til skranken.', 295)");
+    db.run(`INSERT INTO product_occasions (product_id, occasion_id)
+      SELECT p.id, o.id FROM products p, occasions o WHERE p.slug = 'blomster-til-receptionen' AND o.slug = 'erhverv'`);
+    db.run('UPDATE guides SET package_id = NULL, product_id = :id WHERE slug = :slug', { id: productId(db, 'blomster-til-receptionen'), slug: GUIDES.cafe.slug });
     assert.equal(onward(await pageOf(agent, urlOf(GUIDES.cafe))).href, '/erhverv#forslag');
-    // Forårskransen er både til påske og til erhverv
-    db.run('UPDATE guides SET product_id = :id WHERE slug = :slug', { id: productId(db, 'doerkrans-foraar'), slug: GUIDES.cafe.slug });
-    assert.equal(onward(await pageOf(agent, urlOf(GUIDES.cafe))).href, '/fest');
+    // Forårskummerne er både til påske og til erhverv
+    db.run('UPDATE guides SET product_id = :id WHERE slug = :slug', { id: productId(db, 'plantekummer-foraar'), slug: GUIDES.cafe.slug });
+    assert.equal(onward(await pageOf(agent, urlOf(GUIDES.cafe))).href, '/tilbud');
   });
 });
 
@@ -521,15 +578,15 @@ describe('en guide, hvis pakke eller vare er væk', () => {
 describe('trin med skæve input', () => {
   test('ét trin giver en liste med ét punkt', async () => {
     const { agent, db } = setup();
-    setGuide(db, GUIDES.borde.slug, 'steps', 'Kun ét trin\nMed en enkelt linje tekst.');
-    const items = stepItems(await pageOf(agent, urlOf(GUIDES.borde)));
+    setGuide(db, GUIDES.paaske.slug, 'steps', 'Kun ét trin\nMed en enkelt linje tekst.');
+    const items = stepItems(await pageOf(agent, urlOf(GUIDES.paaske)));
     assert.deepEqual(items.map((s) => [s.heading, s.text]), [['Kun ét trin', 'Med en enkelt linje tekst.']]);
   });
 
   test('tomme linjer, mellemrum og Windows-linjeskift giver ikke tomme trin – og linjeskift i teksten bevares', async () => {
     const { agent, db } = setup();
-    setGuide(db, GUIDES.borde.slug, 'steps', '\r\n\r\n   Første trin  \r\nLinje et\r\n  Linje to  \r\n\r\n\r\n \t \r\n\r\nAndet trin\r\n\r\n\r\n');
-    const main = await pageOf(agent, urlOf(GUIDES.borde));
+    setGuide(db, GUIDES.paaske.slug, 'steps', '\r\n\r\n   Første trin  \r\nLinje et\r\n  Linje to  \r\n\r\n\r\n \t \r\n\r\nAndet trin\r\n\r\n\r\n');
+    const main = await pageOf(agent, urlOf(GUIDES.paaske));
     const items = stepItems(main);
     assert.deepEqual(items.map((s) => [s.heading, s.text]), [['Første trin', 'Linje et\nLinje to'], ['Andet trin', '']]);
     // Linjeskiftet vises (white-space: pre-line), og et trin uden tekst har ikke et tomt afsnit
@@ -539,10 +596,10 @@ describe('trin med skæve input', () => {
 
   test('html i trin, titel og intro vises som tekst', async () => {
     const { agent, db } = setup();
-    setGuide(db, GUIDES.borde.slug, 'steps', '<script>alert(1)</script> & co\n<b>fed</b> "citat" <img src=x onerror=alert(1)>\n\n</li></ol><h1>Falsk</h1>\nTekst');
-    setGuide(db, GUIDES.borde.slug, 'title', 'Pynt <i>nemt</i> & hurtigt');
-    setGuide(db, GUIDES.borde.slug, 'summary', 'En "intro" med <u>mærker</u>');
-    const res = await agent.get(urlOf(GUIDES.borde)).expect(200);
+    setGuide(db, GUIDES.paaske.slug, 'steps', '<script>alert(1)</script> & co\n<b>fed</b> "citat" <img src=x onerror=alert(1)>\n\n</li></ol><h1>Falsk</h1>\nTekst');
+    setGuide(db, GUIDES.paaske.slug, 'title', 'Pynt <i>nemt</i> & hurtigt');
+    setGuide(db, GUIDES.paaske.slug, 'summary', 'En "intro" med <u>mærker</u>');
+    const res = await agent.get(urlOf(GUIDES.paaske)).expect(200);
     assert.equal(count(res.text, /<h1[\s>]/g), 1);
     assert.doesNotMatch(res.text, /<script>alert|<b>fed|<img src=x|onerror=alert\(1\)>|<i>nemt|<u>mærker/);
     assert.ok(res.text.includes('<title>Pynt &lt;i&gt;nemt&lt;/i&gt; &amp; hurtigt – Pyntvognen</title>'));
@@ -553,7 +610,7 @@ describe('trin med skæve input', () => {
     assert.deepEqual(items.map((s) => s.heading), ['<script>alert(1)</script> & co', '</li></ol><h1>Falsk</h1>']);
     assert.equal(items[0].text, '<b>fed</b> "citat" <img src=x onerror=alert(1)>');
     // Også på listen og i »Flere guides«
-    for (const url of ['/inspiration', urlOf(GUIDES.foto)]) {
+    for (const url of ['/inspiration', urlOf(GUIDES.cafe)]) {
       const html = (await agent.get(url).expect(200)).text;
       assert.doesNotMatch(html, /<i>nemt|<u>mærker/, url);
       assert.ok(html.includes('Pynt &lt;i&gt;nemt&lt;/i&gt; &amp; hurtigt'), url);
@@ -563,12 +620,12 @@ describe('trin med skæve input', () => {
   test('uden trin vises siden uden listen', async () => {
     const { agent, db } = setup();
     for (const steps of ['', '   \n\n \t\n']) {
-      setGuide(db, GUIDES.borde.slug, 'steps', steps);
-      const main = await pageOf(agent, urlOf(GUIDES.borde));
+      setGuide(db, GUIDES.paaske.slug, 'steps', steps);
+      const main = await pageOf(agent, urlOf(GUIDES.paaske));
       assert.ok(!main.includes('insp-steps'));
       assert.ok(!main.includes('id="trin-title"'), 'ingen overskrift over en liste, der ikke er der');
       assert.ok(hasNeed(main), '»Det skal du bruge« er der stadig');
-      assert.equal(onward(main).href, '/opsaetninger/lille-festpakke?borde=8');
+      assert.equal(onward(main).href, '/opsaetninger/paaskehaven');
     }
   });
 });
@@ -576,12 +633,12 @@ describe('trin med skæve input', () => {
 // ---------- Fælles krav til siderne (afsnit 2, 5.4, 8.6 og 12) ----------
 
 describe('inspirationssiderne som helhed', () => {
-  const PAGES = ['/inspiration', ...Object.values(GUIDES).map(urlOf)];
+  const PAGES = ['/inspiration', ...ALL.map(urlOf)];
   // Bygges af andre og afprøves i deres egne filer.
-  const ELSEWHERE = /^\/(fest|erhverv|soeg)(\/|\?|#|$)/;
+  const ELSEWHERE = /^\/(tilbud|erhverv|soeg)(\/|\?|#|$)/;
 
   test('alle billeder har en beskrivelse, og ingen side har pladsholdere eller forbudte ord', async () => {
-    const { agent, db } = setup();
+    const { agent, db } = setupAlle();
     for (const approved of ['', '1']) {
       db.setSetting('prices_approved', approved);
       for (const url of PAGES) {
@@ -606,7 +663,7 @@ describe('inspirationssiderne som helhed', () => {
   });
 
   test('ingen inline scripts, inline styles eller hændelser i html\'en (CSP)', async () => {
-    const { agent } = setup();
+    const { agent } = setupAlle();
     for (const url of PAGES) {
       const main = mainOf((await agent.get(url).expect(200)).text);
       assert.doesNotMatch(main, /<script|<style|\sstyle="|\son[a-z]+="/, url);
@@ -614,7 +671,7 @@ describe('inspirationssiderne som helhed', () => {
   });
 
   test('alle interne links på siderne fører til sider, der findes', async () => {
-    const { agent } = setup();
+    const { agent } = setupAlle();
     const seen = new Set();
     for (const url of PAGES) {
       const main = mainOf((await agent.get(url).expect(200)).text);
@@ -630,11 +687,12 @@ describe('inspirationssiderne som helhed', () => {
   });
 
   test('guiderne siger »du« – også til en virksomhed – og lover ingen svartid', async () => {
-    const { agent } = setup();
+    const { agent } = setupAlle();
     for (const url of PAGES) {
       const text = textOf(mainOf((await agent.get(url).expect(200)).text));
       assert.doesNotMatch(text, /\bjeres\b|\bI får\b|\bI kan\b/, url);
-      assert.doesNotMatch(text, /inden for \d+|samme dag|hverdage/, url);
+      // »hverdage« er en svartid; »i hverdagen« (påskeguiden) er det ikke
+      assert.doesNotMatch(text, /inden for \d+|samme dag|\bhverdage\b/, url);
     }
   });
 });

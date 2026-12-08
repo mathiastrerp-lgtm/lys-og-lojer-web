@@ -29,12 +29,10 @@ const SETUP_OPTIONS = lookup({
   kraeves: 'Opsætning udføres af os',
 });
 
-// Kataloget samles i fem grupper. Rækkefølgen gælder overalt.
+// Kataloget samles i tre grupper. Rækkefølgen gælder overalt.
 const GROUPS = Object.freeze([
-  { slug: 'bryllup', name: 'Bryllup' },
-  { slug: 'fest', name: 'Fest og fejring' },
   { slug: 'hoejtider', name: 'Højtider' },
-  { slug: 'erhverv', name: 'Erhverv' },
+  { slug: 'erhverv', name: 'Butik og erhverv' },
   { slug: 'have', name: 'Have og sommer' },
 ].map((g) => Object.freeze(g)));
 
@@ -143,7 +141,7 @@ function savings(pkg, settings, days = 0) {
 
 // ---------- Vejr og opsætning ----------
 
-// En ydelse – fx styling af festlokalet – har hverken pris, lejeperiode eller mål. Den står ikke ude i regnen,
+// En ydelse – fx opsætning af pynten – har hverken pris, lejeperiode eller mål. Den står ikke ude i regnen,
 // og der er intet, kunden skal sætte op, så den får hverken vejr- eller opsætningsmærke.
 function isService(item) {
   return !hasPrice(item) && !(item.included_days > 0) && !String(item.dimensions ?? '').trim();
@@ -595,9 +593,9 @@ function showcasePackage(db, area, season) {
 
 // ---------- Forsiden ----------
 
-const FRONTPAGE_GROUPS = ['bryllup', 'fest', 'erhverv'];
+const FRONTPAGE_GROUPS = ['hoejtider', 'erhverv', 'have'];
 
-// »Start med en færdig opsætning«: én pakke for hver af grupperne bryllup, fest og erhverv.
+// »Start med en færdig opsætning«: én pakke for hver af grupperne højtider, erhverv og have.
 // Pr. gruppe: pakker med primær anledning i gruppen, fremhævede først, derefter rækkefølge.
 // Undtagelse for erhverv: har galleriet en pakke for indgangen i den aktuelle sæson, vises den.
 // Samme pakke vises aldrig to gange, og en gruppe uden pakker springes over.

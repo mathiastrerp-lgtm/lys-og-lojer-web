@@ -1,11 +1,21 @@
 <%- include('_head') %>
-<h1>Beskeder fra kontaktformularen</h1>
+<h1>Beskeder og ønsker om tilbud</h1>
+<p class="small muted">Her står beskeder fra kontaktformularen og ønsker om tilbud fra tilbudsformularen (»Få et tilbud på påskepynt«).</p>
 <% if (!messages.length) { %><div class="admin-card fqa-card"><p>Ingen beskeder endnu.</p></div><% } %>
-<% messages.forEach(function (m) { %>
+<% messages.forEach(function (m) { const tilbud = m.kind === 'tilbud'; %>
   <section class="admin-card fqa-card <%= m.handled ? 'fqa-handled' : '' %>" aria-labelledby="besked-<%= m.id %>">
     <div class="fqa-msg-head"><h2 id="besked-<%= m.id %>"><%= m.topic || 'Besked' %> – <%= m.name %></h2><span class="small muted"><%= timestamp(m.created_at) %><% if (m.handled) { %> <span class="mark mark-soft">Besvaret</span><% } %></span></div>
     <p class="small fqa-tap"><a href="mailto:<%= m.email %>"><%= m.email %></a><% if (m.phone) { %> · <a class="fqa-nowrap" href="tel:<%= m.phone.replace(/\s/g, '') %>"><%= m.phone %></a><% } %></p>
-    <p class="fqa-text"><%= m.message %></p>
+    <% if (tilbud) { %>
+    <dl class="kv">
+      <dt>Kunde</dt><dd><%= (CUSTOMER_TYPES[m.customer_type] || {}).name || m.customer_type || '–' %></dd>
+      <dt>Højtid</dt><dd><%= (SEASONS[m.season] || {}).name || m.season || '–' %></dd>
+      <dt>By</dt><dd><%= m.city || '–' %></dd>
+      <dt>Ønsket periode</dt><dd><%= m.period || '–' %></dd>
+    </dl>
+    <% if (m.image_file) { %><p><a href="/admin/beskeder/<%= m.id %>/billede" target="_blank" rel="noopener"><img src="/admin/beskeder/<%= m.id %>/billede" alt="Kundens billede af stedet" style="max-width:320px;border-radius:10px;margin-top:10px"></a></p><% } %>
+    <% } %>
+    <% if (m.message) { %><p class="fqa-text"><%= m.message %></p><% } %>
     <form class="fqa-actions" method="post" action="/admin/beskeder/<%= m.id %>" novalidate><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="handled" value="<%= m.handled ? '0' : '1' %>"><button class="btn btn-ghost btn-small" type="submit"><%= m.handled ? 'Markér som ubehandlet' : 'Markér som besvaret' %></button></form>
   </section>
 <% }) %>

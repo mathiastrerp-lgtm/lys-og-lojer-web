@@ -40,7 +40,7 @@ function isBusiness(d, guide) {
 // Linket videre – ét pr. guide:
 //   erhverv – en guide til virksomheder ender ved formularen »Få forslag til min virksomhed«
 //   pakke   – guidens pakke; er pakken til borde, følger antallet med i adressen, så pakkesiden viser »Til 8 borde«
-//   finder  – ellers pakkefinderen (også når guidens pakke er skjult eller slettet)
+//   finder  – ellers tilbudsformularen (også når guidens pakke er skjult eller slettet)
 function onwardLink(guide, business) {
   if (business) {
     return {
@@ -60,9 +60,9 @@ function onwardLink(guide, business) {
     };
   }
   return {
-    kind: 'finder', href: '/fest', label: 'Find pynt til min fest',
-    heading: 'Skal der mere pynt til festen?',
-    text: 'Svar på et par korte spørgsmål om festen, og se de pakker, der passer.',
+    kind: 'finder', href: '/tilbud', label: 'Få et tilbud',
+    heading: 'Vil du have hjælp til at vælge?',
+    text: 'Fortæl os, hvor du gerne vil have pyntet op, og hvornår det skal stå klar, så foreslår vi pynt, der passer til stedet.',
   };
 }
 
@@ -82,7 +82,7 @@ module.exports = function inspirationRoutes() {
   r.get('/inspiration', (req, res) => {
     res.render('inspiration', {
       pageTitle: 'Inspiration og guides',
-      metaDescription: 'Inspiration og korte guides fra Pyntvognen i Roskilde: trin for trin til at vælge, placere og stille pynten op – til festen og til virksomheden.',
+      metaDescription: 'Inspiration og korte guides fra Pyntvognen i Roskilde: trin for trin til at vælge, placere og stille pynten op – hjemme, i butikken og i virksomheden.',
       guides: catalog.listGuides(db(req)),
       altOnce: describeOnce(),
     });

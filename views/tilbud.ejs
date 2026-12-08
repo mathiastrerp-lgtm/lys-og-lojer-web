@@ -1,0 +1,102 @@
+<%- include('partials/header') %>
+<%# Tilbudsformularen. Kort med vilje: hvem, hvor, hvornår og et valgfrit billede af stedet – og så kontaktoplysninger.
+    Formularen sendes til /tilbud#fejl. Kommer den tilbage med fejl, får fejlbeskeden fokus (data-error-summary), ligesom på Kontakt. %>
+<%
+  const salg = String(settings.sales_email || '').trim();
+  const fejl = Object.keys(errors).filter(function (k) { return k !== 'form'; });
+  const seasonTopic = season.topic.toLowerCase();
+%>
+<div class="wrap page-end">
+  <header class="page-head">
+    <p class="eyebrow">Uforpligtende tilbud</p>
+    <h1><%= sent ? 'Tak – vi har fået dine oplysninger' : `Få et tilbud på ${seasonTopic}` %></h1>
+    <% if (!sent) { %>
+    <p>Fortæl os, hvor du gerne vil have pyntet op, og hvornår det skal stå klar. Vi hjælper dig med at vælge pynt, der passer til stedet. Efter aftale leverer vi, sætter pynten op og henter den igen, når højtiden er forbi.</p>
+    <% } %>
+  </header>
+  <%- include('partials/testmode', { hvad: 'besked' }) %>
+  <div class="quote-grid">
+    <section class="panel quote-form" id="tak" aria-labelledby="tilbud-title">
+      <% if (sent) { %>
+        <h2 id="tilbud-title">Vi vender tilbage med et tilbud</h2>
+        <div class="note note-success" role="status">
+          <p>Vi kigger på stedet og perioden og sender dig et forslag med pris<% if (settings.response_time) { %> – <%= settings.response_time %><% } %>. Intet er aftalt, før du har sagt ja.</p>
+        </div>
+        <% if (salg) { %><p>Kommer du i tanke om noget, så skriv til <a href="mailto:<%= salg %>"><%= salg %></a>.</p><% } %>
+        <p class="form-actions"><a class="btn btn-primary" href="/pynt?anledning=paaske">Se påskepynten</a> <a class="btn btn-ghost" href="/">Til forsiden</a></p>
+      <% } else { %>
+      <h2 id="tilbud-title" class="visually-hidden">Formular</h2>
+      <% let ankerFri = true; const anker = function () { if (!ankerFri) return ''; ankerFri = false; return ' id="fejl" tabindex="-1" data-error-summary'; }; %>
+      <% if (errors.form) { %><div class="flash flash-error" role="alert"<%- anker() %>><%= errors.form %></div><% } %>
+      <% if (fejl.length) { %>
+      <div class="error-summary" role="alert"<%- anker() %>>
+        <h3>Formularen er ikke sendt endnu</h3>
+        <ul>
+          <% fejl.forEach(function (k) { %><li><a href="#<%= k === 'customer_type' ? 'type-privat' : k %>"><%= LABELS[k] || k %>: <%= errors[k] %></a></li>
+          <% }) %>
+        </ul>
+      </div>
+      <% } %>
+      <form method="post" action="/tilbud#fejl" enctype="multipart/form-data" novalidate>
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <div class="hp" aria-hidden="true"><label for="website">Lad dette felt være tomt</label><input type="text" id="website" name="website" tabindex="-1" autocomplete="off"></div>
+
+        <fieldset class="choice-group quote-types <%= errors.customer_type ? 'has-error' : '' %>"<%- errors.customer_type ? ' aria-describedby="customer_type-fejl"' : '' %>>
+          <legend>Hvem skal have pyntet op?</legend>
+          <% Object.keys(CUSTOMER_TYPES).forEach(function (key) { const t = CUSTOMER_TYPES[key]; %>
+          <label class="choice" for="type-<%= key %>"><input type="radio" id="type-<%= key %>" name="customer_type" value="<%= key %>" <%= values.customer_type === key ? 'checked' : '' %> required><span><strong><%= t.name %></strong><span><%= t.hint %></span></span></label>
+          <% }) %>
+          <%- include('partials/err', { name: 'customer_type' }) %>
+        </fieldset>
+
+        <div class="field">
+          <label for="season">Hvilken højtid?</label>
+          <select id="season" name="season">
+            <% Object.keys(SEASONS).forEach(function (key) { %><option value="<%= key %>"<%- values.season === key ? ' selected' : '' %>><%= SEASONS[key].name %></option>
+            <% }) %>
+          </select>
+        </div>
+
+        <div class="row-2">
+          <div class="field <%= errors.city ? 'has-error' : '' %>"><label for="city">By</label><input type="text" id="city" name="city" value="<%= values.city || '' %>" autocomplete="address-level2" placeholder="fx Roskilde" aria-required="true"<%- errors.city ? ' aria-invalid="true" aria-describedby="city-fejl"' : '' %>><%- include('partials/err', { name: 'city' }) %></div>
+          <div class="field <%= errors.period ? 'has-error' : '' %>"><label for="period">Ønsket periode</label><input type="text" id="period" name="period" value="<%= values.period || '' %>" placeholder="fx 23. marts – 7. april" aria-required="true" aria-describedby="period-hjaelp<%= errors.period ? ' period-fejl' : '' %>"<%- errors.period ? ' aria-invalid="true"' : '' %>><p class="hint" id="period-hjaelp">Hvornår skal pynten stå klar, og hvornår må den hentes?</p><%- include('partials/err', { name: 'period' }) %></div>
+        </div>
+
+        <div class="field <%= errors.image ? 'has-error' : '' %>">
+          <label for="image">Billede af stedet <span class="muted">(valgfrit)</span></label>
+          <input type="file" id="image" name="image" accept="image/jpeg,image/png,image/webp" aria-describedby="image-hjaelp<%= errors.image ? ' image-fejl' : '' %>"<%- errors.image ? ' aria-invalid="true"' : '' %>>
+          <p class="hint" id="image-hjaelp">Et foto af haven, butiksvinduet eller receptionen hjælper os med at foreslå pynt, der passer. JPG, PNG eller WebP, højst 8 MB.</p>
+          <%- include('partials/err', { name: 'image' }) %>
+        </div>
+
+        <div class="field <%= errors.name ? 'has-error' : '' %>"><label for="name">Navn</label><input type="text" id="name" name="name" value="<%= values.name || '' %>" autocomplete="name" aria-required="true"<%- errors.name ? ' aria-invalid="true" aria-describedby="name-fejl"' : '' %>><%- include('partials/err', { name: 'name' }) %></div>
+        <div class="row-2">
+          <div class="field <%= errors.email ? 'has-error' : '' %>"><label for="email">Mail</label><input type="email" id="email" name="email" value="<%= values.email || '' %>" autocomplete="email" inputmode="email" aria-required="true"<%- errors.email ? ' aria-invalid="true" aria-describedby="email-fejl"' : '' %>><%- include('partials/err', { name: 'email' }) %></div>
+          <div class="field"><label for="phone">Telefon <span class="muted">(valgfrit)</span></label><input type="tel" id="phone" name="phone" value="<%= values.phone || '' %>" autocomplete="tel" inputmode="tel"></div>
+        </div>
+        <div class="field"><label for="message">Fortæl kort om stedet <span class="muted">(valgfrit)</span></label><textarea id="message" name="message" rows="4" placeholder="fx to krukker ved hoveddøren og noget i vinduet"><%= values.message || '' %></textarea></div>
+        <button class="btn btn-primary btn-block-mobile" type="submit">Send og få et tilbud</button>
+        <p class="hint quote-promise">Det er uforpligtende. Intet er aftalt, før du har sagt ja til vores tilbud.</p>
+      </form>
+      <% } %>
+    </section>
+    <aside class="quote-aside" aria-labelledby="hjaelp-title">
+      <div class="panel">
+        <h2 id="hjaelp-title">Det gør vi for dig</h2>
+        <ol class="quote-steps">
+          <li><strong>Du fortæller</strong> hvor der skal pyntes op, og hvornår det skal stå klar.</li>
+          <li><strong>Vi foreslår</strong> pynt, der passer til stedet, og sender et tilbud.</li>
+          <li><strong>Efter aftale</strong> leverer vi, sætter pynten op og henter den igen, når højtiden er forbi.</li>
+        </ol>
+        <p class="muted">Vil du først se, hvad vi har? <a href="/pynt?anledning=<%= season === SEASONS.andet ? '' : Object.keys(SEASONS).find(function (k) { return SEASONS[k] === season; }) %>">Se pynten</a> eller læs om levering og betaling under <a href="/praktisk-info">Praktisk info</a>.</p>
+      </div>
+      <% if (salg) { %>
+      <div class="panel quote-mail">
+        <h2>Vil du hellere skrive?</h2>
+        <p>Send en mail til <a href="mailto:<%= salg %>"><%= salg %></a><% if (settings.phone) { %> eller ring på <a href="tel:<%= settings.phone.replace(/\s/g, '') %>"><%= settings.phone %></a><% } %>.</p>
+      </div>
+      <% } %>
+    </aside>
+  </div>
+</div>
+<%- include('partials/footer') %>

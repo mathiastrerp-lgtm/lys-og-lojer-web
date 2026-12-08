@@ -13,8 +13,8 @@ const { db } = require('./faelles');
 // Siderne afgør aldrig, om noget kan bookes: ledigheden er en venlig besked (»Ser ledig ud« / »Ser optaget ud«),
 // der vises ingen lagerantal, og knappen »Føj til forespørgsel« spærres aldrig.
 
-// Vejen videre, når kunden har flere borde, end pakken kan dække: kontaktformularen med emnet valgt på forhånd.
-const FORSLAG_URL = `/kontakt?emne=${encodeURIComponent('Forslag til fest')}`;
+// Vejen videre, når kunden har brug for mere, end pakken kan dække: tilbudsformularen.
+const FORSLAG_URL = '/tilbud';
 // Så mange stk. kan vælges på produktsiden. Tallet har intet med lageret at gøre – det tjekker vi, før vi sender et tilbud.
 const QTY_CHOICES = 20;
 // Så mange varer vises under »Passer godt sammen med«.
@@ -94,7 +94,7 @@ module.exports = function varesideRoutes() {
     const product = catalog.getProduct(d, { slug: req.params.slug });
     if (!product) return next();
 
-    // En ydelse (fx styling af festlokalet) har ingen lejeperiode: den lægges i forespørgslen som noget, der kræver et tilbud.
+    // En ydelse (fx opsætning af pynten) har ingen lejeperiode: den lægges i forespørgslen som noget, der kræver et tilbud.
     const service = product.isService;
     const period = service ? { typed: false, start: '', end: '', days: 0, errors: {} } : chosenPeriod(req);
     const qty = service ? 1 : qtyFrom(req.query.antal);

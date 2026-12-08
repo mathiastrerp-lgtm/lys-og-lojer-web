@@ -247,7 +247,7 @@ const scenes = {
     `<rect width="${W}" height="${H}" fill="url(#day)"/><circle cx="160" cy="130" r="60" fill="#ffe27a"/>${grass(640)}${egg(340, 640, 120, 160, '#ff8fb1', '#fff3a8', -8)}${egg(640, 690, 95, 125, '#ffd84d', '#4c9be8', 6)}${egg(890, 720, 80, 105, '#7fd0c5', '#ff8fb1', -4)}${egg(1060, 760, 55, 72, '#b28cff', '#ffffff', 10)}${flowers(30)}`],
   'paasketrae': ['Påsketræ med farvede æg i en vase',
     `${room({ wall: '#fbefd9', floor: '#c9a27a' })}<rect x="640" y="580" width="140" height="130" rx="30" fill="#4c9be8"/><g stroke="#6b4a2a" stroke-width="10" stroke-linecap="round" fill="none"><path d="M710 590 Q 690 400 600 220"/><path d="M710 590 Q 740 380 860 200"/><path d="M700 460 Q 620 400 540 380"/><path d="M720 420 Q 800 360 920 350"/><path d="M660 360 Q 700 260 720 140"/></g>${[[600, 250, '#ff8fb1'], [560, 395, '#ffd84d'], [840, 225, '#7fd0c5'], [900, 365, '#b28cff'], [720, 170, '#ff8fb1'], [650, 320, '#4c9be8'], [790, 300, '#ffd84d']].map(([x, y, c]) => `<path d="M${x} ${y - 30} v 18" stroke="#999" stroke-width="2"/>${egg(x, y, 16, 21, c, '#fff', 0)}`).join('')}`],
-  'fest-hero': ['Have med lyskæder over et langbord til fest',
+  'fest-hero': ['Have med lyskæder over et langbord en sommeraften',
     `<rect width="${W}" height="${H}" fill="url(#evening)"/>${stars(30, 200)}${grass(700, '#3d5a3a', '#2f4a2e')}${stringLights(90, 60, 10)}${stringLights(190, 50, 10)}<rect x="200" y="610" width="800" height="24" fill="#f6f0e6"/><rect x="230" y="634" width="14" height="110" fill="#5b4636"/><rect x="956" y="634" width="14" height="110" fill="#5b4636"/>${[300, 420, 540, 660, 780, 900].map((x) => `<circle cx="${x}" cy="596" r="14" fill="url(#halo)"/><rect x="${x - 5}" y="580" width="10" height="30" fill="#fff"/><circle cx="${x}" cy="576" r="5" fill="#ffd76a" filter="url(#glow)"/>`).join('')}`],
   'lyskaede': ['Lyskæde på 20 meter med store pærer over terrassen',
     `<rect width="${W}" height="${H}" fill="url(#evening)"/>${stars(30, 200)}${grass(740, '#3d5a3a', '#2f4a2e')}${stringLights(140, 90, 9)}<rect x="0" y="560" width="${W}" height="40" fill="#8d6542"/>${person(1080, 830)}`],
@@ -265,7 +265,7 @@ const helpers = {
   W, H, rnd, stars, moon, snowGround, grass, bulbs, along, house, reindeer, santa, giftBox, tree, wreath,
   pumpkin, skeleton, ghost, bunny, egg, flowers, stringLights, room, person,
 };
-for (const mod of ['fest', 'erhverv', 'om-os']) {
+for (const mod of ['erhverv', 'om-os']) {
   const file = path.join(__dirname, 'illustrations', `${mod}.js`);
   if (fs.existsSync(file)) Object.assign(scenes, require(file)(helpers));
 }

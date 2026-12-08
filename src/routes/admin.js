@@ -12,24 +12,7 @@ const { verifyCsrf } = require('../app');
 const { slugify, today, addDays, parseDate } = require('../format');
 const { SETTING_DEFAULTS } = require('../mail');
 
-const IMAGE_TYPES = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif' };
-// Begynder filen som et JPG-, PNG-, WebP- eller GIF-billede? Kun filens første 12 bytes læses.
-function isImageFile(file) {
-  const head = Buffer.alloc(12);
-  let n = 0;
-  try {
-    const fd = fs.openSync(file, 'r');
-    try { n = fs.readSync(fd, head, 0, 12, 0); } finally { fs.closeSync(fd); }
-  } catch {
-    return false;
-  }
-  const b = head.subarray(0, n);
-  const ascii = (from, to) => b.subarray(from, to).toString('latin1');
-  return (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) // JPG
-    || b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) // PNG
-    || (ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP') // WebP
-    || ascii(0, 6) === 'GIF87a' || ascii(0, 6) === 'GIF89a'; // GIF
-}
+const { IMAGE_TYPES, isImageFile } = require('./faelles');
 // Tegningerne fra demo-indholdet er altid mærket som inspiration; mærket kan kun rettes på andre billeder.
 const { isSeedImage } = catalog;
 
@@ -821,7 +804,16 @@ module.exports = function adminRoutes() {
 
   // ---------- Beskeder ----------
   r.get('/beskeder', (req, res) => {
-    res.render('admin/messages', { pageTitle: 'Beskeder', messages: db(req).all('SELECT * FROM messages ORDER BY handled, id DESC') });
+    const { CUSTOMER_TYPES, SEASONS } = require('./tilbud');
+    res.render('admin/messages', { pageTitle: 'Beskeder', messages: db(req).all('SELECT * FROM messages ORDER BY handled, id DESC'), CUSTOMER_TYPES, SEASONS });
+  });
+  // Kundens billede af stedet fra tilbudsformularen. Billederne ligger uden for den offentlige mappe og vises kun her.
+  r.get('/beskeder/:id/billede', (req, res, next) => {
+    const m = db(req).get('SELECT image_file FROM messages WHERE id = :id', { id: Number(req.params.id) || 0 });
+    const file = m && m.image_file ? path.join(req.app.locals.quoteImageDir, path.basename(m.image_file)) : '';
+    if (!file || !fs.existsSync(file)) return next();
+    res.set('Cache-Control', 'private, no-store');
+    res.sendFile(file);
   });
   r.post('/beskeder/:id', verifyCsrf, (req, res) => {
     db(req).run('UPDATE messages SET handled = :h WHERE id = :id', { h: req.body.handled === '1' ? 1 : 0, id: Number(req.params.id) });
@@ -836,6 +828,7 @@ module.exports = function adminRoutes() {
     { title: 'Firma og kontakt', fields: [
       { key: 'company_name', label: 'Firmanavn', standard: SETTING_DEFAULTS.company_name },
       { key: 'email', label: 'Mail (modtager forespørgsler)', type: 'email', hint: KUN_BEKRAEFTET },
+      { key: 'sales_email', label: 'Salgsmail (vises på forsiden, ved tilbudsformularen og i bunden)', type: 'email', hint: 'Lad feltet stå tomt for ikke at vise en salgsmail.' },
       { key: 'phone', label: 'Telefon', hint: KUN_BEKRAEFTET },
       { key: 'response_time', label: 'Svartid', hint: 'Fx »inden for én hverdag«. Skriv kun en svartid, I kan holde. Feltet vises kun på hjemmesiden, når det er udfyldt.' },
       { key: 'address', label: 'Adresse' },
@@ -846,7 +839,8 @@ module.exports = function adminRoutes() {
     ] },
     { title: 'Forside', intro: 'Teksterne og billederne på Om os retter du under »Om os« i menuen.', fields: [
       { key: 'frontpage_heading', label: 'Overskrift øverst på forsiden' },
-      { key: 'tagline', label: 'Kort beskrivelse (vises på forsiden og i bunden)' },
+      { key: 'hero_text', label: 'Tekst under overskriften: hvad I gør for kunden', type: 'textarea' },
+      { key: 'tagline', label: 'Kort beskrivelse (vises i bunden af siden)' },
     ] },
     { title: 'Priser', fields: [
       { key: 'prices_approved', label: 'Priserne er godkendt', type: 'checkbox',

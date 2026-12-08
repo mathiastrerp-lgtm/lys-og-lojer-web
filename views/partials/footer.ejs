@@ -9,14 +9,16 @@
         <ul class="footer-contact">
           <% if (settings.phone) { %><li><span class="footer-label">Telefon</span> <a href="tel:<%= settings.phone.replace(/\s/g, '') %>"><%= settings.phone %></a></li><% } %>
           <% if (settings.email) { %><li><span class="footer-label">Mail</span> <a href="mailto:<%= settings.email %>"><%= settings.email %></a></li><% } %>
-          <% if (!settings.phone && !settings.email) { %><li><a class="btn btn-light btn-small" href="/kontakt">Skriv til os</a></li><% } %>
+          <% if (settings.sales_email && settings.sales_email !== settings.email) { %><li><span class="footer-label">Salg</span> <a href="mailto:<%= settings.sales_email %>"><%= settings.sales_email %></a></li><% } %>
+          <li><a class="btn btn-light btn-small" href="/tilbud">Få et tilbud</a></li>
         </ul>
       </div>
       <nav aria-labelledby="fod-find">
         <h2 id="fod-find">Find pynt</h2>
         <ul>
-          <% GROUPS.forEach(function (g) { %><li><a href="<%= g.slug === 'erhverv' ? '/erhverv' : `/opsaetninger?gruppe=${g.slug}` %>"><%= g.name %></a></li>
-          <% }) %><li><a href="/inspiration">Inspiration</a></li>
+          <% navOccasions.filter(function (o) { return o.group_slug !== 'erhverv'; }).forEach(function (o) { %><li><a href="/pynt?anledning=<%= o.slug %>"><%= o.name %></a></li>
+          <% }) %><li><a href="/erhverv">Butik og erhverv</a></li>
+          <li><a href="/inspiration">Inspiration</a></li>
         </ul>
       </nav>
       <nav aria-labelledby="fod-praktisk">

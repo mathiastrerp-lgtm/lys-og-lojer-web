@@ -1,0 +1,11 @@
+Ønske om tilbud: <%- msg.topic %>
+
+Kunde: <%- msg.typeName %>
+By: <%- msg.city %>
+Ønsket periode: <%- msg.period %>
+Billede af stedet: <%- msg.image_file ? 'Vedhæftet' : 'Intet billede' %>
+
+<%- msg.name %> · <%- msg.email %><% if (msg.phone) { %> · <%- msg.phone %><% } %>
+<% if (msg.message) { %>
+<%- msg.message %>
+<% } %>

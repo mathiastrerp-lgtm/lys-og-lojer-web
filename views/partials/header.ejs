@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title><%= pageTitle ? `${pageTitle} – ${settings.company_name}` : `${settings.company_name} – dekorationer til fest og erhverv i Roskilde` %></title>
+  <title><%= pageTitle ? `${pageTitle} – ${settings.company_name}` : `${settings.company_name} – sæsonpynt til private, butikker og virksomheder i Roskilde` %></title>
   <% if (metaDescription) { %><meta name="description" content="<%= metaDescription %>"><% } %>
   <%# Fejlsider skal ikke med i søgemaskinerne: include('partials/header', { noindex: true }) %>
   <% if (locals.noindex) { %><meta name="robots" content="noindex"><% } %>
@@ -34,12 +34,14 @@
     <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="hovedmenu"><%- include('icon-menu') %>Menu</button>
     <nav class="main-nav" id="hovedmenu" aria-label="Hovedmenu">
       <ul>
+        <li><a href="/pynt?anledning=paaske" <%- path.startsWith('/pynt') && locals.navSeason === 'paaske' ? 'aria-current="page"' : '' %>>Påskepynt</a></li>
         <li><a href="/opsaetninger" <%- path.startsWith('/opsaetninger') ? 'aria-current="page"' : '' %>>Pakker</a></li>
-        <li><a href="/pynt" <%- path.startsWith('/pynt') ? 'aria-current="page"' : '' %>>Lej enkeltvis</a></li>
-        <li><a href="/erhverv" <%- path.startsWith('/erhverv') ? 'aria-current="page"' : '' %>>Erhverv</a></li>
+        <li><a href="/pynt" <%- path.startsWith('/pynt') && locals.navSeason !== 'paaske' ? 'aria-current="page"' : '' %>>Al pynt</a></li>
+        <li><a href="/erhverv" <%- path.startsWith('/erhverv') ? 'aria-current="page"' : '' %>>Butik og erhverv</a></li>
         <li><a href="/inspiration" <%- path.startsWith('/inspiration') ? 'aria-current="page"' : '' %>>Inspiration</a></li>
         <li><a href="/praktisk-info" <%- path === '/praktisk-info' ? 'aria-current="page"' : '' %>>Praktisk info</a></li>
         <li><a href="/om-os" <%- path === '/om-os' ? 'aria-current="page"' : '' %>>Om os</a></li>
+        <li class="nav-cta"><a class="btn btn-primary btn-small" href="/tilbud" <%- path === '/tilbud' ? 'aria-current="page"' : '' %>>Få et tilbud</a></li>
       </ul>
     </nav>
     <%# Elementerne står i den rækkefølge, de ses i alle bredder – stilarket flytter dem ikke – så tabulatoren følger det, man ser.
@@ -48,7 +50,7 @@
       <%# Søgefeltet kan forudfyldes med res.render(side, { searchQuery: '…' }) %>
       <form class="site-search" role="search" method="get" action="/soeg" novalidate>
         <label class="visually-hidden" for="soeg-felt">Søg</label>
-        <input type="search" id="soeg-felt" name="q" value="<%= locals.searchQuery || '' %>" placeholder="Søg, fx fotobaggrund" autocomplete="off" enterkeyhint="search">
+        <input type="search" id="soeg-felt" name="q" value="<%= locals.searchQuery || '' %>" placeholder="Søg, fx påskehare" autocomplete="off" enterkeyhint="search">
         <button type="submit"><%- include('icon-search') %><span class="visually-hidden">Søg</span></button>
       </form>
       <a class="cart-link" href="/forespoergsel" <%- path.startsWith('/forespoergsel') ? 'aria-current="page"' : '' %>><%- include('icon-cart') %><span class="cart-label">Min forespørgsel</span><% if (cartCount) { %><span class="visually-hidden">, </span><span class="badge"><%= cartCount %></span><span class="visually-hidden"> valgt</span><% } %></a>

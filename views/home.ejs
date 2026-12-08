@@ -1,69 +1,73 @@
 <%- include('partials/header') %>
-<%# Forsiden har syv dele i fast rækkefølge. Udtrykket er det samme hele året – kun »Sæsonens plads« (del 4) skifter med årstiden.
-    Billeder: altOnce(adresse, beskrivelse) giver beskrivelsen første gang, en billedfil vises på siden, og en tom tekst ved gentagelser
-    (så er billedet ren pynt). Kortene bruger den selv, når den findes. %>
+<%# Forsiden handler om sæsonpynt til private, butikker og øvrige virksomheder. Påsken står først.
+    Delene i rækkefølge: hero med påsken, de tre målgrupper, det gør vi for dig, sæsonens pynt, andre sæsoner, inspiration og kontakt.
+    Billeder: altOnce(adresse, beskrivelse) giver beskrivelsen første gang, en billedfil vises på siden, og en tom tekst ved gentagelser. %>
+<% const salg = String(settings.sales_email || '').trim(); %>
 
-<%# 1. Hero: ét stort billede, overskrift, de to veje ind og et søgefelt. Teksten ligger aldrig oven på billedet. %>
-<section class="hero" aria-labelledby="hero-title">
+<%# 1. Hero: påsken. Teksten ligger aldrig oven på billedet. %>
+<section class="hero hero-season" aria-labelledby="hero-title">
   <div class="wrap hero-grid<%= hero.image ? '' : ' hero-grid-text' %>">
     <% if (hero.image) { %>
     <div class="media hero-media"><img src="<%= hero.image.url %>" alt="<%= altOnce(hero.image.url, hero.image.alt) %>" width="1200" height="900" fetchpriority="high"><%- include('partials/inspiration-mark', { image: hero.image.url }) %></div>
     <% } %>
     <div class="hero-text">
+      <p class="eyebrow">Sæsonpynt i Roskilde og omegn</p>
       <h1 id="hero-title"><%= hero.heading %></h1>
-      <% if (hero.tagline) { %><p class="hero-lead"><%= hero.tagline %></p><% } %>
+      <% if (hero.text) { %><p class="hero-lead"><%= hero.text %></p><% } %>
       <div class="hero-actions">
-        <a class="btn btn-primary" href="/fest">Find pynt til min fest</a>
-        <a class="btn btn-ghost" href="/erhverv">Se løsninger til erhverv</a>
+        <a class="btn btn-primary btn-large" href="/tilbud?saeson=paaske">Få et tilbud på påskepynt</a>
+        <a class="btn btn-ghost" href="/pynt?anledning=paaske">Se påskepynten</a>
       </div>
-      <p class="hero-more">Vil du vælge selv? <a href="/pynt">Lej enkeltvis</a></p>
-      <form class="hero-search" role="search" aria-label="Søg fra forsiden" method="get" action="/soeg" novalidate>
-        <label for="forside-soeg">Ved du, hvad du skal bruge?</label>
-        <div class="search-field">
-          <input type="search" id="forside-soeg" name="q" placeholder="Søg, fx fotobaggrund" autocomplete="off" enterkeyhint="search">
-          <button type="submit"><%- include('partials/icon-search') %><span class="visually-hidden">Søg</span></button>
-        </div>
-      </form>
+      <% if (salg) { %><p class="hero-more">Du er også velkommen til at skrive til <a href="mailto:<%= salg %>"><%= salg %></a></p><% } %>
     </div>
   </div>
 </section>
 
-<%# 2. Tre opsætninger – én til bryllup, én til fest og én til erhverv (erhverv følger årstiden). %>
-<% if (picks.length) { %>
-<section class="section section-alt" id="opsaetninger" aria-labelledby="ops-title">
+<%# 2. Tre målgrupper: hvordan pynten kan bruges hos private, butikker og øvrige virksomheder. %>
+<section class="section section-alt" id="hvem" aria-labelledby="hvem-title">
   <div class="wrap">
     <div class="section-head">
       <div>
-        <h2 id="ops-title">Start med en færdig opsætning</h2>
-        <p class="muted">Se, hvad der er med, og hvad det koster – og ret til, hvis du vil have mere.</p>
+        <h2 id="hvem-title">Pynt til hjemmet, butikken og virksomheden</h2>
+        <p class="muted">Pynten lejes for en sæson ad gangen – du får den, når højtiden nærmer sig, og vi tager den med igen bagefter.</p>
       </div>
-      <a class="more-link" href="/opsaetninger">Se alle pakker</a>
     </div>
     <div class="grid-trio">
-      <% picks.forEach(function (pick) { %><%- include('partials/package-card', { pk: pick.pkg, cardEyebrow: pick.group.name }) %>
+      <% audiences.forEach(function (a) { %>
+      <article class="card card-audience">
+        <div class="card-img"><img src="<%= a.image %>" alt="<%= altOnce(a.image, a.alt) %>" loading="lazy" width="600" height="450"><%- include('partials/inspiration-mark', { image: a.image }) %></div>
+        <div class="card-body">
+          <p class="card-eyebrow"><%= a.eyebrow %></p>
+          <h3 class="card-title"><a href="/tilbud?type=<%= a.type %>&amp;saeson=paaske"><%= a.title %></a></h3>
+          <p class="card-text"><%= a.text %></p>
+          <p class="card-cta"><%= a.cta %></p>
+        </div>
+      </article>
       <% }) %>
     </div>
   </div>
 </section>
-<% } %>
 
-<%# 3. Find efter budget – kun de beløb, der har pakker. %>
-<% if (budgets.length) { %>
-<section class="section-tight home-budget" id="budget" aria-labelledby="budget-title">
-  <div class="wrap split">
-    <div class="split-text">
-      <h2 id="budget-title">Find efter budget</h2>
-      <p class="muted">Vælg et beløb, og se de pakker, der passer.</p>
+<%# 3. Det gør vi for dig – konkret, i tre trin. %>
+<section class="section" id="saadan" aria-labelledby="trin-title">
+  <div class="wrap">
+    <div class="section-head">
+      <div>
+        <h2 id="trin-title">Det gør vi for dig</h2>
+        <p class="muted">Du skal ikke selv finde rundt i kasser og ledninger.</p>
+      </div>
+      <a class="more-link" href="/praktisk-info">Læs praktisk info</a>
     </div>
-    <ul class="tile-row tile-row-<%= budgets.length %>">
-      <% budgets.forEach(function (b) { %><li><a class="tile" href="/opsaetninger?budget=<%= b.key %>"><span class="tile-title"><%= b.label %></span> <span class="tile-text"><%= plural(b.count, 'pakke', 'pakker') %></span></a></li>
-      <% }) %>
-    </ul>
+    <ol class="step-list step-list-row">
+      <li><h3>Fortæl os om stedet</h3><p>Fortæl os, hvor du gerne vil have pyntet op, og hvornår det skal stå klar. Send gerne et billede af stedet med.</p></li>
+      <li><h3>Vi finder pynten</h3><p>Vi hjælper dig med at vælge pynt, der passer til stedet, og sender dig et tilbud. Intet er aftalt, før du har sagt ja.</p></li>
+      <li><h3>Vi sætter op og henter igen</h3><p>Efter aftale leverer vi, sætter pynten op og henter den igen, når højtiden er forbi.</p></li>
+    </ol>
+    <p class="home-cta"><a class="btn btn-primary" href="/tilbud?saeson=paaske">Få et tilbud på påskepynt</a></p>
   </div>
 </section>
-<% } %>
 
-<%# 4. Sæsonens plads: et afgrænset bånd. Sæsonen vælges efter datoen eller låses i admin (Forside). %>
+<%# 4. Sæsonens pynt: påsken, medmindre en anden sæson er valgt i admin (Forside). %>
 <% if (season) { %>
 <section class="section-tight home-season" id="saeson" aria-labelledby="saeson-title">
   <div class="wrap">
@@ -73,7 +77,7 @@
         <div class="media season-media"><img src="<%= season.hero_image %>" alt="<%= altOnce(season.hero_image, seasonAlt) %>" loading="lazy" width="1200" height="900"><%- include('partials/inspiration-mark', { image: season.hero_image }) %></div>
         <% } %>
         <div class="season-text">
-          <p class="eyebrow">Lige nu: <%= season.name %></p>
+          <p class="eyebrow">Pynt til <%= season.name.toLowerCase() %></p>
           <h2 id="saeson-title"><%= season.hero_heading || `Pynt til ${season.name.toLowerCase()}` %></h2>
           <% if (season.hero_text) { %><p><%= season.hero_text %></p><% } %>
           <p class="season-action"><a class="btn btn-ghost" href="/pynt?anledning=<%= season.slug %>"><%= season.button_label || 'Se pynten' %></a></p>
@@ -91,35 +95,32 @@
 </section>
 <% } %>
 
-<%# 5. Find efter gruppe: de fem grupper. Erhverv har sin egen side. %>
-<section class="section section-alt" id="grupper" aria-labelledby="grupper-title">
+<%# 5. Andre sæsoner: jul, halloween og sommer er der stadig. %>
+<% if (otherSeasons.length) { %>
+<section class="section" id="andre-saesoner" aria-labelledby="andre-title">
   <div class="wrap">
     <div class="section-head">
       <div>
-        <h2 id="grupper-title">Find efter anledning</h2>
-        <p class="muted">Pakker samlet efter, hvad du skal pynte op til.</p>
+        <h2 id="andre-title">Andre sæsoner</h2>
+        <p class="muted">Vi pynter også op til <%= otherSeasons.map(function (o) { return o.name.toLowerCase(); }).join(', ').replace(/, ([^,]*)$/, ' og $1') %> – til private, butikker og virksomheder.</p>
       </div>
     </div>
-    <ul class="tile-row tile-row-5">
-      <% groups.forEach(function (g) {
-        // Linjen under navnet: gruppens anledninger, når der er flere end én – ellers en fast, kort forklaring.
-        const names = g.occasions.map(function (o) { return o.name; });
-        const fixed = { bryllup: 'Til vielsen, velkomsten og bordene', fest: 'Til fødselsdagen og andre fester', hoejtider: 'Pynt, der følger kalenderen', erhverv: 'Sæsonudsmykning til virksomheder', have: 'Til havefesten og sommeraftenen' };
-        const line = names.length > 1 ? names.join(' · ') : fixed[g.slug]; %>
-      <li><a class="tile" href="<%= g.slug === 'erhverv' ? '/erhverv' : `/opsaetninger?gruppe=${g.slug}` %>"><span class="tile-title"><%= g.name %></span><% if (line) { %> <span class="tile-text"><%= line %></span><% } %></a></li>
+    <ul class="tile-row tile-row-<%= Math.min(otherSeasons.length, 4) %>">
+      <% otherSeasons.forEach(function (o) { %><li><a class="tile" href="/pynt?anledning=<%= o.slug %>"><span class="tile-title"><%= o.name %></span><% if (o.intro) { %> <span class="tile-text"><%= o.intro %></span><% } %></a></li>
       <% }) %>
     </ul>
   </div>
 </section>
+<% } %>
 
 <%# 6. Inspiration: op til tre guides. %>
 <% if (guides.length) { %>
-<section class="section" id="inspiration" aria-labelledby="insp-title">
+<section class="section section-alt" id="inspiration" aria-labelledby="insp-title">
   <div class="wrap">
     <div class="section-head">
       <div>
         <h2 id="insp-title">Inspiration</h2>
-        <p class="muted">Korte guides til at vælge, placere og stille op.</p>
+        <p class="muted">Idéer til, hvordan pynten kan bruges – hjemme, i butikken og på kontoret.</p>
       </div>
       <a class="more-link" href="/inspiration">Se al inspiration</a>
     </div>
@@ -131,14 +132,16 @@
 </section>
 <% } %>
 
-<%# 7. Sådan foregår det: de tre trin fra første klik til aftale. %>
-<section class="section section-alt" id="saadan" aria-labelledby="trin-title">
+<%# 7. Kontakt: tilbud eller mail. %>
+<section class="section home-contact" aria-labelledby="kontakt-title">
   <div class="wrap">
-    <div class="section-head">
-      <h2 id="trin-title">Sådan foregår det</h2>
-      <a class="more-link" href="/praktisk-info">Læs praktisk info</a>
+    <div class="contact-band">
+      <div>
+        <h2 id="kontakt-title">Skal vi pynte op hos dig?</h2>
+        <p>Fortæl os, hvor og hvornår – så vender vi tilbage med et forslag og en pris<% if (salg) { %>. Du kan også skrive til <a href="mailto:<%= salg %>"><%= salg %></a><% } %>.</p>
+      </div>
+      <a class="btn btn-primary" href="/tilbud?saeson=paaske">Få et tilbud på påskepynt</a>
     </div>
-    <%- include('partials/three-steps', { row: true }) %>
   </div>
 </section>
 <%- include('partials/footer') %>

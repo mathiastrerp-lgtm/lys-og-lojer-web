@@ -411,7 +411,7 @@ module.exports = (h) => {
 
   // ---------- Caféens indgang ----------
 
-  function indgang(season) {
+  function indgang(season, { sign = 'CAFÉ' } = {}) {
     const t = toner(OUTDOOR, season), td = toner(OUTDOOR, season, 0.45);
     const jul = season === 'jul', aut = season === 'efteraar';
     const glow = jul ? 1 : aut ? 0.55 : 0; // hvor meget lyset indefra fylder
@@ -438,7 +438,7 @@ module.exports = (h) => {
     // Skiltefelt med gesims.
     o += `<rect x="52" y="150" width="1096" height="16" fill="${stone}"/><rect x="68" y="166" width="1064" height="96" fill="${wood}"/><rect x="68" y="166" width="1064" height="7" fill="#000" opacity=".18"/>` +
       `<rect x="430" y="180" width="340" height="58" fill="none" stroke="${t('#e9d9b0')}" stroke-width="2" opacity=".5"/>` +
-      `<text x="608" y="229" ${SIGN} font-size="54" letter-spacing="16" fill="${jul ? '#ffe9b0' : t('#f1e2bd')}"${jul ? ' filter="url(#glow)"' : ''}>CAFÉ</text>`;
+      `<text x="608" y="229" ${SIGN} font-size="54" letter-spacing="16" fill="${jul ? '#ffe9b0' : t('#f1e2bd')}"${jul ? ' filter="url(#glow)"' : ''}>${sign}</text>`;
 
     // Caféens ruder med pendler og cafégardin bag glasset.
     const shopWindow = (x) => {
@@ -722,6 +722,17 @@ module.exports = (h) => {
       jul: 'Reception ved juletid med juletræ med lys og gaver, en julekrans på væggen og en juledekoration på skranken',
     },
   };
+  // Forsidens påskebillede: indgangen om foråret med to store påskeharer, kæmpe påskeæg og forårsblomster.
+  // Harerne er 120 cm (som »Påskehare 120 cm«), æggene 40–80 cm (som »Kæmpe påskeæg«).
+  function paaskeIndgang() {
+    const hare = (x, flip) => `<g transform="translate(${x} 0) scale(${flip ? -1 : 1} 1) translate(${-x} 0)">${h.bunny(x, 666, 0.445)}</g>`;
+    const eggs = h.egg(150, 808, 44, 60, '#ff8fb1', '#fff3a8', -10) + h.egg(238, 836, 30, 40, '#7fd0c5', '#ffffff', 8) +
+      h.egg(1056, 812, 40, 54, '#ffd84d', '#4c9be8', 8) + h.egg(1134, 842, 26, 34, '#b28cff', '#ffffff', -6) +
+      h.egg(346, 852, 22, 30, '#ffd84d', '#ff8fb1', -4) + h.egg(866, 856, 22, 30, '#ff8fb1', '#7fd0c5', 6);
+    return indgang('foraar', { sign: 'BUTIK' }) + hare(318, false) + hare(884, true) + eggs;
+  }
+  scenes['paaske-indgang'] = ['Indgang pyntet op til påske med to store påskeharer, kæmpe påskeæg og plantekummer med påskeliljer og tulipaner', paaskeIndgang()];
+
   const places = { indgang, vindue, reception };
   for (const [area, draw] of Object.entries(places)) {
     for (const season of SEASONS) scenes[`erhverv-${area}-${season}`] = [TEXT[area][season], draw(season)];

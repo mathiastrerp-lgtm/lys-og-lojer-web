@@ -103,6 +103,8 @@ function stem(word) {
     if (word.length - ending.length < 2 || !word.endsWith(ending)) continue;
     const base = word.slice(0, -ending.length);
     if (!VOWEL.test(base)) continue;
+    // Bliver stammen et fyldord (»hare« → »har«), beholdes ordet – ellers ville »hare« finde alt med »du har«.
+    if (STOP_WORDS.has(base)) return word;
     return DOUBLE_END.test(base) ? base.slice(0, -1) : base;
   }
   return word;
@@ -113,15 +115,11 @@ const keyOf = (word) => fold(stem(word));
 
 // Synonymer – gælder begge veje. Dertil kommer hver vares egne søgeord fra admin.
 const SYNONYM_GROUPS = [
-  ['borddekoration', 'bordpynt', 'bordopsats'],
-  ['fotobaggrund', 'fotovæg', 'backdrop', 'photobooth', 'fotohjørne'],
-  ['bryllupsbue', 'blomsterbue', 'vielsesbue'],
   ['lysbue', 'lysbuer'],
+  ['påskehare', 'hare', 'kanin'],
+  ['plantekumme', 'blomsterkumme', 'krukke'],
   ['lyskæde', 'lysguirlande'],
   ['erhverv', 'firma', 'virksomhed', 'butik', 'café', 'cafe', 'kontor', 'reception', 'butiksvindue'],
-  ['konfirmation', 'konfirmand'],
-  ['bryllup', 'vielse'],
-  ['fødselsdag', 'fest'],
 ];
 const SYNONYMS = new Map();
 for (const group of SYNONYM_GROUPS) {
@@ -268,9 +266,9 @@ const PAGES = [
     keywords: 'sæsonaftale, sæsonaftaler, sæsonskift, sæsonudsmykning, engangsudsmykning, årlige skift, butiksvindue, caféindgang, reception, virksomhed, firma, butik, café, kontor, forslag til virksomhed',
   },
   {
-    name: 'Find pynt til min fest', url: '/fest',
-    summary: 'Pakkefinderen: fortæl, hvad du skal fejre, hvor, dit budget og antallet af borde – og se de pakker, der passer.',
-    keywords: 'pakkefinder, pakkefinderen, finder, find en pakke, hjælp til at vælge, budget, antal borde',
+    name: 'Få et tilbud', url: '/tilbud',
+    summary: 'Fortæl os, hvor du gerne vil have pyntet op, og hvornår det skal stå klar. Vi hjælper med at vælge pynten og kan levere, sætte op og hente den igen.',
+    keywords: 'tilbud, pris, prisoverslag, hjælp til at vælge, opsætning, nedtagning, levering, påskepynt, privat, butik, erhverv, virksomhed',
   },
   {
     name: 'Praktisk info', url: '/praktisk-info',
@@ -471,7 +469,7 @@ function tableNote(fit, tables) {
 }
 
 // Prisen for en pakke, der kun dækker antallet af borde med bord-tilvalget: den samlede pris fra fitPackage – den samme,
-// som pakkefinderen (/fest) og pakkesiden viser. Har tilvalget »Pris efter aftale«, står pakkens pris »for pakken«.
+// som pakkesiden viser. Har tilvalget »Pris efter aftale«, står pakkens pris »for pakken«.
 // Svaret er { price, priceDetail } – eller null, når grundprisen skal stå, som den er.
 function addonPrice(doc, fit) {
   if (!fit || fit.status !== 'med-tilvalg' || !doc.hasPrice) return null;

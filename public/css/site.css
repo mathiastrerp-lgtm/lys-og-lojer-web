@@ -622,7 +622,7 @@ html:not(.js) .menu-toggle { display: none; } /* uden JavaScript står menuen al
 .search-field button:focus-visible { outline-offset: -3px; }
 .search-field button svg { width: 20px; height: 20px; }
 
-@media (max-width: 1179.98px) {
+@media (max-width: 1359.98px) {
   .main-nav li + li a { border-top: 1px solid var(--line); }
   .main-nav a[aria-current="page"] { padding-left: 12px; box-shadow: inset 3px 0 0 var(--green); color: var(--green); }
   /* Med JavaScript er menuen foldet sammen, til der trykkes på »Menu«. På mobil folder den sig ud lige under knappens
@@ -674,13 +674,13 @@ html:not(.js) .menu-toggle { display: none; } /* uden JavaScript står menuen al
   html:not(.js) .main-nav a[aria-current="page"] { padding-left: 0; box-shadow: none; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 7px; }
   html:not(.js) .site-search { margin-left: 0; }
 }
-@media (min-width: 820px) and (max-width: 1179.98px) {
+@media (min-width: 820px) and (max-width: 1359.98px) {
   /* Her lægger den åbne menu sig hen over siden lige under sidehovedet, så søgning og »Min forespørgsel« bliver i deres række. */
   .js .main-nav.open { position: absolute; left: 0; right: 0; top: 100%; margin-top: 0; padding: 4px var(--gutter) 10px; background: var(--paper); box-shadow: 0 14px 24px rgba(31, 42, 37, .10); }
 }
-@media (min-width: 1180px) {
+@media (min-width: 1360px) {
   /* Bred skærm: logo, menu, søgning og »Min forespørgsel« i én række. */
-  /* Luften er afstemt, så hele pladsholderen »Søg, fx fotobaggrund« kan læses, også når antallet står ved »Min forespørgsel«. */
+  /* Luften er afstemt, så hele pladsholderen »Søg, fx påskehare« kan læses, også når antallet står ved »Min forespørgsel«. */
   .header-inner { flex-wrap: nowrap; gap: 8px; min-height: 72px; padding-top: 0; padding-bottom: 0; }
   .menu-toggle { display: none; }
   .main-nav { flex: 0 0 auto; margin-right: auto; }
@@ -1022,6 +1022,57 @@ body.admin { background: var(--cream); }
 
 
 /* ==========================================================================
+   21b. Sæsonpynt: forsidens påske, målgrupper, kontaktbånd og tilbudsformularen (/tilbud)
+   ========================================================================== */
+
+/* Den store knap øverst på forsiden: »Få et tilbud på påskepynt«. Guld streg forneden nikker til logoets gyldne detaljer. */
+.btn-large { min-height: 56px; padding: .75em 1.5em; font-size: 1.08rem; box-shadow: inset 0 -3px 0 var(--gold); }
+.hero-season .eyebrow { margin-bottom: 8px; }
+/* Påskebilledet: vis jorden med æggene, når billedet beskæres på mobil. */
+.hero-season .hero-media img { object-position: 50% 85%; }
+.hero-season h1 { font-size: clamp(2.1rem, 1.5rem + 2.6vw, 3.4rem); }
+
+/* Målgruppernes kort: hele kortet er et link til tilbudsformularen med målgruppen valgt. */
+.card-audience .card-cta { margin-top: auto; padding-top: 8px; }
+.card-audience .card-cta::after { content: ' →'; }
+.card-audience .card-text { -webkit-line-clamp: unset; line-clamp: unset; }
+
+.home-cta { margin: 28px 0 0; }
+@media (max-width: 560px) { .home-cta .btn { width: 100%; } }
+
+/* Kontaktbåndet nederst på forsiden: skovgrøn flade med guld kant. */
+.contact-band { --focus: var(--gold); display: grid; gap: 16px 32px; align-items: center; padding: clamp(20px, 4vw, 36px); border-radius: var(--radius-lg); background: var(--green-dark); box-shadow: inset 0 -4px 0 var(--gold); color: var(--paper); }
+.contact-band h2 { color: var(--paper); }
+.contact-band p { margin: 0; color: #e4efe8; }
+.contact-band a:not(.btn) { color: var(--gold); }
+.contact-band .btn-primary { background: var(--gold); color: var(--ink); }
+.contact-band .btn-primary:hover { background: var(--gold-soft); color: var(--ink); }
+@media (min-width: 800px) { .contact-band { grid-template-columns: minmax(0, 1fr) auto; } }
+@media (max-width: 560px) { .contact-band .btn { width: 100%; } }
+
+/* Tilbudsformularen: formularen først, hjælpen ved siden af på brede skærme og under den på mobil. */
+.quote-grid { display: grid; gap: 24px 40px; align-items: start; }
+@media (min-width: 900px) { .quote-grid { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); } }
+.quote-aside { display: grid; gap: 16px; }
+.quote-aside h2 { font-size: 1.25rem; }
+.quote-steps { display: grid; gap: 10px; margin: 0; padding-left: 1.3em; }
+.quote-steps li { padding-left: 4px; color: var(--ink-soft); }
+.quote-steps strong { color: var(--ink); }
+.quote-mail { border-color: var(--gold); background: var(--gold-soft); }
+.quote-types { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 640px) { .quote-types { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.quote-types > .error { grid-column: 1 / -1; margin: 0; }
+.quote-types.has-error .choice { border-color: var(--danger); }
+.quote-types .choice { min-height: 56px; }
+.quote-types .choice > span { display: flex; flex-direction: column; gap: 2px; font-size: 1rem; }
+.quote-types .choice strong { color: var(--ink); font-size: 1.05rem; }
+.quote-form .row-2 { align-items: start; }
+.quote-promise { margin-top: 10px; }
+.quote-form input[type="file"] { padding: 10px; border: 1px dashed var(--line-strong); border-radius: var(--radius); background: var(--cream); }
+@media (max-width: 560px) { .btn-block-mobile { width: 100%; } }
+
+
+/* ==========================================================================
    22. Bevægelse og udskrift
    ========================================================================== */
 
@@ -1033,3 +1084,10 @@ body.admin { background: var(--cream); }
   .site-header, .site-footer, .skip, .admin-header { display: none; }
   body { background: #fff; }
 }
+
+/* Menuens knap »Få et tilbud« (sidst i menuen). */
+.main-nav .nav-cta a { justify-content: center; margin: 10px 0 6px; padding: 0 16px; border-radius: var(--radius); background: var(--green); box-shadow: inset 0 -3px 0 var(--gold); color: var(--paper); }
+.main-nav .nav-cta a:hover { background: var(--green-dark); color: var(--paper); }
+.main-nav li.nav-cta a, .main-nav li + li.nav-cta a { border-top: 0; }
+.main-nav .nav-cta a[aria-current="page"] { padding-left: 16px; box-shadow: inset 0 -3px 0 var(--gold); color: var(--paper); text-decoration: none; }
+@media (min-width: 1360px) { .main-nav .nav-cta a { min-height: 40px; margin: 0 0 0 8px; padding: 0 14px; } .main-nav .nav-cta a:hover { background: var(--green-dark); } }
