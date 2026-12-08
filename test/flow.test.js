@@ -10,7 +10,7 @@ const request = require('supertest');
 const { setup, csrfOf, productId, sendInquiry } = require('./helpers');
 // Mail er sat op i disse tests (afsender og modtager), så mails faktisk afleveres til testens transportlag.
 // Testtilstand og manglende afsender/modtager afprøves i test/mail.test.js.
-process.env.MAIL_FROM = 'Lys og Løjer <kontakt@eksempel.dk>';
+process.env.MAIL_FROM = 'Pyntvognen <kontakt@eksempel.dk>';
 process.env.NOTIFY_EMAIL = 'kontakt@eksempel.dk';
 const { openDb } = require('../src/db');
 const { priceFor, frontpageOccasion } = require('../src/catalog');
@@ -66,7 +66,7 @@ describe('lejeforespørgsel fra start til slut', () => {
     assert.equal(done.headers.location, '/forespoergsel/tak');
     const thanks = await agent.get('/forespoergsel/tak').expect(200);
     assert.match(thanks.text, /Vi har modtaget din forespørgsel/);
-    assert.match(thanks.text, /LL-2026-0001/);
+    assert.match(thanks.text, /PV-2026-0001/);
 
     // Kurven er tømt
     const empty = await agent.get('/forespoergsel');
@@ -85,12 +85,12 @@ describe('lejeforespørgsel fra start til slut', () => {
     // Mail til kunden og til butikken – på dansk
     assert.equal(sent.length, 2);
     const toCustomer = sent.find((m) => m.to === 'mette@eksempel.dk');
-    assert.match(toCustomer.subject, /Vi har modtaget din forespørgsel \(LL-2026-0001\)/);
+    assert.match(toCustomer.subject, /Vi har modtaget din forespørgsel \(PV-2026-0001\)/);
     assert.match(toCustomer.text, /Oplyst rensdyr/);
     assert.match(toCustomer.text, /Levering til: Nissevej 3, 8000 Aarhus C/);
     assert.match(toCustomer.html, /Jul i forhaven/);
     const toShop = sent.find((m) => m.to !== 'mette@eksempel.dk');
-    assert.match(toShop.subject, /Ny forespørgsel LL-2026-0001 fra Mette Jul/);
+    assert.match(toShop.subject, /Ny forespørgsel PV-2026-0001 fra Mette Jul/);
     assert.equal(toShop.replyTo, 'mette@eksempel.dk');
     assert.match(toShop.text, /Ring gerne før levering/);
   });
@@ -380,7 +380,7 @@ describe('administration', () => {
     _csrf = await csrfOf(agent, '/admin/forespoergsler/1');
 
     const list = await agent.get('/admin/forespoergsler').expect(200);
-    assert.match(list.text, /LL-2026-0001/);
+    assert.match(list.text, /PV-2026-0001/);
     assert.match(list.text, /Bo Bryllup/);
 
     // Nyt produkt
@@ -411,7 +411,7 @@ describe('administration', () => {
     assert.match(sent[0].text, /Samlet pris: 1\.300 kr\./);
 
     const res = await agent.get('/admin/reservationer?fra=2026-12-01&til=2026-12-31').expect(200);
-    assert.match(res.text, /LL-2026-0001/);
+    assert.match(res.text, /PV-2026-0001/);
 
     // Status-filtre
     const confirmed = await agent.get('/admin/forespoergsler?status=bekraeftet').expect(200);

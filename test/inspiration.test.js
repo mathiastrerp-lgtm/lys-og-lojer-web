@@ -81,7 +81,7 @@ describe('/inspiration – listen med guides', () => {
     const { agent } = setup();
     const res = await agent.get('/inspiration').expect(200);
     assert.match(res.text, /<html lang="da">/);
-    assert.match(res.text, /<title>Inspiration[^<]* – Lys og Løjer<\/title>/);
+    assert.match(res.text, /<title>Inspiration[^<]* – Pyntvognen<\/title>/);
     assert.match(res.text, /<meta name="description" content="[^"]{40,}">/);
     assert.equal(count(res.text, /<h1[\s>]/g), 1);
     assert.match(mainOf(res.text), /<h1>Inspiration<\/h1>/);
@@ -156,7 +156,7 @@ describe('guidesiden', () => {
       const res = await agent.get(urlOf(g)).expect(200);
       const row = guideRow(db, g.slug);
       assert.match(res.text, /<html lang="da">/);
-      assert.ok(res.text.includes(`<title>${g.title} – Lys og Løjer</title>`), `${g.slug}: titlen`);
+      assert.ok(res.text.includes(`<title>${g.title} – Pyntvognen</title>`), `${g.slug}: titlen`);
       assert.ok(res.text.includes(`<meta name="description" content="${row.summary}">`), `${g.slug}: metabeskrivelsen er guidens intro`);
       assert.equal(count(res.text, /<h1[\s>]/g), 1, `${g.slug}: præcis én h1`);
       const main = mainOf(res.text);
@@ -545,7 +545,7 @@ describe('trin med skæve input', () => {
     const res = await agent.get(urlOf(GUIDES.borde)).expect(200);
     assert.equal(count(res.text, /<h1[\s>]/g), 1);
     assert.doesNotMatch(res.text, /<script>alert|<b>fed|<img src=x|onerror=alert\(1\)>|<i>nemt|<u>mærker/);
-    assert.ok(res.text.includes('<title>Pynt &lt;i&gt;nemt&lt;/i&gt; &amp; hurtigt – Lys og Løjer</title>'));
+    assert.ok(res.text.includes('<title>Pynt &lt;i&gt;nemt&lt;/i&gt; &amp; hurtigt – Pyntvognen</title>'));
     const main = mainOf(res.text);
     assert.ok(main.includes('<h1>Pynt &lt;i&gt;nemt&lt;/i&gt; &amp; hurtigt</h1>'));
     assert.ok(main.includes('<h3>&lt;script&gt;alert(1)&lt;/script&gt; &amp; co</h3>'));

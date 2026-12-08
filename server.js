@@ -9,5 +9,5 @@ if (!app.locals.adminPassword) {
 }
 
 app.listen(port, () => {
-  console.log(`Lys og Løjer kører på http://localhost:${port}`);
+  console.log(`Pyntvognen kører på http://localhost:${port}`);
 });

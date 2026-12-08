@@ -91,7 +91,7 @@ module.exports = function soegRoutes() {
     const none = !found.results.length;
     res.render('search', {
       pageTitle: query ? `Søgning på »${query}«` : 'Søg',
-      metaDescription: 'Søg i pakker, pynt til leje, guides og praktisk info hos Lys og Løjer.',
+      metaDescription: 'Søg i pakker, pynt til leje, guides og praktisk info hos Pyntvognen.',
       noindex: true, // søgeresultater skal ikke med i søgemaskinerne
       scripts: ['/js/find.js'], // læser antallet op, når siden er hentet
       searchQuery: query,

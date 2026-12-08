@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title><%= pageTitle %> – Administration – <%= settings.company_name %></title>
-  <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/img/logo/mark-32.png" type="image/png" sizes="32x32">
   <link rel="stylesheet" href="/css/site.css">
   <link rel="stylesheet" href="/css/forespoergsel.css">
   <link rel="stylesheet" href="/css/erhverv.css">
@@ -15,7 +15,7 @@
 <body class="admin">
 <header class="admin-header">
   <div class="wrap">
-    <a class="logo" href="/admin"><%- include('../partials/logo') %><span>Lys <em>og</em> Løjer</span></a>
+    <a class="logo" href="/admin" aria-label="<%= settings.company_name %> – administrationens forside"><%- include('../partials/logo', { light: true }) %></a>
     <% if (isAdmin) { %>
     <%# »Se hjemmesiden« står på logoets række – så kan menuens punkter stå på én række på en computerskærm. %>
     <a class="admin-site-link" href="/" target="_blank" rel="noopener">Se hjemmesiden ↗</a>

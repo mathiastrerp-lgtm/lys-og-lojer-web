@@ -8,7 +8,9 @@
   <%# Fejlsider skal ikke med i søgemaskinerne: include('partials/header', { noindex: true }) %>
   <% if (locals.noindex) { %><meta name="robots" content="noindex"><% } %>
   <meta name="theme-color" content="#ffffff">
-  <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/img/logo/mark-32.png" type="image/png" sizes="32x32">
+  <link rel="icon" href="/img/logo/mark-180.png" type="image/png" sizes="180x180">
+  <link rel="apple-touch-icon" href="/img/logo/apple-touch-icon.png">
   <link rel="preload" href="/fonts/fraunces/fraunces-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/nunito/nunito-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/site.css">
@@ -28,7 +30,7 @@
 <a class="skip" href="#indhold">Gå til indholdet</a>
 <header class="site-header">
   <div class="wrap header-inner">
-    <a class="logo" href="/" aria-label="<%= settings.company_name %> – til forsiden"><%- include('logo') %><span class="logo-text">Lys <em>og</em> Løjer</span></a>
+    <a class="logo" href="/" aria-label="<%= settings.company_name %> – til forsiden"><%- include('logo') %></a>
     <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="hovedmenu"><%- include('icon-menu') %>Menu</button>
     <nav class="main-nav" id="hovedmenu" aria-label="Hovedmenu">
       <ul>

@@ -3,7 +3,7 @@
   <div class="wrap">
     <div class="footer-grid">
       <div class="footer-brand">
-        <a class="logo" href="/" aria-label="<%= settings.company_name %> – til forsiden"><%- include('logo') %><span class="logo-text">Lys <em>og</em> Løjer</span></a>
+        <a class="logo" href="/" aria-label="<%= settings.company_name %> – til forsiden"><%- include('logo', { light: true }) %></a>
         <% if (String(settings.tagline || '').trim()) { %><p><%= settings.tagline %></p><% } %>
         <%# Kun bekræftede kontaktoplysninger: telefon og mail vises, når de er udfyldt i admin – ellers et link til kontaktsiden. %>
         <ul class="footer-contact">

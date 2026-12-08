@@ -612,3 +612,20 @@ Ejerne leverede selv teksten til Om os. Den erstatter den korte standardtekst fr
   - menupunkterne har 4 px luft til hver side,
   - der er 8 px mellem delene,
   - »Min forespørgsel« har 10 px luft til hver side.
+
+### Nyt navn: Pyntvognen (8. december 2026)
+
+Firmaet har skiftet navn fra Lys og Løjer til **Pyntvognen**, og ejerne har leveret et logo: en vogn med en guldstjerne og navnet.
+
+- **Logoet:** det står i sidehovedet, sidefoden og administrationen og som ikon i browserfanen. Ikonet er vognen alene, og der er også et ikon til hjemmeskærmen på telefoner.
+  - Den hvide top bruger logoet i de oprindelige farver.
+  - Den grønne bund og administrationen bruger en lys udgave, hvor det grønne er gjort cremefarvet, og stjernen beholder guldfarven.
+  - Filerne ligger i `public/img/logo/`. Logoet er et billede: billedet har firmanavnet som beskrivelse, og linket om det beholder sin `aria-label` »Pyntvognen – til forsiden«.
+- **Navnet:** standardnavnet er nu »Pyntvognen«. Er det gamle navn gemt uændret i en database, skiftes det ud ved næste start. Det samme gælder overskriften »Derfor startede vi …«.
+- **Mails:** toppen af mailene viser »✦ Pyntvognen« som tekst, fordi siden endnu ikke har en fast webadresse, som et billede i en mail kan hentes fra.
+- **Forespørgsler:** nye forespørgsler får numre som PV-2027-0001. Gamle forespørgsler beholder deres LL-numre.
+- **Uændret:**
+  - Filnavnet på databasen (`lys-og-lojer.db`), så eksisterende data bliver fundet.
+  - Pakkens navn, som følger navnet på GitHub-projektet.
+  - Kildedokumenterne i `docs/kilder/`.
+- **Farverne:** sidens farver er ikke ændret. Logoets grønne er lidt mørkere end sidens knapper og passer til dem.

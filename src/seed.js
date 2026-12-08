@@ -636,8 +636,11 @@ const OLD_SETTINGS = {
   delivery_note: 'Levering beregnes efter afstand. Du får prisen i vores bekræftelse, før noget er aftalt.',
   setup_note: 'Opsætning beregnes efter omfang. Du får prisen i vores bekræftelse.',
   payment_note: 'Du betaler først, når vi har bekræftet lejen. Lejen betales senest ved afhentning eller levering med MobilePay eller bankoverførsel.',
-  // Den korte Om os-tekst fra før historien om de tre; teksten står nu under »Derfor startede vi Lys og Løjer«.
+  // Den korte Om os-tekst fra før historien om de tre; teksten står nu under »Derfor startede vi Pyntvognen«.
   about_text: 'Lys og Løjer er et lokalt firma i Roskilde. Vi udlejer dekorationer, styler private fester og laver sæsonudsmykning til virksomheder.\n\nDu sender en forespørgsel. Vi tjekker dato, lager og bemanding og vender tilbage med et tilbud. Først når du har sagt ja, er der en aftale.',
+  // Firmaet hed Lys og Løjer indtil december 2026. Et gemt gammelt navn skiftes ud – et navn, I selv har skrevet, bliver.
+  company_name: 'Lys og Løjer',
+  about_heading2: 'Derfor startede vi Lys og Løjer',
 };
 // Pladsholdere fra de gamle standardindstillinger. De var opdigtede og slettes, hvis de er blevet gemt.
 const PLACEHOLDER_PHONE = '12345678'; // »12 34 56 78« uden mellemrum

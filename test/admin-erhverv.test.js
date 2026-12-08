@@ -240,7 +240,7 @@ describe('admin erhverv: gitteret med de tolv pladser', () => {
     const res = await ctx.agent.get('/admin/erhverv').expect(200);
     const html = res.text;
     assert.match(html, /<html lang="da">/);
-    assert.match(html, /<title>Erhverv – Administration – Lys og Løjer<\/title>/);
+    assert.match(html, /<title>Erhverv – Administration – Pyntvognen<\/title>/);
     assert.equal(count(html, /<h1\b/g), 1);
     assert.match(html, /<h1>Erhverv<\/h1>/);
     // Menuen har fået sit punkt, og det viser, hvor man er
@@ -480,7 +480,7 @@ describe('admin erhverv: formularen til én plads', () => {
     const url = placeUrl('indgang', 'jul');
     const res = await ctx.agent.get(url).expect(200);
     const html = res.text;
-    assert.match(html, /<title>Caféindgang – Jul – Administration – Lys og Løjer<\/title>/);
+    assert.match(html, /<title>Caféindgang – Jul – Administration – Pyntvognen<\/title>/);
     assert.equal(count(html, /<h1\b/g), 1);
     assert.match(html, /<h1>Caféindgang – Jul<\/h1>/);
     assert.match(html, /<a class="btn-link" href="\/admin\/erhverv">← Erhvervsgalleriet<\/a>/);
@@ -923,7 +923,7 @@ describe('admin erhverv: fjern billedet', () => {
     const before = JSON.stringify(row(db, 'indgang', 'jul'));
     const url = `${placeUrl('indgang', 'jul')}/fjern`;
     const res = await agent.get(url).expect(200);
-    assert.match(res.text, /<title>Fjern billedet – Administration – Lys og Løjer<\/title>/);
+    assert.match(res.text, /<title>Fjern billedet – Administration – Pyntvognen<\/title>/);
     assert.equal(count(res.text, /<h1\b/g), 1);
     assert.match(res.text, /<h1>Vil du fjerne billedet\?<\/h1>/);
     const main = mainOf(res.text);

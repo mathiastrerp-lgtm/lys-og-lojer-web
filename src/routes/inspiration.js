@@ -82,7 +82,7 @@ module.exports = function inspirationRoutes() {
   r.get('/inspiration', (req, res) => {
     res.render('inspiration', {
       pageTitle: 'Inspiration og guides',
-      metaDescription: 'Inspiration og korte guides fra Lys og Løjer i Roskilde: trin for trin til at vælge, placere og stille pynten op – til festen og til virksomheden.',
+      metaDescription: 'Inspiration og korte guides fra Pyntvognen i Roskilde: trin for trin til at vælge, placere og stille pynten op – til festen og til virksomheden.',
       guides: catalog.listGuides(db(req)),
       altOnce: describeOnce(),
     });
@@ -101,7 +101,7 @@ module.exports = function inspirationRoutes() {
     const product = guide.product && !(pkg && pkg.items.some((i) => i.id === guide.product.id)) ? guide.product : null;
     res.render('guide', {
       pageTitle: guide.title,
-      metaDescription: guide.summary || `Guide fra Lys og Løjer: ${guide.title}`,
+      metaDescription: guide.summary || `Guide fra Pyntvognen: ${guide.title}`,
       guide, pkg, product,
       pkgThumb: thumbOf(pkg, guide, { own: !!(pkg && pkg.image_url) }),
       productThumb: thumbOf(product, guide),

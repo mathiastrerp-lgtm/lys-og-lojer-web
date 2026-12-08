@@ -72,7 +72,7 @@ describe('/fest – siden og formularen', () => {
   test('svarer 200 med dansk titel, én h1, en metabeskrivelse og links videre', async () => {
     const { agent } = setup();
     const res = await agent.get('/fest').expect(200);
-    assert.match(res.text, /<title>Find pynt til min fest – Lys og Løjer<\/title>/);
+    assert.match(res.text, /<title>Find pynt til min fest – Pyntvognen<\/title>/);
     assert.equal(res.text.match(/<h1[\s>]/g).length, 1);
     assert.match(res.text, /<h1[^>]*>Find pynt til min fest<\/h1>/);
     assert.match(res.text, /<meta name="description" content="[^"]{40,}">/);

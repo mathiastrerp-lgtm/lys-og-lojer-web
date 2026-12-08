@@ -1,6 +1,6 @@
-# Lys og Løjer – hjemmeside
+# Pyntvognen – hjemmeside
 
-Hjemmeside for Lys og Løjer i Roskilde: udlejning af dekorationer til fest og erhverv, styling af private fester og sæsonudsmykning til virksomheder.
+Hjemmeside for Pyntvognen i Roskilde: udlejning af dekorationer til fest og erhverv, styling af private fester og sæsonudsmykning til virksomheder.
 
 Forsiden har to indgange: **»Find pynt til min fest«** og **»Se løsninger til erhverv«**. Kunden kan starte med en færdig pakke, leje pynten enkeltvis eller søge med sine egne ord. Valgene samles i **»Min forespørgsel«**, og kunden trykker **»Send forespørgsel«**. Der er intet login. Teamet tjekker dato, lager og bemanding og sender et tilbud. Først når kunden har sagt ja, er der en aftale. Siden afgør aldrig selv, om noget kan bookes.
 
@@ -108,8 +108,9 @@ Testtilstanden slår fra af sig selv, når mailserver, afsender og modtager er s
 
 Følgende er stadig pladsholdere eller mangler jeres godkendelse:
 
-1. **Billeder:** tegningerne i `public/img/seed/` er illustrationer, ikke fotos. Upload egne fotos i admin, og fjern fluebenet »Mærk som inspiration«, når billedet viser jeres egen opsætning. Upload også et billede af jer tre under Admin → Om os.
-2. **Kontaktoplysninger:** telefon, mail, adresse, CVR, åbningstider og svartid er tomme, indtil I udfylder dem under Indstillinger. Siden viser kun det, der er udfyldt.
-3. **Priser:** gennemgå alle priser, lejeperioder og depositum, og sæt derefter flueben ved »Priserne er godkendt«.
-4. **Mail:** sæt SMTP, afsender og modtager op, så testtilstanden slår fra.
-5. **Gennemgang:** test hele forløbet på iPhone, Android og computer. Send en forespørgsel med levering, tjek at kunden får sin kvittering, og at I modtager alle oplysninger. Send et tilbud og bekræft bookingen i admin.
+1. **Logo:** logoet ligger i `public/img/logo/`. Der er en mørk udgave til den hvide top (`pyntvognen.png`), en lys udgave til den grønne bund og administrationen (`pyntvognen-lys.png`) og vognen alene som ikon i browserfanen (`mark-…png`). Den oprindelige fil er `pyntvognen-original.webp`.
+2. **Billeder:** tegningerne i `public/img/seed/` er illustrationer, ikke fotos. Upload egne fotos i admin, og fjern fluebenet »Mærk som inspiration«, når billedet viser jeres egen opsætning. Upload også et billede af jer tre under Admin → Om os.
+3. **Kontaktoplysninger:** telefon, mail, adresse, CVR, åbningstider og svartid er tomme, indtil I udfylder dem under Indstillinger. Siden viser kun det, der er udfyldt.
+4. **Priser:** gennemgå alle priser, lejeperioder og depositum, og sæt derefter flueben ved »Priserne er godkendt«.
+5. **Mail:** sæt SMTP, afsender og modtager op, så testtilstanden slår fra.
+6. **Gennemgang:** test hele forløbet på iPhone, Android og computer. Send en forespørgsel med levering, tjek at kunden får sin kvittering, og at I modtager alle oplysninger. Send et tilbud og bekræft bookingen i admin.

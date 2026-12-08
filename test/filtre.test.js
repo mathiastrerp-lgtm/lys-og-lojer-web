@@ -107,7 +107,7 @@ describe('/pynt – hvert filter for sig', () => {
     assert.equal(new Set(shown(html)).size, ALLE_VARER);
     assert.equal(statusOf(html), '27 varer');
     assert.equal(h1Of(html), 'Lej enkeltvis');
-    assert.equal(titleOf(html), 'Lej pynt enkeltvis – Lys og Løjer');
+    assert.equal(titleOf(html), 'Lej pynt enkeltvis – Pyntvognen');
     assert.ok(metaOf(html).length >= 40);
     assert.equal(noindex(html), false);
   });
@@ -426,17 +426,17 @@ describe('gruppe og anledning', () => {
     const { agent } = setup();
     const gruppe = await get(agent, '/pynt?gruppe=hoejtider');
     assert.equal(h1Of(gruppe), 'Pynt til højtider');
-    assert.equal(titleOf(gruppe), 'Pynt til højtider – lej enkeltvis – Lys og Løjer');
+    assert.equal(titleOf(gruppe), 'Pynt til højtider – lej enkeltvis – Pyntvognen');
     assert.match(metaOf(gruppe), /højtider/);
     const jul = await get(agent, '/pynt?anledning=jul');
     assert.equal(h1Of(jul), 'Pynt til jul');
-    assert.equal(titleOf(jul), 'Pynt til jul – lej enkeltvis – Lys og Løjer');
+    assert.equal(titleOf(jul), 'Pynt til jul – lej enkeltvis – Pyntvognen');
     assert.equal(metaOf(jul), 'Oplyste rensdyr, julemænd i fuld størrelse og lyskæder, der får huset til at stråle hele december.');
     assert.match(textOf(cut(mainOf(jul), '<header class="page-head"', '</header>')), /Oplyste rensdyr, julemænd i fuld størrelse/);
     const fest = await get(agent, '/pynt?gruppe=fest');
     assert.equal(h1Of(fest), 'Pynt til fest og fejring');
     // De øvrige valg står i titlen, så to filtrerede sider ikke hedder det samme.
-    assert.equal(titleOf(await get(agent, '/pynt?budget=u250&gruppe=fest&placering=indendoers')), 'Pynt til fest og fejring – lej enkeltvis · Op til 250 kr. · Indendørs – Lys og Løjer');
+    assert.equal(titleOf(await get(agent, '/pynt?budget=u250&gruppe=fest&placering=indendoers')), 'Pynt til fest og fejring – lej enkeltvis · Op til 250 kr. · Indendørs – Pyntvognen');
     assert.notEqual(metaOf(gruppe), metaOf(await get(agent, '/pynt')));
   });
 
@@ -444,17 +444,17 @@ describe('gruppe og anledning', () => {
     const { agent } = setup();
     const alle = await get(agent, '/opsaetninger');
     assert.equal(h1Of(alle), 'Pakker');
-    assert.equal(titleOf(alle), 'Pakker – færdige opsætninger – Lys og Løjer');
+    assert.equal(titleOf(alle), 'Pakker – færdige opsætninger – Pyntvognen');
     const gruppe = await get(agent, '/opsaetninger?gruppe=have');
     assert.equal(h1Of(gruppe), 'Pakker til have og sommer');
-    assert.equal(titleOf(gruppe), 'Pakker til have og sommer – Lys og Løjer');
+    assert.equal(titleOf(gruppe), 'Pakker til have og sommer – Pyntvognen');
     assert.match(metaOf(gruppe), /have og sommer/);
     const konf = await get(agent, '/opsaetninger?anledning=konfirmation');
     assert.equal(h1Of(konf), 'Pakker til konfirmation');
-    assert.equal(titleOf(konf), 'Pakker til konfirmation – Lys og Løjer');
+    assert.equal(titleOf(konf), 'Pakker til konfirmation – Pyntvognen');
     assert.match(metaOf(konf), /konfirmation/);
     assert.notEqual(metaOf(konf), metaOf(alle));
-    assert.equal(titleOf(await get(agent, '/opsaetninger?budget=u1000&sted=ude')), 'Pakker – færdige opsætninger · Op til 1.000 kr. · Udendørs – Lys og Løjer');
+    assert.equal(titleOf(await get(agent, '/opsaetninger?budget=u1000&sted=ude')), 'Pakker – færdige opsætninger · Op til 1.000 kr. · Udendørs – Pyntvognen');
     // Hver side har stadig præcis én h1.
     for (const html of [alle, gruppe, konf]) assert.equal((html.match(/<h1[\s>]/g) || []).length, 1);
   });
@@ -931,7 +931,7 @@ describe('/opsaetninger/sammenlign', () => {
     const { agent } = setup();
     const html = await get(agent, TO);
     assert.equal(h1Of(html), 'Sammenlign pakker');
-    assert.equal(titleOf(html), 'Sammenlign pakker – Lys og Løjer');
+    assert.equal(titleOf(html), 'Sammenlign pakker – Pyntvognen');
     assert.ok(metaOf(html).length >= 20);
     assert.equal(noindex(html), true, 'sammenligninger skal ikke i søgemaskinerne');
     assert.equal((html.match(/<h1[\s>]/g) || []).length, 1);

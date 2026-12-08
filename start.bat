@@ -1,7 +1,7 @@
 @echo off
 rem Dobbeltklik paa denne fil for at starte hjemmesiden paa din egen computer.
 cd /d "%~dp0"
-title Lys og Lojer
+title Pyntvognen
 where node >nul 2>nul
 if errorlevel 1 (
   echo Node.js er ikke installeret. Hent versionen "LTS" paa https://nodejs.org og proev igen.

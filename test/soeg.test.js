@@ -10,7 +10,7 @@ const path = require('node:path');
 // Hjælperne sætter også testenes faste dato (LYS_TODAY), før appen hentes.
 const { setup, csrfOf } = require('./helpers');
 // Forløb 3 forventer mails: afsender og modtager skal være sat, før appen bruges.
-process.env.MAIL_FROM = 'Lys og Løjer <kontakt@eksempel.dk>';
+process.env.MAIL_FROM = 'Pyntvognen <kontakt@eksempel.dk>';
 process.env.NOTIFY_EMAIL = 'kontakt@eksempel.dk';
 const inquiries = require('../src/inquiries');
 const searchLib = require('../src/search');
@@ -642,7 +642,7 @@ describe('søgesiden /soeg', () => {
     const found = search(db, 'fotobaggrund');
 
     assert.match(html, /<html lang="da">/);
-    assert.match(html, /<title>[^<]*fotobaggrund[^<]* – Lys og Løjer<\/title>/);
+    assert.match(html, /<title>[^<]*fotobaggrund[^<]* – Pyntvognen<\/title>/);
     assert.match(html, /<meta name="description" content="[^"]{20,}">/);
     assert.match(html, /<meta name="robots" content="noindex">/);
     assert.equal((html.match(/<h1[\s>]/g) || []).length, 1);
@@ -765,7 +765,7 @@ describe('søgesiden /soeg', () => {
     const main = mainOf(html);
     assert.match(main, /Vi fandt ikke noget med »xyzzy«/);
     assert.equal((html.match(/<h1[\s>]/g) || []).length, 1);
-    assert.match(html, /<title>[^<]*xyzzy[^<]* – Lys og Løjer<\/title>/);
+    assert.match(html, /<title>[^<]*xyzzy[^<]* – Pyntvognen<\/title>/);
     assert.match(html, /<meta name="robots" content="noindex">/);
     assert.match(main, /role="status"/);
     assert.doesNotMatch(main, /class="find-result/);
@@ -799,7 +799,7 @@ describe('søgesiden /soeg', () => {
       assert.doesNotMatch(main, /Vi fandt ikke noget/, url);
       assert.doesNotMatch(main, /»«/, url);
       assert.equal((html.match(/<h1[\s>]/g) || []).length, 1, url);
-      assert.match(html, /<title>Søg – Lys og Løjer<\/title>/, url);
+      assert.match(html, /<title>Søg – Pyntvognen<\/title>/, url);
       assert.match(html, /<meta name="robots" content="noindex">/, url);
       const all = links(main);
       for (const href of ['/soeg?q=fotobaggrund', '/soeg?q=borddekoration', '/soeg?q=lysbue', '/opsaetninger?gruppe=bryllup', '/erhverv', '/fest', '/kontakt']) {
@@ -1282,11 +1282,11 @@ describe('forløb 3: en kunde søger »fotobaggrund« og forespørger kun på de
     assert.equal(done.headers.location, '/forespoergsel/tak');
     const thanks = await agent.get('/forespoergsel/tak').expect(200);
     assert.match(thanks.text, /Vi har modtaget din forespørgsel/);
-    assert.match(thanks.text, /LL-2027-0001/);
+    assert.match(thanks.text, /PV-2027-0001/);
 
     // 7. Den gemte forespørgsel: én linje – fotobaggrunden.
     const inq = inquiries.getInquiry(db, 1);
-    assert.equal(inq.ref, 'LL-2027-0001');
+    assert.equal(inq.ref, 'PV-2027-0001');
     assert.equal(inq.status, 'modtaget');
     assert.deepEqual([inq.start_date, inq.end_date, inq.days], ['2027-05-08', '2027-05-09', 2]);
     assert.deepEqual([inq.fulfilment, inq.postcode], ['afhentning', '4000']);
@@ -1304,13 +1304,13 @@ describe('forløb 3: en kunde søger »fotobaggrund« og forespørger kun på de
     assert.equal(sent.length, 2);
     const toCustomer = sent.find((m) => m.to === 'sofie@eksempel.dk');
     assert.ok(toCustomer, 'kunden fik ingen kvittering');
-    assert.equal(toCustomer.subject, 'Vi har modtaget din forespørgsel (LL-2027-0001)');
+    assert.equal(toCustomer.subject, 'Vi har modtaget din forespørgsel (PV-2027-0001)');
     assert.match(toCustomer.text, /Fotobaggrund med blomster og lys/);
     assert.match(toCustomer.text, /895 kr\./);
     assert.match(toCustomer.html, /Fotobaggrund med blomster og lys/);
     const toShop = sent.find((m) => m.to !== 'sofie@eksempel.dk');
     assert.equal(toShop.to, 'kontakt@eksempel.dk');
-    assert.equal(toShop.subject, 'Ny forespørgsel LL-2027-0001 fra Sofie Holm');
+    assert.equal(toShop.subject, 'Ny forespørgsel PV-2027-0001 fra Sofie Holm');
     assert.equal(toShop.replyTo, 'sofie@eksempel.dk');
     assert.match(toShop.text, /Fotobaggrund med blomster og lys/);
     assert.match(toShop.text, /Vi holder konfirmation i forsamlingshuset\./);

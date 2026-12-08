@@ -10,7 +10,7 @@ const vm = require('node:vm');
 // Hjælperne sætter også testenes faste dato (LYS_TODAY = 2026-11-20 – sæsonen er jul), før appen hentes.
 const { setup, csrfOf, productId } = require('./helpers');
 // Mail er sat op i disse tests (afsender og modtager), så kvitteringen og beskeden til teamet afleveres til testens transportlag.
-process.env.MAIL_FROM = 'Lys og Løjer <kontakt@eksempel.dk>';
+process.env.MAIL_FROM = 'Pyntvognen <kontakt@eksempel.dk>';
 process.env.NOTIFY_EMAIL = 'kontakt@eksempel.dk';
 const catalog = require('../src/catalog');
 const cartLib = require('../src/cart');
@@ -197,7 +197,7 @@ describe('erhvervssiden: sidens dele', () => {
     const res = await ctx.agent.get('/erhverv').expect(200).expect('Content-Type', /html/);
     const html = res.text;
     assert.match(html, /<html lang="da">/);
-    assert.match(html, /<title>Sæsonudsmykning til virksomheder – Lys og Løjer<\/title>/);
+    assert.match(html, /<title>Sæsonudsmykning til virksomheder – Pyntvognen<\/title>/);
     const description = html.match(/<meta name="description" content="([^"]+)">/);
     assert.ok(description, 'siden mangler en meta description');
     assert.match(description[1], /Sæsonudsmykning til caféer, butikker og kontorer/);
@@ -1113,7 +1113,7 @@ describe('forløb 2 fra siden: en café beder om forslag til en sæsonaftale', (
     const inq = { ...db.get('SELECT * FROM inquiries WHERE id = 1') };
     assert.deepEqual(
       [inq.ref, inq.status, inq.fulfilment, inq.start_date, inq.end_date, inq.days, inq.when_text, inq.postcode, inq.company, inq.subtotal, inq.deposit_total],
-      ['LL-2026-0001', 'modtaget', 'aftale', '', '', 0, 'Fra 1. marts', '4000', 'Café Kornblomst', 0, 0],
+      ['PV-2026-0001', 'modtaget', 'aftale', '', '', 0, 'Fra 1. marts', '4000', 'Café Kornblomst', 0, 0],
     );
     const lines = db.all('SELECT * FROM inquiry_items WHERE inquiry_id = 1 ORDER BY id').map((r) => ({ ...r }));
     assert.deepEqual(lines.map(({ id, inquiry_id, ...l }) => l), [{
@@ -1123,8 +1123,8 @@ describe('forløb 2 fra siden: en café beder om forslag til en sæsonaftale', (
 
     // Mails: kunden og teamet får at vide, hvad der er bedt om – uden beløb
     assert.equal(sent.length, 2);
-    const kvittering = sent.find((m) => m.subject === 'Vi har modtaget jeres forespørgsel (LL-2026-0001)');
-    const besked = sent.find((m) => m.subject === 'Ny forespørgsel LL-2026-0001 fra Mette Madsen');
+    const kvittering = sent.find((m) => m.subject === 'Vi har modtaget jeres forespørgsel (PV-2026-0001)');
+    const besked = sent.find((m) => m.subject === 'Ny forespørgsel PV-2026-0001 fra Mette Madsen');
     assert.ok(kvittering && besked, `emnerne var: ${sent.map((m) => m.subject).join(' | ')}`);
     assert.equal(kvittering.to, 'mette@eksempel.dk');
     assert.equal(besked.to, 'kontakt@eksempel.dk');
@@ -1137,7 +1137,7 @@ describe('forløb 2 fra siden: en café beder om forslag til en sæsonaftale', (
       assert.ok(html.includes('Forslag til virksomhed · Café eller restaurant · 2 områder · Forår, sommer, efterår og jul'), mail.subject);
       assert.doesNotMatch(mail.text + mail.html, /\d kr\.|Lejeperiode|Depositum/, mail.subject); // heller ikke regneeksemplet
     }
-    assert.match(kvittering.text, /Vi har modtaget jeres forespørgsel\. Forespørgselsnummer: LL-2026-0001/);
+    assert.match(kvittering.text, /Vi har modtaget jeres forespørgsel\. Forespørgselsnummer: PV-2026-0001/);
     assert.match(kvittering.text, /\nDET HAR I SENDT\n/);
     assert.match(kvittering.text, /Vi sender et tilbud\. Intet er aftalt, før I har sagt ja\./);
     assert.match(besked.text, /\nVirksomhed: Café Kornblomst\n/);
@@ -1146,7 +1146,7 @@ describe('forløb 2 fra siden: en café beder om forslag til en sæsonaftale', (
     // Kvitteringssiden – og erhvervssiden er klar til et nyt forslag
     const thanks = (await agent.get('/forespoergsel/tak').expect(200)).text;
     assert.match(thanks, /Vi har modtaget jeres forespørgsel/);
-    assert.match(thanks, /LL-2026-0001/);
+    assert.match(thanks, /PV-2026-0001/);
     assert.match(thanks, /Sæsonaftale med 4 årlige skift/);
     assert.doesNotMatch(thanks, /(^|[^\d.])0 kr\./);
     const efter = await page(ctx);

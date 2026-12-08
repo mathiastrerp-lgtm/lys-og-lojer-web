@@ -8,7 +8,7 @@ const request = require('supertest');
 const { setup, csrfOf, productId } = require('./helpers');
 // Mail er sat op i disse tests (afsender og modtager), så mails faktisk afleveres til testens transportlag.
 // Testtilstand og manglende afsender/modtager afprøves i test/mail.test.js.
-process.env.MAIL_FROM = 'Lys og Løjer <kontakt@eksempel.dk>';
+process.env.MAIL_FROM = 'Pyntvognen <kontakt@eksempel.dk>';
 process.env.NOTIFY_EMAIL = 'kontakt@eksempel.dk';
 const cartLib = require('../src/cart');
 const inquiries = require('../src/inquiries');
@@ -204,7 +204,7 @@ describe('forløb 1: festpakken til otte borde med »To ekstra borddekorationer�
       const { id, created_at, updated_at, ...inq } = row(db);
       assert.ok(id === 1 && created_at && updated_at);
       assert.deepEqual(inq, {
-        ref: 'LL-2027-0001', status: 'modtaget',
+        ref: 'PV-2027-0001', status: 'modtaget',
         start_date: '2027-05-07', end_date: '2027-05-09', days: 3, when_text: '',
         fulfilment: 'afhentning', address: '', postcode: '4000', city: '',
         wants_setup: 0, wants_takedown: 0, guests: 48, tables: 10, context,
@@ -232,7 +232,7 @@ describe('forløb 1: festpakken til otte borde med »To ekstra borddekorationer�
 
       const thanks = await agent.get('/forespoergsel/tak').expect(200);
       assert.match(thanks.text, /<h1>Vi har modtaget din forespørgsel<\/h1>/);
-      assert.match(thanks.text, /LL-2027-0001/);
+      assert.match(thanks.text, /PV-2027-0001/);
       assert.match(thanks.text, /Vi vurderer nu opgaven: vi tjekker dato, lager og bemanding og vender tilbage med et tilbud\. Der er ikke aftalt noget endnu\./);
       assert.match(thanks.text, /Vi har sendt en kopi til <strong>mette@eksempel\.dk<\/strong>/);
       assert.match(thanks.text, /2 × Borddekoration til ét bord/);
@@ -339,7 +339,7 @@ describe('forløb 2: en café beder om forslag til en sæsonaftale', () => {
     await send(ctx, { ...KONTAKT, company: 'Café Kornblomst' }).expect(302);
     const { id, created_at, updated_at, ...inq } = row(db);
     assert.deepEqual(inq, {
-      ref: 'LL-2026-0001', status: 'modtaget', // datoen er ukendt: årstallet i dag
+      ref: 'PV-2026-0001', status: 'modtaget', // datoen er ukendt: årstallet i dag
       start_date: '', end_date: '', days: 0, when_text: 'Fra 1. marts',
       fulfilment: 'aftale', address: '', postcode: '4000', city: '',
       wants_setup: 0, wants_takedown: 0, guests: null, tables: null, context: '',
@@ -355,7 +355,7 @@ describe('forløb 2: en café beder om forslag til en sæsonaftale', () => {
 
     const thanks = await agent.get('/forespoergsel/tak').expect(200);
     assert.match(thanks.text, /Vi har modtaget jeres forespørgsel/);
-    assert.match(thanks.text, /LL-2026-0001/);
+    assert.match(thanks.text, /PV-2026-0001/);
     assert.match(thanks.text, /Sæsonaftale med 4 årlige skift/);
     assert.match(thanks.text, /Café Kornblomst/);
     assert.match(thanks.text, /Levering og opsætning aftales i forslaget/);
@@ -432,7 +432,7 @@ describe('forløb 3: kun en fotobaggrund', () => {
     await send(ctx).expect(302);
     const { id, created_at, updated_at, ...inq } = row(db);
     assert.deepEqual(inq, {
-      ref: 'LL-2026-0001', status: 'modtaget',
+      ref: 'PV-2026-0001', status: 'modtaget',
       start_date: '', end_date: '', days: 0, when_text: 'En lørdag i maj 2027',
       fulfilment: 'levering', address: 'Byvolden 4', postcode: '4000', city: 'Roskilde',
       wants_setup: 1, wants_takedown: 1, guests: null, tables: null, context: '',
@@ -562,7 +562,7 @@ describe('trin 1 spørger efter indholdet (tabellen i 8.2)', () => {
     const inq = row(db);
     assert.deepEqual(
       [inq.ref, inq.fulfilment, inq.start_date, inq.end_date, inq.days, inq.postcode, inq.guests, inq.company, inq.subtotal],
-      ['LL-2027-0001', 'afhentning', '2027-05-07', '2027-05-09', 3, '4000', 30, 'Café Kornblomst', 895],
+      ['PV-2027-0001', 'afhentning', '2027-05-07', '2027-05-09', 3, '4000', 30, 'Café Kornblomst', 895],
     );
     assert.deepEqual(items(db).map((l) => [l.kind, l.ref_id, l.quantity, l.line_price, l.needs_quote]), [['product', productId(db, 'fotobaggrund'), 1, 895, 0], ['agreement', 0, 1, 0, 1]]);
     const thanks = await ctx.agent.get('/forespoergsel/tak').expect(200);
@@ -652,7 +652,7 @@ describe('trin 1: datoer, postnummer og levering', () => {
 
     await send(ctx).expect(302);
     const inq = row(ctx.db);
-    assert.deepEqual([inq.start_date, inq.end_date, inq.days, inq.when_text, inq.ref, inq.subtotal], ['', '', 0, 'En lørdag i maj', 'LL-2026-0001', 395]);
+    assert.deepEqual([inq.start_date, inq.end_date, inq.days, inq.when_text, inq.ref, inq.subtotal], ['', '', 0, 'En lørdag i maj', 'PV-2026-0001', 395]);
 
     // Skifter kunden tilbage til »Jeg kender datoen«, gælder datoerne igen – og teksten gemmes ikke i forespørgslen
     const ctx2 = await withProduct();
@@ -922,10 +922,10 @@ describe('oversigt, afsendelse og kvittering', () => {
     const done = await send(ctx, besked).expect(302);
     assert.equal(done.headers.location, '/forespoergsel/tak');
     const inq = row(db);
-    assert.deepEqual([inq.ref, inq.name, inq.company, inq.message, inq.subtotal], ['LL-2027-0001', 'Mette Madsen', 'Madsen ApS', 'Vi holder festen i haven.\nRing gerne først.', 395]);
+    assert.deepEqual([inq.ref, inq.name, inq.company, inq.message, inq.subtotal], ['PV-2027-0001', 'Mette Madsen', 'Madsen ApS', 'Vi holder festen i haven.\nRing gerne først.', 395]);
     assert.equal(items(db).length, 1);
     assert.equal(sent.length, 2);
-    assert.match((await agent.get('/forespoergsel/tak').expect(200)).text, /LL-2027-0001/);
+    assert.match((await agent.get('/forespoergsel/tak').expect(200)).text, /PV-2027-0001/);
   });
 
   test('en mailfejl er aldrig en fejl for kunden – men kvitteringen lover ikke en kopi', async (t) => {
@@ -935,7 +935,7 @@ describe('oversigt, afsendelse og kvittering', () => {
     const done = await send(ctx).expect(302);
     assert.equal(done.headers.location, '/forespoergsel/tak');
     const inq = row(ctx.db);
-    assert.deepEqual([inq.ref, inq.customer_mail_sent, inq.shop_mail_sent], ['LL-2027-0001', 0, 0]);
+    assert.deepEqual([inq.ref, inq.customer_mail_sent, inq.shop_mail_sent], ['PV-2027-0001', 0, 0]);
     const thanks = await ctx.agent.get('/forespoergsel/tak').expect(200);
     assert.match(thanks.text, /Vi har modtaget din forespørgsel/);
     assert.doesNotMatch(thanks.text, /sendt en kopi/);
@@ -1068,10 +1068,10 @@ describe('oversigt, afsendelse og kvittering', () => {
   test('referencen bruger startdatoens år – eller årstallet i dag uden dato', async () => {
     const a = await ready('fotobaggrund', { ...AFHENTNING, start: '2027-01-02', end: '2027-01-03' });
     await send(a).expect(302);
-    assert.equal(row(a.db).ref, 'LL-2027-0001');
+    assert.equal(row(a.db).ref, 'PV-2027-0001');
     const b = await ready('fotobaggrund', { ...AFHENTNING, date_mode: 'senere', when_text: 'Engang i 2028' });
     await send(b).expect(302);
-    assert.equal(row(b.db).ref, 'LL-2026-0001'); // testenes »i dag« er 20. november 2026
+    assert.equal(row(b.db).ref, 'PV-2026-0001'); // testenes »i dag« er 20. november 2026
   });
 });
 
@@ -1155,7 +1155,7 @@ describe('afsendelsen kan ikke fordobles', () => {
       assert.deepEqual(sessionOf(res).data.cart, { items: [] });
     }
     assert.equal(antal(ctx.db), 1);
-    assert.deepEqual(ctx.sent.map((m) => m.subject), ['Vi har modtaget din forespørgsel (LL-2027-0001)', 'Ny forespørgsel LL-2027-0001 fra Mette Madsen']);
+    assert.deepEqual(ctx.sent.map((m) => m.subject), ['Vi har modtaget din forespørgsel (PV-2027-0001)', 'Ny forespørgsel PV-2027-0001 fra Mette Madsen']);
     assert.equal(ctx.db.get('SELECT COUNT(*) AS n FROM status_log').n, 1);
   });
 
@@ -1229,7 +1229,7 @@ describe('en langsom mailserver holder ikke kunden hen', () => {
     assert.equal(res.headers.location, '/forespoergsel/tak');
     assert.deepEqual([row(ctx.db).customer_mail_sent, row(ctx.db).shop_mail_sent], [0, 0]);
     const thanks = await ctx.agent.get('/forespoergsel/tak').expect(200);
-    assert.match(thanks.text, /LL-2027-0001/);
+    assert.match(thanks.text, /PV-2027-0001/);
     assert.doesNotMatch(thanks.text, /Vi har sendt en kopi/); // siden lover ikke en mail, der ikke er sendt endnu
 
     // Mailserveren svarer til sidst: mails er sendt, og det står på forespørgslen
@@ -1254,7 +1254,7 @@ describe('en langsom mailserver holder ikke kunden hen', () => {
     await new Promise((resolve) => { setTimeout(resolve, 20); });
     assert.equal(row(ctx.db).status, 'modtaget');
     assert.deepEqual([row(ctx.db).customer_mail_sent, row(ctx.db).shop_mail_sent], [0, 0]);
-    assert.match(String(errors.mock.calls[0].arguments[0]), /Mails om LL-2027-0001 kunne ikke sendes/);
+    assert.match(String(errors.mock.calls[0].arguments[0]), /Mails om PV-2027-0001 kunne ikke sendes/);
   });
 });
 
@@ -1601,7 +1601,7 @@ describe('kvitteringen er det, kunden sendte – så længe teamet ikke har rør
     assert.equal(inquiries.setPeriod(ctx.db, 1, { start: '2027-06-01', end: '2027-06-20' }).ok, true);
     const moved = (await ctx.agent.get('/forespoergsel/tak').expect(200)).text;
     assert.match(moved, /<h1>Vi har modtaget din forespørgsel<\/h1>/);
-    assert.match(moved, /<strong class="fq-ref">LL-2027-0001<\/strong>/);
+    assert.match(moved, /<strong class="fq-ref">PV-2027-0001<\/strong>/);
     assert.match(moved, /Vi har behandlet forespørgslen videre, siden du sendte den\. Det, der gælder nu, står i den seneste mail fra os\./);
     assert.match(moved, /<a href="\/kontakt">skriv til os<\/a>/);
     for (const stykke of ['Det har du sendt', 'Der er ikke aftalt noget endnu', 'vender tilbage med et tilbud', '20 dage', 'Kontaktoplysninger', 'mette@eksempel.dk']) {
@@ -1628,7 +1628,7 @@ describe('kvitteringen er det, kunden sendte – så længe teamet ikke har rør
     assert.equal(meta((await ctx.agent.get('/forespoergsel/oversigt')).text), 'Tjek din forespørgsel, og skriv dine kontaktoplysninger, før du sender den.');
     assert.equal(meta((await send(ctx, {}).expect(422)).text), 'Tjek din forespørgsel, og skriv dine kontaktoplysninger, før du sender den.');
     await send(ctx).expect(302);
-    assert.equal(meta((await ctx.agent.get('/forespoergsel/tak')).text), 'Kvittering for din forespørgsel hos Lys og Løjer.');
+    assert.equal(meta((await ctx.agent.get('/forespoergsel/tak')).text), 'Kvittering for din forespørgsel hos Pyntvognen.');
 
     // Kun et forslag til virksomhed: »jeres«
     const b = await start();
@@ -1636,7 +1636,7 @@ describe('kvitteringen er det, kunden sendte – så længe teamet ikke har rør
     await step1(b, { action: 'continue', postcode: '4000' }).expect(302);
     assert.equal(meta((await b.agent.get('/forespoergsel/oversigt')).text), 'Tjek jeres forespørgsel, og skriv jeres kontaktoplysninger, før I sender den.');
     await send(b, { ...KONTAKT, company: 'Café Kornblomst' }).expect(302);
-    assert.equal(meta((await b.agent.get('/forespoergsel/tak')).text), 'Kvittering for jeres forespørgsel hos Lys og Løjer.');
+    assert.equal(meta((await b.agent.get('/forespoergsel/tak')).text), 'Kvittering for jeres forespørgsel hos Pyntvognen.');
   });
 });
 

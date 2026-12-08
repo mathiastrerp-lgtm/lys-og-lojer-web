@@ -8,7 +8,7 @@ const request = require('supertest');
 
 // Hjælperne sætter også testenes faste dato (LYS_TODAY = 2026-11-20), før appen hentes. Tidligste lejedag er derfor 22. november 2026.
 const { setup, csrfOf, productId, sendInquiry } = require('./helpers');
-process.env.MAIL_FROM = 'Lys og Løjer <kontakt@eksempel.dk>';
+process.env.MAIL_FROM = 'Pyntvognen <kontakt@eksempel.dk>';
 process.env.NOTIFY_EMAIL = 'kontakt@eksempel.dk';
 const inquiries = require('../src/inquiries');
 const format = require('../src/format');
@@ -1114,7 +1114,7 @@ describe('pakke- og produktsiden som sider', () => {
     const { agent } = setup();
     for (const url of URLS) {
       const full = await page(agent, url);
-      assert.match(full, /<title>[^<]+ – Lys og Løjer<\/title>/, url);
+      assert.match(full, /<title>[^<]+ – Pyntvognen<\/title>/, url);
       assert.match(full, /<meta name="description" content="[^"]{20,}">/, url);
       const html = mainOf(full);
       assert.equal((html.match(/<h1[\s>]/g) || []).length, 1, url);

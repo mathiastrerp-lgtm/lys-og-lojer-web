@@ -86,7 +86,7 @@ function createInquiry(db, { cart, resolved, contact, token = '' }) {
     const id = Number(res.lastInsertRowid);
     // Referencen bruger startdatoens år – eller årstallet i dag, når datoen er ukendt. Den ændres aldrig bagefter.
     const year = (dated ? period.start : today()).slice(0, 4);
-    const ref = `LL-${year}-${String(id).padStart(4, '0')}`;
+    const ref = `PV-${year}-${String(id).padStart(4, '0')}`;
     db.run('UPDATE inquiries SET ref = :ref WHERE id = :id', { ref, id });
     const lines = resolved.lines.map((l) => ({
       kind: l.kind, refId: l.id, name: l.name, qty: l.quantity,
@@ -295,7 +295,7 @@ function catalogItem(db, line) {
 
 // Sætter eller retter lejeperioden (status modtaget, tilbud eller bekræftet). Teamet må fravige hjemmesidens frister:
 // det eneste krav er, at sidste dag ikke ligger før første dag.
-//   - Datoer og antal dage opdateres. Referencen (LL-ÅÅÅÅ-NNNN) ændres aldrig.
+//   - Datoer og antal dage opdateres. Referencen (PV-ÅÅÅÅ-NNNN; forespørgsler fra før navneskiftet hedder LL-…) ændres aldrig.
 //   - Prisen genberegnes for de linjer, hvis vare stadig findes og har en pris. De øvrige røres ikke – svaret siger hvilke.
 //   - For en bekræftet booking tjekkes ledigheden i den nye periode uden at tælle bookingen selv; ved konflikt afvises ændringen.
 //   - Ændringen skrives i historikken.

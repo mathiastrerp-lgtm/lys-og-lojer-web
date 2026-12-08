@@ -95,9 +95,24 @@ describe('sidehovedet', () => {
   test('logoet fører til forsiden, og siden har et link direkte til indholdet', async () => {
     const { agent } = setup();
     const res = await agent.get('/pynt');
-    assert.match(headerOf(res.text), /<a class="logo" href="\/" aria-label="Lys og Løjer – til forsiden">/);
+    assert.match(headerOf(res.text), /<a class="logo" href="\/" aria-label="Pyntvognen – til forsiden">/);
     assert.match(res.text, /<a class="skip[^"]*" href="#indhold">/);
     assert.match(res.text, /<main id="indhold"/);
+  });
+
+  test('Pyntvognens logo står i sidehovedet og sidefoden, og ikonet i fanen er vognen', async () => {
+    const { agent } = setup();
+    const res = await agent.get('/');
+    assert.match(headerOf(res.text), /<img class="logo-img" src="\/img\/logo\/pyntvognen\.png" alt="Pyntvognen" width="641" height="160">/);
+    // Sidefoden er mørkegrøn og har den lyse udgave.
+    assert.match(footerOf(res.text), /<img class="logo-img" src="\/img\/logo\/pyntvognen-lys\.png" alt="Pyntvognen"/);
+    assert.match(res.text, /<link rel="icon" href="\/img\/logo\/mark-32\.png" type="image\/png" sizes="32x32">/);
+    assert.match(res.text, /<link rel="apple-touch-icon" href="\/img\/logo\/apple-touch-icon\.png">/);
+    assert.match(res.text, /<title>Pyntvognen – /);
+    assert.doesNotMatch(res.text, /Lys og Løjer|Lys <em>og<\/em> Løjer/);
+    for (const file of ['pyntvognen.png', 'pyntvognen-lys.png', 'mark-32.png', 'mark-180.png', 'apple-touch-icon.png']) {
+      await agent.get(`/img/logo/${file}`).expect(200).expect('Content-Type', /image\/png/);
+    }
   });
 
   test('søgningen er en GET-formular til /soeg med feltet q og etiketten »Søg«', async () => {
@@ -184,14 +199,14 @@ describe('sidehovedet', () => {
   test('titlen, temafarven og stilarkene følger det nye udtryk', async () => {
     const { agent } = setup();
     const home = (await agent.get('/')).text;
-    assert.match(home, /<title>Lys og Løjer – dekorationer til fest og erhverv i Roskilde<\/title>/);
+    assert.match(home, /<title>Pyntvognen – dekorationer til fest og erhverv i Roskilde<\/title>/);
     assert.match(home, /<meta name="theme-color" content="#ffffff">/);
     // Forespørgslens stilark skal ligge efter det fælles, så det kan bygge oven på det.
     const site = home.indexOf('href="/css/site.css"');
     const flow = home.indexOf('href="/css/forespoergsel.css"');
     assert.ok(site > 0 && flow > site, 'forespoergsel.css skal linkes efter site.css');
     const kontakt = (await agent.get('/kontakt')).text;
-    assert.match(kontakt, /<title>Kontakt – Lys og Løjer<\/title>/);
+    assert.match(kontakt, /<title>Kontakt – Pyntvognen<\/title>/);
   });
 
   test('skallen har ingen indlejrede scripts eller hændelser i html (CSP: script-src self)', async () => {
@@ -547,11 +562,11 @@ describe('farverne i public/css/site.css', () => {
     assert.doesNotMatch(css, /pine/i);
   });
 
-  test('de gamle farver er også væk fra logo, favicon, temafarve og mailenes ramme', () => {
+  test('de gamle farver er også væk fra logo, temafarve og mailenes ramme', () => {
     // Værdierne af de gamle --night, --night-2, --berry, --berry-dark, --pine og --pine-soft.
     const old = /#16204a|#222e63|#c4314b|#9f2238|#2d6a4a|#e3f1e8/i;
     const files = [
-      'public/css/site.css', 'public/img/favicon.svg', 'views/partials/logo.ejs', 'views/partials/header.ejs',
+      'public/css/site.css', 'views/partials/logo.ejs', 'views/partials/header.ejs',
       'views/partials/footer.ejs', 'views/mails/_layout-top.ejs', 'views/mails/_layout-bottom.ejs',
     ];
     for (const file of files) assert.doesNotMatch(read(file), old, file);
@@ -731,7 +746,7 @@ describe('forsiden', () => {
     const html = (await agent.get('/').expect(200)).text;
     assert.match(html, /<html lang="da">/);
     assert.equal(count(html, /<h1[\s>]/g), 1);
-    assert.match(html, /<title>Lys og Løjer – dekorationer til fest og erhverv i Roskilde<\/title>/);
+    assert.match(html, /<title>Pyntvognen – dekorationer til fest og erhverv i Roskilde<\/title>/);
     assert.match(html, /<meta name="description" content="[^"]{50,}">/);
   });
 
@@ -1132,7 +1147,7 @@ describe('Praktisk info', () => {
     }
     assert.equal(count(html, /<h1[\s>]/g), 1);
     assert.match(html, /<h1[^>]*>Praktisk info<\/h1>/);
-    assert.match(html, /<title>Praktisk info – Lys og Løjer<\/title>/);
+    assert.match(html, /<title>Praktisk info – Pyntvognen<\/title>/);
     assert.match(html, /<meta name="description" content="[^"]{50,}">/);
   });
 
@@ -1255,11 +1270,11 @@ describe('Om os', () => {
     const main = mainOf(html);
     assert.equal(count(html, /<h1[\s>]/g), 1);
     assert.match(main, /<span class="eyebrow">Om os<\/span>\s*<h1[^>]*>Vi har altid haft en svaghed for højtiderne<\/h1>/);
-    assert.match(html, /<title>Om os – Lys og Løjer<\/title>/);
+    assert.match(html, /<title>Om os – Pyntvognen<\/title>/);
     assert.match(html, /<meta name="description" content="[^"]{50,}">/);
     assert.match(main, /<p[^>]*>Der er noget særligt ved den aften, hvor man tænder julelysene i haven for første gang\./);
     assert.match(main, /<p[^>]*>Vi er Mathias, Kenneth og Benjamin Debes\. Vi kender hinanden fra brandvæsenet i Roskilde,/);
-    assert.match(main, /<h2[^>]*>Derfor startede vi Lys og Løjer<\/h2>/);
+    assert.match(main, /<h2[^>]*>Derfor startede vi Pyntvognen<\/h2>/);
     assert.match(main, /<p[^>]*>Vi synes, det skal være muligt at gå lidt ekstra op i jul, påske, halloween eller en fest,/);
     assert.match(main, /<p[^>]*>Om du vil overraske ungerne, samle familien eller give folk på vejen noget at smile af,/);
     // Stemningsbilledet ved overskriften og et nærbillede af pynt ved os tre – begge tegninger, så de er mærket »Inspiration«.
@@ -1287,7 +1302,7 @@ describe('Om os', () => {
     for (const key of ['about_heading', 'about_intro', 'about_team', 'about_heading2', 'about_text', 'about_image', 'about_image_alt']) db.setSetting(key, '   ');
     const main = mainOf((await agent.get('/om-os').expect(200)).text);
     assert.match(main, /<h1[^>]*>Vi har altid haft en svaghed for højtiderne<\/h1>/);
-    assert.match(main, /Derfor startede vi Lys og Løjer/);
+    assert.match(main, /Derfor startede vi Pyntvognen/);
     assert.match(main, /<img src="\/img\/seed\/om-os-have\.svg" alt="Have i skumringen/);
     assert.doesNotMatch(main, /<p[^>]*>\s*<\/p>|<h[12][^>]*>\s*<\/h[12]>/);
   });
@@ -1585,7 +1600,7 @@ describe('fejlsiden', () => {
   test('»Siden findes ikke« har dansk titel, én h1 og veje videre', async () => {
     const { agent } = setup();
     const res = await agent.get('/denne-side-findes-ikke').expect(404);
-    assert.match(res.text, /<title>Siden findes ikke – Lys og Løjer<\/title>/);
+    assert.match(res.text, /<title>Siden findes ikke – Pyntvognen<\/title>/);
     assert.equal(count(res.text, /<h1[\s>]/g), 1);
     assert.match(res.text, /<meta name="robots" content="noindex">/);
     assert.match(res.text, /<meta name="description" content="Vi kunne ikke finde den side, du leder efter\.[^"]*">/);
@@ -1601,7 +1616,7 @@ describe('fejlsiden', () => {
     const ctx = setup();
     const res = await serverError(ctx);
     assert.equal(res.status, 500);
-    assert.match(res.text, /<title>Der skete en fejl – Lys og Løjer<\/title>/);
+    assert.match(res.text, /<title>Der skete en fejl – Pyntvognen<\/title>/);
     assert.equal(count(res.text, /<h1[\s>]/g), 1);
     const main = mainOf(res.text);
     assert.match(main, /Beklager, noget gik galt hos os\. Prøv igen om lidt, eller skriv til os, hvis det bliver ved\./);
@@ -1676,7 +1691,7 @@ describe('alle offentlige sider', () => {
       if (url === '/robots.txt') continue;
       assert.match(html, /<html lang="da">/, url);
       const title = (html.match(/<title>([^<]*)<\/title>/) || [])[1] || '';
-      assert.match(title, /\S.*Lys og Løjer|Lys og Løjer.*\S/, `${url} mangler en titel`);
+      assert.match(title, /\S.*Pyntvognen|Pyntvognen.*\S/, `${url} mangler en titel`);
       assert.equal(count(html, /<h1[\s>]/g), 1, `${url} skal have præcis én h1`);
       assert.ok(links(mainOf(html)).some((l) => l.href.startsWith('/')), `${url} har intet link videre`);
       // Alle billeder har en beskrivelse (tom kun for rene gentagelser), og ingen formularfelter står uden navn.

@@ -266,7 +266,7 @@ function createMailer({ transport, db, helpers, testMode }) {
 }
 
 const SETTING_DEFAULTS = {
-  company_name: 'Lys og Løjer',
+  company_name: 'Pyntvognen',
   frontpage_heading: 'Lej dekorationer til fest og erhverv i Roskilde',
   tagline: 'Vi udlejer dekorationer, styler private fester og laver sæsonudsmykning til virksomheder.',
   // Forsidens ene store billede
@@ -291,7 +291,7 @@ const SETTING_DEFAULTS = {
   about_heading: 'Vi har altid haft en svaghed for højtiderne',
   about_intro: 'Der er noget særligt ved den aften, hvor man tænder julelysene i haven for første gang. Eller når børnene stopper op foran huset til halloween og lige skal samle mod, før de tør gå op til døren. Det er den slags øjeblikke, vi altid har elsket at skabe med pynt.',
   about_team: 'Vi er Mathias, Kenneth og Benjamin Debes. Vi kender hinanden fra brandvæsenet i Roskilde, men vi deler også en glæde ved at gøre noget ekstra ud af højtiderne. Vi kan godt lide at finde på idéerne, få hænderne i arbejdet og se folks reaktion, når det hele står klar.',
-  about_heading2: 'Derfor startede vi Lys og Løjer',
+  about_heading2: 'Derfor startede vi Pyntvognen',
   about_text: 'Vi synes, det skal være muligt at gå lidt ekstra op i jul, påske, halloween eller en fest, også når man ikke har et helt skur til pynt. Derfor kan du leje dekorationerne hos os, bruge dem, mens du fejrer anledningen, og aflevere dem igen bagefter.\n\nOm du vil overraske ungerne, samle familien eller give folk på vejen noget at smile af, håber vi, du finder noget hos os, der gør dagen lidt mere særlig.',
   about_image: '/img/seed/om-os-have.svg',
   about_image_alt: 'Have i skumringen med lyskæder i træet, en lysbue over havegangen, lanterner og et lille juletræ',

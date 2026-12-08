@@ -241,7 +241,7 @@ describe('admin: inspiration – listen', () => {
     const { agent } = await adminSetup();
     const res = await agent.get(LIST).expect(200);
     assert.match(res.text, /<html lang="da">/);
-    assert.match(res.text, /<title>Inspiration – Administration – Lys og Løjer<\/title>/);
+    assert.match(res.text, /<title>Inspiration – Administration – Pyntvognen<\/title>/);
     assert.equal(count(res.text, /<h1[\s>]/g), 1);
     assert.match(mainOf(res.text), /<h1>Inspiration<\/h1>/);
     assert.match(res.text, /<a href="\/admin\/inspiration" aria-current="page">Inspiration<\/a>/);
@@ -707,7 +707,7 @@ describe('admin: inspiration – fejl i formularen', () => {
       image_alt: 'En beskrivelse', image_inspiration: '1', package_id: pkg.id, sort: '12', active: null,
     });
     assert.equal(guideCount(db), 3, 'intet er gemt');
-    assert.match(res.text, /<title>Ny guide – Administration – Lys og Løjer<\/title>/);
+    assert.match(res.text, /<title>Ny guide – Administration – Pyntvognen<\/title>/);
     assert.equal(count(res.text, /<h1[\s>]/g), 1);
     assertFieldError(res.text, 'title', 'title', 'Guiden skal have en titel.');
     assert.match(plain(cut(res.text, '<div class="error-summary"', '</div>')), /^Guiden blev ikke gemt\. Ret felterne, og prøv igen\./);
@@ -1121,7 +1121,7 @@ describe('admin: inspiration – slet', () => {
 
     const res = await agent.get(`${url}/slet`).expect(200);
     const main = mainOf(res.text);
-    assert.match(res.text, /<title>Slet guide – Administration – Lys og Løjer<\/title>/);
+    assert.match(res.text, /<title>Slet guide – Administration – Pyntvognen<\/title>/);
     assert.equal(count(res.text, /<h1[\s>]/g), 1);
     assert.match(main, /<h1>Vil du slette guiden\?<\/h1>/);
     assert.ok(plain(main).includes('Sådan pynter du otte konfirmationsborde'));
@@ -1359,7 +1359,7 @@ describe('admin: inspiration – siderne som helhed', () => {
       assert.ok(!/\sstyle="/.test(main), `${name}: inline style`);
       assert.ok(!/\son[a-z]+="/.test(main), `${name}: hændelse i html'en`);
       assert.equal(count(html, /<h1[\s>]/g), 1, `${name}: én h1`);
-      assert.match(html, /<title>[^<]+ – Administration – Lys og Løjer<\/title>/, name);
+      assert.match(html, /<title>[^<]+ – Administration – Pyntvognen<\/title>/, name);
       // Felternes tekst (titler, trin) er guidens egen – ordvalget gælder det, siden selv skriver
       const own = plain(main.replace(/<textarea[\s\S]*?<\/textarea>/g, '').replace(/<option[\s\S]*?<\/option>/g, ''));
       for (const word of FORBIDDEN) assert.ok(!word.test(own), `${name}: ${word}`);

@@ -230,7 +230,7 @@ const SETTINGS = {
   prices_approved: '0',
   agreement_price: '1795', agreement_areas: '2', agreement_shifts: '4',
   about_heading: 'Vi har altid haft en svaghed for højtiderne',
-  about_heading2: 'Derfor startede vi Lys og Løjer',
+  about_heading2: 'Derfor startede vi Pyntvognen',
   about_image: '/img/seed/om-os-have.svg',
   about_team_image: '/img/seed/krans.svg',
   date_change_note: 'Skriv til os så tidligt som muligt, hvis datoen ændrer sig. Er pynten ledig på den nye dato, flytter vi gerne bookingen. De præcise vilkår står i dit tilbud.',
@@ -458,7 +458,7 @@ describe('ny installation (seed v3)', () => {
       assert.equal(SETTING_DEFAULTS[key], value, `standard for ${key}`);
       assert.equal(s[key], value, key);
     }
-    assert.equal(s.company_name, 'Lys og Løjer');
+    assert.equal(s.company_name, 'Pyntvognen');
     // Betalingsteksten taler om tilbud – ikke om, at vi har bekræftet lejen
     assert.match(s.payment_note, /tilbud/);
     assert.doesNotMatch(s.payment_note, /bekræftet lejen/);
@@ -1368,5 +1368,15 @@ describe('Om os: den gamle korte tekst', () => {
     db.setSetting('about_text', 'Vores egen tekst.');
     upgradeSeed(db);
     assert.equal(setting(db, 'about_text'), 'Vores egen tekst.');
+  });
+
+  test('det gamle firmanavn skiftes til Pyntvognen, hvis det er gemt uændret – et navn, I selv har skrevet, bliver', () => {
+    const { db } = setup();
+    db.setSetting('company_name', 'Lys og Løjer');
+    upgradeSeed(db);
+    assert.equal(setting(db, 'company_name'), 'Pyntvognen');
+    db.setSetting('company_name', 'Pyntvognen ApS');
+    upgradeSeed(db);
+    assert.equal(setting(db, 'company_name'), 'Pyntvognen ApS');
   });
 });

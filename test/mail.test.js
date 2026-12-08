@@ -19,7 +19,7 @@ const { createTransport, createMailer, testModeNote } = require('../src/mail');
 
 // ---------- Hjælpere ----------
 
-const FROM = 'Lys og Løjer <kontakt@eksempel.dk>';
+const FROM = 'Pyntvognen <kontakt@eksempel.dk>';
 const TEAM = 'team@eksempel.dk';
 const KUNDE = 'mette@eksempel.dk';
 const KONTAKT = { name: 'Mette Madsen', email: KUNDE, phone: '20 30 40 50', accept: '1' };
@@ -257,7 +257,7 @@ describe('testtilstand: hvornår, og hvad den betyder', () => {
     await send(k);
     assert.equal(ctx.sent.length, 0);
     assert.deepEqual(mailMarks(ctx.db, 1), [0, 0]);
-    assert.ok(log.mock.calls.some((c) => /^\[mail\] Sprunget over \(ingen afsender\): Vi har modtaget din forespørgsel \(LL-2026-0001\)$/.test(c.arguments[0])));
+    assert.ok(log.mock.calls.some((c) => /^\[mail\] Sprunget over \(ingen afsender\): Vi har modtaget din forespørgsel \(PV-2026-0001\)$/.test(c.arguments[0])));
     const thanks = await k.agent.get('/forespoergsel/tak').expect(200);
     assert.doesNotMatch(thanks.text, /Vi har sendt en kopi/);
     assert.match(thanks.text, KUNDENS_NOTE);
@@ -277,7 +277,7 @@ describe('testtilstand: hvornår, og hvad den betyder', () => {
     await inquiry(ctx, 'udenDato');
     assert.equal(ctx.sent.length, 2);
     assert.deepEqual(mailMarks(ctx.db, 2), [1, 1]);
-    for (const m of ctx.sent) assert.deepEqual(m.from, { name: 'Lys og Løjer', address: 'butik@eksempel.dk' });
+    for (const m of ctx.sent) assert.deepEqual(m.from, { name: 'Pyntvognen', address: 'butik@eksempel.dk' });
     assertClean(ctx.sent);
   });
 
@@ -293,7 +293,7 @@ describe('testtilstand: hvornår, og hvad den betyder', () => {
     assert.deepEqual(ctx.sent.map((m) => m.to), [KUNDE]);
     assert.equal(ctx.sent[0].replyTo, undefined); // der er ingen adresse hos teamet at svare til
     assert.deepEqual(mailMarks(ctx.db, 1), [1, 0]);
-    assert.ok(log.mock.calls.some((c) => /^\[mail\] Sprunget over \(ingen modtager\): Ny forespørgsel LL-2026-0001 fra Mette Madsen$/.test(c.arguments[0])));
+    assert.ok(log.mock.calls.some((c) => /^\[mail\] Sprunget over \(ingen modtager\): Ny forespørgsel PV-2026-0001 fra Mette Madsen$/.test(c.arguments[0])));
     const thanks = await k.agent.get('/forespoergsel/tak').expect(200);
     assert.match(thanks.text, KOPI);
     assert.doesNotMatch(thanks.text, /Testtilstand/);
@@ -447,8 +447,8 @@ describe('afsender, modtager og svaradresse', () => {
     const ctx = start();
     ctx.db.setSetting('email', 'butik@eksempel.dk');
     await inquiry(ctx, 'udenDato');
-    const kvittering = bySubject(ctx.sent, /^Vi har modtaget din forespørgsel \(LL-2026-0001\)$/);
-    const besked = bySubject(ctx.sent, /^Ny forespørgsel LL-2026-0001 fra Mette Madsen$/);
+    const kvittering = bySubject(ctx.sent, /^Vi har modtaget din forespørgsel \(PV-2026-0001\)$/);
+    const besked = bySubject(ctx.sent, /^Ny forespørgsel PV-2026-0001 fra Mette Madsen$/);
     assert.deepEqual([kvittering.from, kvittering.to, kvittering.replyTo], [FROM, KUNDE, TEAM]); // kundens svar havner hos teamet
     assert.deepEqual([besked.from, besked.to, besked.replyTo], [FROM, TEAM, KUNDE]); // teamets svar går til kunden
 
@@ -456,7 +456,7 @@ describe('afsender, modtager og svaradresse', () => {
     await offer(a, 1, { final_total: '895' }).expect(302);
     await period(a, 1, '2027-06-12', '2027-06-13').expect(302);
     await confirm(a, 1).expect(302);
-    for (const re of [/^Tilbud på din forespørgsel \(LL-2026-0001\)$/, /^Din booking er bekræftet \(LL-2026-0001\)$/]) {
+    for (const re of [/^Tilbud på din forespørgsel \(PV-2026-0001\)$/, /^Din booking er bekræftet \(PV-2026-0001\)$/]) {
       const m = bySubject(ctx.sent, re);
       assert.deepEqual([m.from, m.to, m.replyTo], [FROM, KUNDE, TEAM]);
     }
@@ -503,7 +503,7 @@ describe('afsender, modtager og svaradresse', () => {
     for (const m of ctx.sent) {
       for (const felt of [m.subject, m.to, m.replyTo]) assert.doesNotMatch(String(felt), /[\r\n]/, m.subject);
     }
-    assert.equal(bySubject(ctx.sent, /^Ny forespørgsel/).subject, 'Ny forespørgsel LL-2026-0001 fra Mette Bcc: alle@eksempel.dk');
+    assert.equal(bySubject(ctx.sent, /^Ny forespørgsel/).subject, 'Ny forespørgsel PV-2026-0001 fra Mette Bcc: alle@eksempel.dk');
   });
 });
 
@@ -517,10 +517,10 @@ describe('customer_mail_sent og shop_mail_sent', () => {
     const k = await inquiry(ctx, 'udenDato');
     assert.deepEqual(ctx.sent.map((m) => m.to), [TEAM]);
     assert.deepEqual(mailMarks(ctx.db, 1), [0, 1]);
-    assert.ok(fejl.mock.calls.some((c) => /^\[mail\] Kunne ikke sende »Vi har modtaget din forespørgsel \(LL-2026-0001\)« til mette@eksempel\.dk:$/.test(c.arguments[0]) && c.arguments[1] === 'modtageren blev afvist'));
+    assert.ok(fejl.mock.calls.some((c) => /^\[mail\] Kunne ikke sende »Vi har modtaget din forespørgsel \(PV-2026-0001\)« til mette@eksempel\.dk:$/.test(c.arguments[0]) && c.arguments[1] === 'modtageren blev afvist'));
     // Kvitteringssiden lover ikke en kopi – og siger heller ikke »testtilstand«, for mail er sat op
     const thanks = await k.agent.get('/forespoergsel/tak').expect(200);
-    assert.match(thanks.text, /LL-2026-0001/);
+    assert.match(thanks.text, /PV-2026-0001/);
     assert.doesNotMatch(thanks.text, /Vi har sendt en kopi|Testtilstand/);
     const a = await login(ctx);
     const page = (await a.admin.get('/admin/forespoergsler/1').expect(200)).text;
@@ -564,7 +564,7 @@ describe('mails om en fest med dato', () => {
     const ctx = start();
     await inquiry(ctx, 'fest');
     assert.equal(ctx.sent.length, 2);
-    const ref = 'LL-2027-0001';
+    const ref = 'PV-2027-0001';
     const linjer = [
       '- 1 × Lille festpakke til otte borde: 995 kr.',
       '  Indeholder: 8 × Borddekoration til ét bord, Velkomstskilt på staffeli',
@@ -585,7 +585,7 @@ describe('mails om en fest med dato', () => {
     ];
 
     // Kvitteringen til kunden
-    const kvittering = bySubject(ctx.sent, /^Vi har modtaget din forespørgsel \(LL-2027-0001\)$/);
+    const kvittering = bySubject(ctx.sent, /^Vi har modtaget din forespørgsel \(PV-2027-0001\)$/);
     assert.equal(kvittering.to, KUNDE);
     assert.equal(kvittering.text, [
       'Hej Mette',
@@ -621,12 +621,12 @@ describe('mails om en fest med dato', () => {
       'Har du spørgsmål, så svar på denne mail.',
       '',
       'Venlig hilsen',
-      'Lys og Løjer',
+      'Pyntvognen',
       '',
     ].join('\n'));
     const html = plain(kvittering.html);
     for (const stykke of [
-      'Vi har modtaget din forespørgsel Hej Mette Forespørgselsnummer: LL-2027-0001',
+      'Vi har modtaget din forespørgsel Hej Mette Forespørgselsnummer: PV-2027-0001',
       'Der er ikke aftalt noget endnu. Det har du sendt 1 × Lille festpakke til otte borde Indeholder: 8 × Borddekoration til ét bord, Velkomstskilt på staffeli 995 kr.',
       '2 × Borddekoration til ét bord 110 kr. pr. stk. 220 kr.',
       '1 × Styling af festlokalet Kræver tilbud',
@@ -637,7 +637,7 @@ describe('mails om en fest med dato', () => {
       'Vi sender et tilbud. Intet er aftalt, før du har sagt ja.',
       'Noget af pynten kræver strøm. Sørg for, at der er en stikkontakt i nærheden.',
       'Din besked til os: Vi holder konfirmation i forsamlingshuset. Kan I komme fredag eftermiddag?',
-      'Har du spørgsmål, så svar på denne mail. Venlig hilsen Lys og Løjer',
+      'Har du spørgsmål, så svar på denne mail. Venlig hilsen Pyntvognen',
     ]) assert.ok(html.includes(stykke), `kvitteringen (HTML) mangler: ${stykke}\n\n${html}`);
     // »Kræver tilbud« står som et mærke på linjen – ikke som et beløb
     assert.match(kvittering.html, /<span style="[^"]*border:1px solid #46524b[^"]*">Kræver tilbud<\/span>/);
@@ -646,7 +646,7 @@ describe('mails om en fest med dato', () => {
     assert.equal(count(kvittering.html, /eksempelpris/gi), 1);
 
     // Beskeden til teamet
-    const besked = bySubject(ctx.sent, /^Ny forespørgsel LL-2027-0001 fra Mette Madsen$/);
+    const besked = bySubject(ctx.sent, /^Ny forespørgsel PV-2027-0001 fra Mette Madsen$/);
     assert.equal(besked.to, TEAM);
     assert.equal(besked.text, [
       `Ny forespørgsel ${ref}`,
@@ -682,7 +682,7 @@ describe('mails om en fest med dato', () => {
     ].join('\n'));
     const teamHtml = plain(besked.html);
     for (const stykke of [
-      'Ny forespørgsel LL-2027-0001 Kontakt Navn Mette Madsen Mail mette@eksempel.dk Telefon 20 30 40 50 Forespørgslen 1 × Lille festpakke til otte borde',
+      'Ny forespørgsel PV-2027-0001 Kontakt Navn Mette Madsen Mail mette@eksempel.dk Telefon 20 30 40 50 Forespørgslen 1 × Lille festpakke til otte borde',
       'Antal borde 10 Fra pakkefinderen: Konfirmation · Indendørs Noget af pynten kræver strøm. Kendte priser Leje i alt for 3 dage 2.005 kr.',
       'Kræver tilbud Levering Opsætning Nedtagning Styling af festlokalet (Pris efter aftale) Besked fra kunden: Vi holder konfirmation',
     ]) assert.ok(teamHtml.includes(stykke), `beskeden til teamet (HTML) mangler: ${stykke}\n\n${teamHtml}`);
@@ -693,7 +693,7 @@ describe('mails om en fest med dato', () => {
     const a = await login(ctx);
     const note = 'Vi leverer fredag den 7. maj mellem kl. 15 og 17.\nStyling af lokalet er med i den samlede pris.';
     await offer(a, 1, { delivery_price: '350', setup_price: '600', takedown_price: '400', final_total: '4.855', customer_note: note }).expect(302);
-    const tilbud = bySubject(ctx.sent, /^Tilbud på din forespørgsel \(LL-2027-0001\)$/);
+    const tilbud = bySubject(ctx.sent, /^Tilbud på din forespørgsel \(PV-2027-0001\)$/);
     const aftalt = linjer.map((l) => l.replace('Styling af festlokalet: Kræver tilbud', 'Styling af festlokalet: Indgår i den samlede pris'));
     const priser = [
       'PRIS',
@@ -721,22 +721,22 @@ describe('mails om en fest med dato', () => {
       'Intet er aftalt, før du har svaret ja. Svar på denne mail, hvis du vil sige ja eller har spørgsmål.',
       '',
       'Venlig hilsen',
-      'Lys og Løjer',
+      'Pyntvognen',
       '',
     ].join('\n'));
     const tilbudHtml = plain(tilbud.html);
     for (const stykke of [
-      'Tilbud på din forespørgsel Hej Mette Tak for din forespørgsel LL-2027-0001 . Her er vores tilbud. Vi leverer fredag den 7. maj mellem kl. 15 og 17. Styling af lokalet er med i den samlede pris. Det gælder tilbuddet',
+      'Tilbud på din forespørgsel Hej Mette Tak for din forespørgsel PV-2027-0001 . Her er vores tilbud. Vi leverer fredag den 7. maj mellem kl. 15 og 17. Styling af lokalet er med i den samlede pris. Det gælder tilbuddet',
       '1 × Styling af festlokalet Indgår i den samlede pris',
       'Pris Leje i alt for 3 dage 2.005 kr. Levering 350 kr. Opsætning 600 kr. Nedtagning 400 kr. Samlet pris 4.855 kr. Depositum Betales særskilt og fås tilbage 600 kr.',
-      'Intet er aftalt, før du har svaret ja. Svar på denne mail, hvis du vil sige ja eller har spørgsmål. Venlig hilsen Lys og Løjer',
+      'Intet er aftalt, før du har svaret ja. Svar på denne mail, hvis du vil sige ja eller har spørgsmål. Venlig hilsen Pyntvognen',
     ]) assert.ok(tilbudHtml.includes(stykke), `tilbuddet (HTML) mangler: ${stykke}\n\n${tilbudHtml}`);
     // Teamet har sat prisen – så står der hverken »Kræver tilbud« eller »eksempelpris« i tilbuddet
     assert.doesNotMatch(tilbud.text + tilbud.html, /Kræver tilbud|eksempelpris|Pris efter aftale/i);
 
     // Bekræftelsen: den endelige aftale
     await confirm(a, 1).expect(302);
-    const bekraeftelse = bySubject(ctx.sent, /^Din booking er bekræftet \(LL-2027-0001\)$/);
+    const bekraeftelse = bySubject(ctx.sent, /^Din booking er bekræftet \(PV-2027-0001\)$/);
     assert.equal(bekraeftelse.text, [
       'Hej Mette',
       '',
@@ -756,15 +756,15 @@ describe('mails om en fest med dato', () => {
       'Har du spørgsmål, så svar på denne mail.',
       '',
       'Venlig hilsen',
-      'Lys og Løjer',
+      'Pyntvognen',
       '',
     ].join('\n'));
     const bekraeftetHtml = plain(bekraeftelse.html);
     for (const stykke of [
-      'Din booking er bekræftet Hej Mette Tak, fordi du sagde ja. Booking LL-2027-0001 er bekræftet – her er den endelige aftale.',
+      'Din booking er bekræftet Hej Mette Tak, fordi du sagde ja. Booking PV-2027-0001 er bekræftet – her er den endelige aftale.',
       'Aftalen 1 × Lille festpakke til otte borde',
       'Samlet pris 4.855 kr. Depositum Betales særskilt og fås tilbage 600 kr. Du betaler først, når du har sagt ja til vores tilbud.',
-      'Har du spørgsmål, så svar på denne mail. Venlig hilsen Lys og Løjer',
+      'Har du spørgsmål, så svar på denne mail. Venlig hilsen Pyntvognen',
     ]) assert.ok(bekraeftetHtml.includes(stykke), `bekræftelsen (HTML) mangler: ${stykke}\n\n${bekraeftetHtml}`);
     assert.doesNotMatch(bekraeftelse.text + bekraeftelse.html, /Kræver tilbud|eksempelpris|Intet er aftalt/i);
 
@@ -781,10 +781,10 @@ describe('mails om en fest med dato', () => {
     ctx.sent.length = 0;
 
     await inquiry(ctx, 'udenDato', { step1: { date_mode: 'dato', start: '2027-05-08', end: '2027-05-10', when_text: '' } });
-    const besked = bySubject(ctx.sent, /^Ny forespørgsel LL-2027-0002/);
+    const besked = bySubject(ctx.sent, /^Ny forespørgsel PV-2027-0002/);
     assert.match(besked.text, /\nSER OPTAGET UD I PERIODEN\n- Fotobaggrund med blomster og lys: ønsker 1, ledige 0 af 2\n\nKENDTE PRISER\n/);
     assert.ok(plain(besked.html).includes('Ser optaget ud i perioden Fotobaggrund med blomster og lys: ønsker 1, ledige 0 af 2 Kendte priser'));
-    const kvittering = bySubject(ctx.sent, /^Vi har modtaget din forespørgsel \(LL-2027-0002\)$/);
+    const kvittering = bySubject(ctx.sent, /^Vi har modtaget din forespørgsel \(PV-2027-0002\)$/);
     assert.doesNotMatch(kvittering.text + kvittering.html, /optaget|ledige/i); // kunden får tilbuddet fra teamet, ikke en dom fra siden
     assert.match(besked.text, /\nAfhentning: Kunden henter selv\n/);
     assert.match(kvittering.text, /\nAfhentning: Du henter selv – Roskilde\n/);
@@ -796,8 +796,8 @@ describe('mails om en forespørgsel uden dato', () => {
   test('»Hvornår: <tekst>« i stedet for en lejeperiode – og aldrig »0 dage«', async () => {
     const ctx = start();
     await inquiry(ctx, 'udenDato');
-    const ref = 'LL-2026-0001'; // datoen er ukendt: årstallet i dag
-    const kvittering = bySubject(ctx.sent, /^Vi har modtaget din forespørgsel \(LL-2026-0001\)$/);
+    const ref = 'PV-2026-0001'; // datoen er ukendt: årstallet i dag
+    const kvittering = bySubject(ctx.sent, /^Vi har modtaget din forespørgsel \(PV-2026-0001\)$/);
     assert.equal(kvittering.text, [
       'Hej Mette',
       '',
@@ -824,7 +824,7 @@ describe('mails om en forespørgsel uden dato', () => {
       'Har du spørgsmål, så svar på denne mail.',
       '',
       'Venlig hilsen',
-      'Lys og Løjer',
+      'Pyntvognen',
       '',
     ].join('\n'));
     const html = plain(kvittering.html);
@@ -834,7 +834,7 @@ describe('mails om en forespørgsel uden dato', () => {
       'Det kræver et tilbud Alt i forespørgslen har en kendt pris.',
     ]) assert.ok(html.includes(stykke), `kvitteringen (HTML) mangler: ${stykke}\n\n${html}`);
 
-    const besked = bySubject(ctx.sent, /^Ny forespørgsel LL-2026-0001 fra Mette Madsen$/);
+    const besked = bySubject(ctx.sent, /^Ny forespørgsel PV-2026-0001 fra Mette Madsen$/);
     assert.equal(besked.text, [
       `Ny forespørgsel ${ref}`,
       '',
@@ -864,7 +864,7 @@ describe('mails om en forespørgsel uden dato', () => {
     // Tilbuddet kan sendes, før datoen er kendt
     const a = await login(ctx);
     await offer(a, 1, { final_total: '895', customer_note: 'Fotobaggrunden er ledig alle lørdage i juni.' }).expect(302);
-    const tilbud = bySubject(ctx.sent, /^Tilbud på din forespørgsel \(LL-2026-0001\)$/);
+    const tilbud = bySubject(ctx.sent, /^Tilbud på din forespørgsel \(PV-2026-0001\)$/);
     assert.equal(tilbud.text, [
       'Hej Mette',
       '',
@@ -886,7 +886,7 @@ describe('mails om en forespørgsel uden dato', () => {
       'Intet er aftalt, før du har svaret ja. Svar på denne mail, hvis du vil sige ja eller har spørgsmål.',
       '',
       'Venlig hilsen',
-      'Lys og Løjer',
+      'Pyntvognen',
       '',
     ].join('\n'));
     assert.doesNotMatch(tilbud.text + tilbud.html, /Lejeperiode|\bdage\b/);
@@ -896,7 +896,7 @@ describe('mails om en forespørgsel uden dato', () => {
     assert.equal(ctx.sent.length, 3);
     await period(a, 1, '2027-06-12', '2027-06-13').expect(302);
     await confirm(a, 1).expect(302);
-    const bekraeftelse = bySubject(ctx.sent, /^Din booking er bekræftet \(LL-2026-0001\)$/);
+    const bekraeftelse = bySubject(ctx.sent, /^Din booking er bekræftet \(PV-2026-0001\)$/);
     assert.match(bekraeftelse.text, /\nAFTALEN\n- 1 × Fotobaggrund med blomster og lys: 895 kr\.\n\nLejeperiode: 12\. juni 2027 – 13\. juni 2027 \(2 dage\)\n/);
     assert.match(bekraeftelse.text, /\nPRIS\nLeje i alt \(for 2 dage\): 895 kr\.\nSamlet pris: 895 kr\.\n/);
     assert.ok(plain(bekraeftelse.html).includes('Lejeperiode 12. juni 2027 – 13. juni 2027 (2 dage)'));
@@ -909,14 +909,14 @@ describe('mails om et forslag til en virksomhed', () => {
   test('»I« og »jeres«, ingen beløb før teamet har sat en pris – og ingen lejeperiode', async () => {
     const ctx = start();
     await inquiry(ctx, 'forslag');
-    const ref = 'LL-2026-0001';
+    const ref = 'PV-2026-0001';
     const oplysninger = [
       'Hvornår: Gerne fra foråret',
       'Postnummer: 4000',
       'Levering og opsætning aftales i forslaget',
       'Adresse: Stændertorvet 1, 4000 Roskilde',
     ];
-    const kvittering = bySubject(ctx.sent, /^Vi har modtaget jeres forespørgsel \(LL-2026-0001\)$/);
+    const kvittering = bySubject(ctx.sent, /^Vi har modtaget jeres forespørgsel \(PV-2026-0001\)$/);
     assert.equal(kvittering.text, [
       'Hej Mette',
       '',
@@ -944,7 +944,7 @@ describe('mails om et forslag til en virksomhed', () => {
       'Har I spørgsmål, så svar på denne mail.',
       '',
       'Venlig hilsen',
-      'Lys og Løjer',
+      'Pyntvognen',
       '',
     ].join('\n'));
     const html = plain(kvittering.html);
@@ -957,7 +957,7 @@ describe('mails om et forslag til en virksomhed', () => {
       'Jeres besked til os: Vi har to indgange. Har I spørgsmål, så svar på denne mail.',
     ]) assert.ok(html.includes(stykke), `kvitteringen (HTML) mangler: ${stykke}\n\n${html}`);
 
-    const besked = bySubject(ctx.sent, /^Ny forespørgsel LL-2026-0001 fra Mette Madsen$/);
+    const besked = bySubject(ctx.sent, /^Ny forespørgsel PV-2026-0001 fra Mette Madsen$/);
     assert.equal(besked.text, [
       `Ny forespørgsel ${ref}`,
       '',
@@ -993,7 +993,7 @@ describe('mails om et forslag til en virksomhed', () => {
     const a = await login(ctx);
     const note = 'Sæsonaftalen for to indgange koster 1.795 kr. pr. måned. Vi skifter udsmykningen fire gange om året.';
     await offer(a, 1, { customer_note: note }).expect(302);
-    const tilbud = bySubject(ctx.sent, /^Tilbud på jeres forespørgsel \(LL-2026-0001\)$/);
+    const tilbud = bySubject(ctx.sent, /^Tilbud på jeres forespørgsel \(PV-2026-0001\)$/);
     assert.equal(tilbud.text, [
       'Hej Mette',
       '',
@@ -1010,10 +1010,10 @@ describe('mails om et forslag til en virksomhed', () => {
       'Intet er aftalt, før I har svaret ja. Svar på denne mail, hvis I vil sige ja eller har spørgsmål.',
       '',
       'Venlig hilsen',
-      'Lys og Løjer',
+      'Pyntvognen',
       '',
     ].join('\n'));
-    assert.ok(plain(tilbud.html).includes('Tilbud på jeres forespørgsel Hej Mette Tak for jeres forespørgsel LL-2026-0001 . Her er vores tilbud.'));
+    assert.ok(plain(tilbud.html).includes('Tilbud på jeres forespørgsel Hej Mette Tak for jeres forespørgsel PV-2026-0001 . Her er vores tilbud.'));
     assert.doesNotMatch(tilbud.text + tilbud.html, /Kræver tilbud|PRIS\n|>Pris</);
 
     // Sendt igen med en samlet pris: nu indgår linjen i den
@@ -1025,7 +1025,7 @@ describe('mails om et forslag til en virksomhed', () => {
 
     // Bekræftelsen kræver ingen dato: der er ingen varer at reservere. Forslaget er blevet til en aftale.
     await confirm(a, 1).expect(302);
-    const bekraeftelse = bySubject(ctx.sent, /^Jeres booking er bekræftet \(LL-2026-0001\)$/);
+    const bekraeftelse = bySubject(ctx.sent, /^Jeres booking er bekræftet \(PV-2026-0001\)$/);
     assert.equal(bekraeftelse.text, [
       'Hej Mette',
       '',
@@ -1045,7 +1045,7 @@ describe('mails om et forslag til en virksomhed', () => {
       'Har I spørgsmål, så svar på denne mail.',
       '',
       'Venlig hilsen',
-      'Lys og Løjer',
+      'Pyntvognen',
       '',
     ].join('\n'));
     assert.ok(plain(bekraeftelse.html).includes('Jeres booking er bekræftet Hej Mette Tak, fordi I sagde ja.'));
@@ -1059,7 +1059,7 @@ describe('mails om et forslag til en virksomhed', () => {
     const k = await prepare(ctx, 'udenDato');
     await TYPER.forslag.fill({ agent: k.agent, _csrf: k._csrf });
     await send(k, { company: 'Café Kornblomst' });
-    const kvittering = bySubject(ctx.sent, /^Vi har modtaget din forespørgsel \(LL-2026-0001\)$/);
+    const kvittering = bySubject(ctx.sent, /^Vi har modtaget din forespørgsel \(PV-2026-0001\)$/);
     assert.match(kvittering.text, /\nDET HAR DU SENDT\n- 1 × Fotobaggrund med blomster og lys: 895 kr\.\n- Sæsonaftale med 4 årlige skift: Kræver tilbud\n/);
     assert.match(kvittering.text, /\nDET KRÆVER ET TILBUD\n- Sæsonaftale med 4 årlige skift \(Forslag til virksomhed\)\n/);
     assert.match(kvittering.text, /Intet er aftalt, før du har sagt ja\./);

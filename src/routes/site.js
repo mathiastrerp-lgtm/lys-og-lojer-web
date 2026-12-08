@@ -66,7 +66,7 @@ function contactPage(res, { values = {}, errors = {}, sent = false } = {}) {
   const topics = values.topic && !CONTACT_TOPICS.includes(values.topic) ? [values.topic, ...CONTACT_TOPICS] : CONTACT_TOPICS;
   res.render('contact', {
     pageTitle: 'Kontakt',
-    metaDescription: 'Kontakt Lys og Løjer i Roskilde. Skriv til os om leje af dekorationer, pynt til festen eller sæsonudsmykning til din virksomhed.',
+    metaDescription: 'Kontakt Pyntvognen i Roskilde. Skriv til os om leje af dekorationer, pynt til festen eller sæsonudsmykning til din virksomhed.',
     errors, values, sent, topics,
   });
 }
@@ -92,7 +92,7 @@ module.exports = function siteRoutes() {
       groups: catalog.listGroups(d),
       guides: catalog.listGuides(d, { limit: 3 }),
       altOnce: describeOnce(),
-      metaDescription: 'Lej dekorationer til fest og erhverv hos Lys og Løjer i Roskilde. Find en færdig pakke, eller lej pynten enkeltvis, og send en uforpligtende forespørgsel.',
+      metaDescription: 'Lej dekorationer til fest og erhverv hos Pyntvognen i Roskilde. Find en færdig pakke, eller lej pynten enkeltvis, og send en uforpligtende forespørgsel.',
     });
   });
 
@@ -108,7 +108,7 @@ module.exports = function siteRoutes() {
   r.get('/praktisk-info', (req, res) => {
     res.render('praktisk-info', {
       pageTitle: 'Praktisk info',
-      metaDescription: 'Praktisk info om at leje dekorationer hos Lys og Løjer: betaling, depositum, levering, afhentning, opsætning, returnering og ændring af dato.',
+      metaDescription: 'Praktisk info om at leje dekorationer hos Pyntvognen: betaling, depositum, levering, afhentning, opsætning, returnering og ændring af dato.',
     });
   });
 
@@ -127,7 +127,7 @@ module.exports = function siteRoutes() {
       pageTitle: 'Om os',
       // Et tomt felt i admin giver standardteksten – siden skal aldrig stå tom.
       about: aboutPage(res.locals.settings),
-      metaDescription: 'Vi er Mathias, Kenneth og Benjamin Debes fra Roskilde. Hos Lys og Løjer kan du leje pynt til jul, påske, halloween og fest – og aflevere den igen bagefter.',
+      metaDescription: 'Vi er Mathias, Kenneth og Benjamin Debes fra Roskilde. Hos Pyntvognen kan du leje pynt til jul, påske, halloween og fest – og aflevere den igen bagefter.',
     });
   });
 
