@@ -152,6 +152,15 @@ module.exports = function adminRoutes() {
 
   r.get('/', (req, res) => res.redirect('/admin/forespoergsler'));
 
+  // ---------- Områder med deres egen fil ----------
+  // Erhvervsgalleriet og guides ligger i hver sin fil og får de fælles værktøjer med herfra.
+  const tools = {
+    db, verifyCsrf, upload, fileUrl, filesFor, removeUpload, discardUploads, forgetImage, uniqueSlug,
+    str, int, optInt, bool, last, oneOf, asArray, isSeedImage,
+  };
+  require('./admin-erhverv')(r, tools);
+  require('./admin-inspiration')(r, tools);
+
   // ---------- Forespørgsler ----------
   // Teamets vej gennem en forespørgsel: Modtaget → »Send tilbud« → »Kunden har sagt ja – bekræft booking« → Afsluttet.
   // Siden afgør aldrig selv, om noget kan bookes: det gør teamet her – og først ved bekræftelsen tjekkes lageret.
