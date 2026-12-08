@@ -395,10 +395,10 @@ describe('gruppe og anledning', () => {
     assert.deepEqual(labels(chips(hoejtider, 'anledning')), ['Jul', 'Halloween', 'Påske']);
     assert.deepEqual(currentIn(hoejtider, 'anledning'), []);
     assert.equal(chip(hoejtider, 'anledning', 'Halloween').href, '/pynt?anledning=halloween');
-    const fest = await get(agent, '/opsaetninger?gruppe=fest');
-    assert.deepEqual(labels(chips(fest, 'anledning')), ['Fødselsdag og fest', 'Konfirmation']);
-    assert.equal(chip(fest, 'anledning', 'Konfirmation').href, '/opsaetninger?anledning=konfirmation');
-    for (const g of ['bryllup', 'erhverv', 'have']) {
+    const pakker = await get(agent, '/opsaetninger?gruppe=hoejtider');
+    assert.deepEqual(labels(chips(pakker, 'anledning')), labels(chips(hoejtider, 'anledning')));
+    assert.equal(chip(pakker, 'anledning', 'Påske').href, '/opsaetninger?anledning=paaske');
+    for (const g of ['erhverv', 'have']) {
       assert.equal(chips(await get(agent, `/pynt?gruppe=${g}`), 'anledning'), null, g);
       assert.equal(chips(await get(agent, `/opsaetninger?gruppe=${g}`), 'anledning'), null, g);
     }
@@ -416,10 +416,10 @@ describe('gruppe og anledning', () => {
 
   test('en anledning, der ikke hører til den valgte gruppe, er ikke et filter', async () => {
     const { agent } = setup();
-    const html = await get(agent, '/opsaetninger?gruppe=bryllup&anledning=jul');
-    assert.deepEqual(sorted(shown(html)), ['bryllupspakke', 'havefesten']);
-    assert.deepEqual(currentIn(html, 'gruppe'), ['Bryllup']);
-    assert.equal(h1Of(html), 'Pakker til bryllup');
+    const html = await get(agent, '/opsaetninger?gruppe=have&anledning=jul');
+    assert.deepEqual(sorted(shown(html)), ['cafe-indgang-sommer', 'sommerfest-lille-have']);
+    assert.deepEqual(currentIn(html, 'gruppe'), ['Have og sommer']);
+    assert.equal(h1Of(html), 'Pakker til have og sommer');
     // Hører den til gruppen, gælder anledningen.
     const jul = await get(agent, '/opsaetninger?gruppe=hoejtider&anledning=jul');
     assert.deepEqual(sorted(shown(jul)), ['cafe-indgang-jul', 'firmaets-indgang', 'julehuset']);

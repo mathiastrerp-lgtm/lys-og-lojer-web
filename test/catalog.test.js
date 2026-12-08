@@ -1023,47 +1023,48 @@ describe('forsidens valg', () => {
     ['jul', '2026-12-07', 'cafe-indgang-jul', 'Caféens indgang – jul'],
   ];
   for (const [navn, dato, slug, pakkenavn] of SAESONER) {
-    test(`tre opsætninger (${navn}): bryllup, fest og sæsonens caféindgang`, () => {
+    test(`tre opsætninger (${navn}): højtider, sæsonens caféindgang og haven`, () => {
       const db = freshDb();
       const valg = paaDato(dato, () => catalog.frontpagePackages(db));
-      assert.deepEqual(valg.map((v) => v.group.slug), ['bryllup', 'fest', 'erhverv']);
-      assert.deepEqual(valg.map((v) => v.group.name), ['Bryllup', 'Fest og fejring', 'Erhverv']);
-      assert.deepEqual(valg.map((v) => v.pkg.slug), ['bryllupspakke', 'lille-festpakke', slug]);
-      assert.deepEqual(valg.map((v) => v.pkg.name), ['Bryllupspakke med bue og velkomstområde', 'Lille festpakke til otte borde', pakkenavn]);
+      assert.deepEqual(valg.map((v) => v.group.slug), ['hoejtider', 'erhverv', 'have']);
+      assert.deepEqual(valg.map((v) => v.group.name), ['Højtider', 'Butik og erhverv', 'Have og sommer']);
+      assert.deepEqual(valg.map((v) => v.pkg.slug), ['julehuset', slug, 'sommerfest-lille-have']);
+      assert.deepEqual(valg.map((v) => v.pkg.name), ['Jul i forhaven', pakkenavn, 'Sommerlys i en lille have']);
       // Pakkerne er klar til et kort: billede, indhold og pris
       for (const v of valg) {
         assert.ok(v.pkg.image.url && v.pkg.items.length && v.pkg.url, v.pkg.slug);
       }
       // Datoen kan også gives direkte
-      assert.equal(catalog.frontpagePackages(db, dato)[2].pkg.slug, slug);
+      assert.equal(catalog.frontpagePackages(db, dato)[1].pkg.slug, slug);
     });
   }
 
   test('sæsongrænserne: 14. november er efterår, 15. november er jul', () => {
     const db = freshDb();
-    assert.equal(paaDato('2027-11-14', () => catalog.frontpagePackages(db))[2].pkg.slug, 'cafe-indgang-efteraar');
-    assert.equal(paaDato('2027-11-15', () => catalog.frontpagePackages(db))[2].pkg.slug, 'cafe-indgang-jul');
-    assert.equal(paaDato('2028-02-29', () => catalog.frontpagePackages(db))[2].pkg.slug, 'cafe-indgang-jul');
-    assert.equal(paaDato('2028-03-01', () => catalog.frontpagePackages(db))[2].pkg.slug, 'cafe-indgang-foraar');
+    assert.equal(paaDato('2027-11-14', () => catalog.frontpagePackages(db))[1].pkg.slug, 'cafe-indgang-efteraar');
+    assert.equal(paaDato('2027-11-15', () => catalog.frontpagePackages(db))[1].pkg.slug, 'cafe-indgang-jul');
+    assert.equal(paaDato('2028-02-29', () => catalog.frontpagePackages(db))[1].pkg.slug, 'cafe-indgang-jul');
+    assert.equal(paaDato('2028-03-01', () => catalog.frontpagePackages(db))[1].pkg.slug, 'cafe-indgang-foraar');
   });
 
   test('pr. gruppe: primær anledning i gruppen, fremhævede først, derefter rækkefølge', () => {
     const db = freshDb();
     const valgte = () => paaDato('2027-07-01', () => catalog.frontpagePackages(db)).map((v) => v.pkg.slug);
-    // »Bryllup i haven« har også bryllup som primær anledning, men er ikke fremhævet
-    db.run("UPDATE packages SET sort = -5 WHERE slug = 'havefesten'");
-    assert.equal(valgte()[0], 'bryllupspakke', 'fremhævet går forud for rækkefølge');
-    db.run("UPDATE packages SET featured = 1 WHERE slug = 'havefesten'");
-    assert.equal(valgte()[0], 'havefesten', 'blandt fremhævede afgør rækkefølgen');
-    // »Sommerfest i en lille have« har »fest« som sekundær anledning og må ikke vælges for gruppen fest
-    db.run("UPDATE packages SET sort = -9 WHERE slug = 'sommerfest-lille-have'");
-    assert.equal(valgte()[1], 'lille-festpakke');
+    assert.equal(valgte()[0], 'julehuset');
+    // Julehuset, halloweenindkørslen og påskehaven er alle fremhævet: rækkefølgen afgør
+    db.run("UPDATE packages SET sort = -5 WHERE slug = 'paaskehaven'");
+    assert.equal(valgte()[0], 'paaskehaven', 'blandt fremhævede afgør rækkefølgen');
+    db.run("UPDATE packages SET featured = 0 WHERE slug = 'paaskehaven'");
+    assert.equal(valgte()[0], 'julehuset', 'fremhævet går forud for rækkefølge');
+    // »Caféens indgang – efterår« har halloween som sekundær anledning og må ikke vælges for gruppen højtider
+    db.run("UPDATE packages SET featured = 1, sort = -9 WHERE slug = 'cafe-indgang-efteraar'");
+    assert.equal(valgte()[0], 'julehuset');
     // Skjulte pakker vælges ikke
-    db.run("UPDATE packages SET active = 0 WHERE slug = 'lille-festpakke'");
-    assert.equal(valgte()[1], 'festpakke-fotobaggrund');
+    db.run("UPDATE packages SET active = 0 WHERE slug = 'julehuset'");
+    assert.equal(valgte()[0], 'uhyggelig-indkoersel');
     // En gruppe uden pakker springes over
-    db.run("UPDATE packages SET active = 0 WHERE slug = 'festpakke-fotobaggrund'");
-    assert.deepEqual(valgte(), ['havefesten', 'cafe-indgang-sommer']);
+    db.run("UPDATE packages SET active = 0 WHERE slug = 'sommerfest-lille-have'");
+    assert.deepEqual(valgte(), ['uhyggelig-indkoersel', 'cafe-indgang-sommer']);
   });
 
   test('erhverv uden galleripakke for sæsonen følger den almindelige regel', () => {
@@ -1087,17 +1088,18 @@ describe('forsidens valg', () => {
 
   test('samme pakke vises aldrig to gange', () => {
     const db = freshDb();
-    // Galleriet for sommer peger på bryllupspakken: den vises under erhverv, og bryllup får sin næste pakke
-    db.run("UPDATE showcase SET package_id = (SELECT id FROM packages WHERE slug = 'bryllupspakke') WHERE area = 'indgang' AND season = 'sommer'");
+    // Galleriet for sommer peger på julehuset: det vises under erhverv, og højtider får sin næste pakke
+    db.run("UPDATE showcase SET package_id = (SELECT id FROM packages WHERE slug = 'julehuset') WHERE area = 'indgang' AND season = 'sommer'");
     const valg = paaDato('2027-07-01', () => catalog.frontpagePackages(db));
-    assert.deepEqual(valg.map((v) => [v.group.slug, v.pkg.slug]), [['bryllup', 'havefesten'], ['fest', 'lille-festpakke'], ['erhverv', 'bryllupspakke']]);
+    assert.deepEqual(valg.map((v) => [v.group.slug, v.pkg.slug]),
+      [['hoejtider', 'uhyggelig-indkoersel'], ['erhverv', 'julehuset'], ['have', 'sommerfest-lille-have']]);
     assert.equal(new Set(valg.map((v) => v.pkg.id)).size, valg.length);
   });
 
   test('find efter budget: kun de valg, der har pakker', () => {
     const db = freshDb();
     assert.deepEqual(catalog.frontpageBudgets(db).map((b) => [b.key, b.label]), [['u1000', 'Op til 1.000 kr.'], ['1000-2500', '1.000–2.500 kr.']]);
-    db.run("UPDATE packages SET price = 2995 WHERE slug = 'bryllupspakke'");
+    db.run("UPDATE packages SET price = 2995 WHERE slug = 'firmaets-indgang'");
     assert.deepEqual(catalog.frontpageBudgets(db).map((b) => b.key), ['u1000', '1000-2500', 'o2500']);
     db.run('UPDATE packages SET active = 0 WHERE price <= 1000');
     assert.deepEqual(catalog.frontpageBudgets(db).map((b) => b.key), ['1000-2500', 'o2500']);
