@@ -1112,7 +1112,7 @@ describe('inspirationsmærket', () => {
   test('tegnede pladsholdere og mærkede billeder er inspiration', () => {
     const db = freshDb();
     const foto = '/uploads/mit-foto.jpg';
-    assert.equal(catalog.isInspiration(db, '/img/seed/bryllupspakke.svg'), true);
+    assert.equal(catalog.isInspiration(db, '/img/seed/paaske-indgang.svg'), true);
     assert.equal(catalog.isInspiration(db, '/img/logo.svg'), false);
     assert.equal(catalog.isInspiration(db, foto), false);
     assert.equal(catalog.isInspiration(db, ''), false);
@@ -1151,30 +1151,30 @@ describe('inspirationsmærket', () => {
     const check = catalog.inspirationCheck(db);
     assert.equal(check('/uploads/a.jpg'), true);
     assert.equal(check('/uploads/b.jpg'), false);
-    assert.equal(check('/img/seed/fotobaggrund.svg'), true);
+    assert.equal(check('/img/seed/paaske-hero.svg'), true);
     assert.equal(check(''), false);
   });
 
   test('billeder fra kataloget har mærket med', () => {
     const db = freshDb();
-    const bue = product(db, 'bryllupsbue');
-    assert.equal(bue.images.length, 2);
-    assert.ok(bue.images.every((i) => i.inspiration === true));
-    assert.equal(bue.image.inspiration, true);
-    assert.equal(pkg(db, 'bryllupspakke').image.inspiration, true);
+    const hare = product(db, 'paaskehare-120-cm');
+    assert.equal(hare.images.length, 2);
+    assert.ok(hare.images.every((i) => i.inspiration === true));
+    assert.equal(hare.image.inspiration, true);
+    assert.equal(pkg(db, 'paaskehaven').image.inspiration, true);
 
     // Ejerens egne fotos er ikke inspiration – medmindre de mærkes ved upload
-    const id = idOf(db, 'products', 'bryllupsbue');
-    db.run("UPDATE product_images SET url = '/uploads/bue.jpg' WHERE product_id = :id AND sort = 0", { id });
-    db.run("UPDATE packages SET image_url = '/uploads/bryllup.jpg' WHERE slug = 'bryllupspakke'");
-    assert.equal(product(db, 'bryllupsbue').image.inspiration, false);
-    assert.deepEqual(product(db, 'bryllupsbue').images.map((i) => i.inspiration), [false, true]);
-    assert.equal(pkg(db, 'bryllupspakke').image.inspiration, false);
-    catalog.markInspiration(db, '/uploads/bue.jpg');
-    catalog.markInspiration(db, '/uploads/bryllup.jpg');
-    assert.equal(product(db, 'bryllupsbue').image.inspiration, true);
-    assert.equal(pkg(db, 'bryllupspakke').image.inspiration, true);
-    assert.equal(catalog.listPackages(db).find((p) => p.slug === 'bryllupspakke').image.inspiration, true);
+    const id = idOf(db, 'products', 'paaskehare-120-cm');
+    db.run("UPDATE product_images SET url = '/uploads/hare.jpg' WHERE product_id = :id AND sort = 0", { id });
+    db.run("UPDATE packages SET image_url = '/uploads/paaske.jpg' WHERE slug = 'paaskehaven'");
+    assert.equal(product(db, 'paaskehare-120-cm').image.inspiration, false);
+    assert.deepEqual(product(db, 'paaskehare-120-cm').images.map((i) => i.inspiration), [false, true]);
+    assert.equal(pkg(db, 'paaskehaven').image.inspiration, false);
+    catalog.markInspiration(db, '/uploads/hare.jpg');
+    catalog.markInspiration(db, '/uploads/paaske.jpg');
+    assert.equal(product(db, 'paaskehare-120-cm').image.inspiration, true);
+    assert.equal(pkg(db, 'paaskehaven').image.inspiration, true);
+    assert.equal(catalog.listPackages(db).find((p) => p.slug === 'paaskehaven').image.inspiration, true);
   });
 });
 
@@ -1199,62 +1199,81 @@ describe('guides', () => {
   test('listGuides giver de aktive guides i rækkefølge', () => {
     const db = freshDb();
     const guides = catalog.listGuides(db);
-    assert.deepEqual(slugs(guides), ['otte-konfirmationsborde', 'cafeindgang-fire-saesoner', 'placer-fotobaggrunden']);
-    const [borde] = guides;
-    assert.equal(borde.title, 'Sådan pynter du otte konfirmationsborde');
-    assert.equal(borde.url, '/inspiration/otte-konfirmationsborde');
-    assert.ok(borde.summary);
-    assert.deepEqual(borde.image, { url: '/img/seed/konfirmation-borde.svg', alt: borde.image_alt, inspiration: true });
-    assert.ok(borde.image.alt.length > 10);
-    assert.equal(borde.stepList.length, 5);
+    assert.deepEqual(slugs(guides), ['paaskepynt-hjemme-butik-kontor', 'cafeindgang-fire-saesoner']);
+    const [paaske] = guides;
+    assert.equal(paaske.title, 'Sådan pynter du op til påske – hjemme, i butikken og på kontoret');
+    assert.equal(paaske.url, '/inspiration/paaskepynt-hjemme-butik-kontor');
+    assert.ok(paaske.summary);
+    assert.deepEqual(paaske.image, { url: '/img/seed/paaske-indgang.svg', alt: paaske.image_alt, inspiration: true });
+    assert.ok(paaske.image.alt.length > 10);
+    assert.equal(paaske.stepList.length, 4);
 
-    assert.deepEqual(slugs(catalog.listGuides(db, { limit: 2 })), ['otte-konfirmationsborde', 'cafeindgang-fire-saesoner']);
-    db.run("UPDATE guides SET active = 0 WHERE slug = 'otte-konfirmationsborde'");
-    assert.deepEqual(slugs(catalog.listGuides(db)), ['cafeindgang-fire-saesoner', 'placer-fotobaggrunden']);
-    assert.equal(catalog.listGuides(db, { activeOnly: false }).length, 3);
-    db.run("UPDATE guides SET sort = 0 WHERE slug = 'placer-fotobaggrunden'");
-    assert.deepEqual(slugs(catalog.listGuides(db)), ['placer-fotobaggrunden', 'cafeindgang-fire-saesoner']);
+    assert.deepEqual(slugs(catalog.listGuides(db, { limit: 1 })), ['paaskepynt-hjemme-butik-kontor']);
+    db.run("UPDATE guides SET active = 0 WHERE slug = 'paaskepynt-hjemme-butik-kontor'");
+    assert.deepEqual(slugs(catalog.listGuides(db)), ['cafeindgang-fire-saesoner']);
+    assert.equal(catalog.listGuides(db, { activeOnly: false }).length, 2);
+    db.run("UPDATE guides SET active = 1 WHERE slug = 'paaskepynt-hjemme-butik-kontor'");
+    db.run("UPDATE guides SET sort = -1 WHERE slug = 'cafeindgang-fire-saesoner'");
+    assert.deepEqual(slugs(catalog.listGuides(db)), ['cafeindgang-fire-saesoner', 'paaskepynt-hjemme-butik-kontor']);
   });
 
   test('getGuide giver trin og den tilknyttede pakke med dens dele', () => {
     const db = freshDb();
-    const guide = catalog.getGuide(db, { slug: 'otte-konfirmationsborde' });
-    assert.equal(guide.title, 'Sådan pynter du otte konfirmationsborde');
-    assert.equal(guide.stepList.length, 5);
+    const guide = catalog.getGuide(db, { slug: 'paaskepynt-hjemme-butik-kontor' });
+    assert.equal(guide.title, 'Sådan pynter du op til påske – hjemme, i butikken og på kontoret');
+    assert.equal(guide.stepList.length, 4);
     for (const trin of guide.stepList) {
       assert.ok(trin.heading && trin.text, JSON.stringify(trin));
       assert.doesNotMatch(trin.heading, /\n/);
     }
-    assert.match(guide.stepList.at(-1).text, /To ekstra borddekorationer/);
+    assert.equal(guide.stepList[0].heading, 'Hjemme: haven, hoveddøren og terrassen');
+    assert.match(guide.stepList.at(-1).text, /billede af stedet/);
     assert.equal(typeof guide.steps, 'string', 'den rå tekst er der stadig til admin-formularen');
-    assert.equal(guide.package.slug, 'lille-festpakke');
-    assert.deepEqual(sorted(slugs(guide.package.items)), ['borddekoration', 'velkomstskilt']);
-    assert.equal(guide.package.items.find((i) => i.slug === 'borddekoration').url, '/pynt/borddekoration');
+    assert.equal(guide.package.slug, 'paaskehaven');
+    assert.deepEqual(sorted(slugs(guide.package.items)), ['kaempe-paaskeaeg', 'paaskehare-120-cm']);
+    assert.equal(guide.package.items.find((i) => i.slug === 'paaskehare-120-cm').url, '/pynt/paaskehare-120-cm');
     assert.equal(guide.product, null);
 
     assert.equal(catalog.getGuide(db, { slug: 'cafeindgang-fire-saesoner' }).package.slug, 'cafe-indgang-foraar');
-    assert.equal(catalog.getGuide(db, { id: guide.id }).slug, 'otte-konfirmationsborde');
+    assert.equal(catalog.getGuide(db, { id: guide.id }).slug, 'paaskepynt-hjemme-butik-kontor');
     assert.equal(catalog.getGuide(db, { slug: 'findes-ikke' }), null);
   });
 
+  // Demo-indholdet har ingen guide til et enkelt produkt længere – testen lægger selv én ind.
+  function medProduktguide(db) {
+    db.run(
+      `INSERT INTO guides (slug, title, summary, image_url, image_alt, steps, product_id, sort)
+       VALUES ('haeng-lyskaeden-op', 'Sådan hænger du lyskæden op', 'Fire trin til en lyskæde, der hænger pænt.',
+         '/img/seed/lyskaede.svg', 'Lyskæde hængt op over en terrasse', :steps, :p, 5)`,
+      { steps: 'Find fastgørelsespunkter\nTræer, huset eller stænger i ca. 2,5 m højde.\n\nTænd lyset\nTjek pærerne, før du hænger den op.', p: idOf(db, 'products', 'lyskaede-20-m') },
+    );
+  }
+
   test('getGuide giver det tilknyttede produkt', () => {
     const db = freshDb();
-    const guide = catalog.getGuide(db, { slug: 'placer-fotobaggrunden' });
+    medProduktguide(db);
+    const guide = catalog.getGuide(db, { slug: 'haeng-lyskaeden-op' });
     assert.equal(guide.package, null);
-    assert.equal(guide.product.slug, 'fotobaggrund');
-    assert.equal(guide.product.url, '/pynt/fotobaggrund');
-    assert.equal(guide.product.priceText, '895 kr.');
-    assert.equal(guide.image.url, '/img/seed/fotobaggrund.svg');
+    assert.equal(guide.product.slug, 'lyskaede-20-m');
+    assert.equal(guide.product.url, '/pynt/lyskaede-20-m');
+    assert.equal(guide.product.priceText, '225 kr.');
+    assert.equal(guide.image.url, '/img/seed/lyskaede.svg');
+    assert.equal(guide.stepList.length, 2);
   });
 
   test('skjulte guides, pakker og produkter', () => {
     const db = freshDb();
-    db.run("UPDATE guides SET active = 0 WHERE slug = 'placer-fotobaggrunden'");
-    assert.equal(catalog.getGuide(db, { slug: 'placer-fotobaggrunden' }), null);
-    assert.equal(catalog.getGuide(db, { slug: 'placer-fotobaggrunden', includeInactive: true }).slug, 'placer-fotobaggrunden');
+    db.run("UPDATE guides SET active = 0 WHERE slug = 'paaskepynt-hjemme-butik-kontor'");
+    assert.equal(catalog.getGuide(db, { slug: 'paaskepynt-hjemme-butik-kontor' }), null);
+    assert.equal(catalog.getGuide(db, { slug: 'paaskepynt-hjemme-butik-kontor', includeInactive: true }).slug, 'paaskepynt-hjemme-butik-kontor');
+    db.run("UPDATE guides SET active = 1 WHERE slug = 'paaskepynt-hjemme-butik-kontor'");
     // En skjult pakke følger ikke med – guiden kan stadig læses
-    db.run("UPDATE packages SET active = 0 WHERE slug = 'lille-festpakke'");
-    assert.equal(catalog.getGuide(db, { slug: 'otte-konfirmationsborde' }).package, null);
+    db.run("UPDATE packages SET active = 0 WHERE slug = 'paaskehaven'");
+    assert.equal(catalog.getGuide(db, { slug: 'paaskepynt-hjemme-butik-kontor' }).package, null);
+    // Et skjult produkt følger heller ikke med
+    medProduktguide(db);
+    db.run("UPDATE products SET active = 0 WHERE slug = 'lyskaede-20-m'");
+    assert.equal(catalog.getGuide(db, { slug: 'haeng-lyskaeden-op' }).product, null);
     // Slettes pakken, står guiden uden (ON DELETE SET NULL)
     db.run("DELETE FROM packages WHERE slug = 'cafe-indgang-foraar'");
     assert.equal(catalog.getGuide(db, { slug: 'cafeindgang-fire-saesoner' }).package, null);
@@ -1265,12 +1284,14 @@ describe('guides', () => {
 
   test('guideFor finder guiden til en pakke eller et produkt', () => {
     const db = freshDb();
-    assert.equal(catalog.guideFor(db, { packageId: idOf(db, 'packages', 'lille-festpakke') }).slug, 'otte-konfirmationsborde');
-    assert.equal(catalog.guideFor(db, { productId: idOf(db, 'products', 'fotobaggrund') }).slug, 'placer-fotobaggrunden');
-    assert.equal(catalog.guideFor(db, { packageId: idOf(db, 'packages', 'bryllupspakke') }), null);
+    medProduktguide(db);
+    assert.equal(catalog.guideFor(db, { packageId: idOf(db, 'packages', 'paaskehaven') }).slug, 'paaskepynt-hjemme-butik-kontor');
+    assert.equal(catalog.guideFor(db, { packageId: idOf(db, 'packages', 'cafe-indgang-foraar') }).slug, 'cafeindgang-fire-saesoner');
+    assert.equal(catalog.guideFor(db, { productId: idOf(db, 'products', 'lyskaede-20-m') }).slug, 'haeng-lyskaeden-op');
+    assert.equal(catalog.guideFor(db, { packageId: idOf(db, 'packages', 'julehuset') }), null);
     assert.equal(catalog.guideFor(db, {}), null);
-    db.run("UPDATE guides SET active = 0 WHERE slug = 'otte-konfirmationsborde'");
-    assert.equal(catalog.guideFor(db, { packageId: idOf(db, 'packages', 'lille-festpakke') }), null);
+    db.run("UPDATE guides SET active = 0 WHERE slug = 'paaskepynt-hjemme-butik-kontor'");
+    assert.equal(catalog.guideFor(db, { packageId: idOf(db, 'packages', 'paaskehaven') }), null);
   });
 });
 
@@ -1429,34 +1450,37 @@ describe('ledighed, når datoen mangler', () => {
 
 describe('siderne viser de samme mærker som kataloget', () => {
   test('en ydelse har hverken vejr- eller opsætningsmærke på sin side – kun det, vi gør', async () => {
-    const { agent } = setup();
-    const res = await agent.get('/pynt/styling-af-festen').expect(200);
+    const { agent, db } = setup();
+    medYdelse(db);
+    const res = await agent.get('/pynt/opsaetning-af-pynt').expect(200);
     for (const forkert of ['Skal stå i ly for regn', 'Tåler regn', 'Kun til indendørs brug', 'Nem at sætte op selv', 'Du får en kort vejledning med']) {
       assert.ok(!res.text.includes(forkert), `ydelsen viser »${forkert}«`);
     }
-    assert.match(res.text, /<strong>Opsætning<\/strong>\s*Vi pynter lokalet og tager pynten ned igen\./);
+    assert.match(res.text, /<strong>Opsætning<\/strong>\s*Vi sætter pynten op og tager den ned igen\./);
     // Ingen tomme mærker
     assert.ok(!/<strong>\s*<\/strong>/.test(res.text));
   });
 
   test('en ydelse uden tekst om opsætning får slet ingen linje om opsætning', async () => {
     const { agent, db } = setup();
-    db.run("UPDATE products SET setup_note = '' WHERE slug = 'styling-af-festen'");
-    const res = await agent.get('/pynt/styling-af-festen').expect(200);
+    medYdelse(db);
+    db.run("UPDATE products SET setup_note = '' WHERE slug = 'opsaetning-af-pynt'");
+    const res = await agent.get('/pynt/opsaetning-af-pynt').expect(200);
     assert.ok(!res.text.includes('Du får en kort vejledning med'));
     assert.ok(!res.text.includes('<strong>Opsætning</strong>'));
     assert.ok(!/<strong>\s*<\/strong>/.test(res.text));
   });
 
   test('et almindeligt produkt har stadig begge mærker', async () => {
-    const { agent } = setup();
+    const { agent, db } = setup();
     const rensdyr = await agent.get('/pynt/oplyst-rensdyr').expect(200);
     assert.ok(rensdyr.text.includes('<strong>Tåler regn</strong>'));
     assert.ok(rensdyr.text.includes('<strong>Nem at sætte op selv</strong>'));
-    const borddekoration = await agent.get('/pynt/borddekoration').expect(200);
-    assert.ok(borddekoration.text.includes('<strong>Skal stå i ly for regn</strong>'));
-    const fotobaggrund = await agent.get('/pynt/fotobaggrund').expect(200);
-    assert.ok(fotobaggrund.text.includes('<strong>Kun til indendørs brug</strong>'));
+    const paasketrae = await agent.get('/pynt/paasketrae').expect(200);
+    assert.ok(paasketrae.text.includes('<strong>Kun til indendørs brug</strong>'));
+    medBordpakke(db);
+    const lanterner = await agent.get('/pynt/bordlanterner').expect(200);
+    assert.ok(lanterner.text.includes('<strong>Skal stå i ly for regn</strong>'));
   });
 
   test('ingen side lover, at noget tåler frost, medmindre det står i tingens egen beskrivelse', async () => {
@@ -1473,11 +1497,12 @@ describe('siderne viser de samme mærker som kataloget', () => {
   });
 
   test('opsætningens side viser pakkens vejrmærke', async () => {
-    const { agent } = setup();
+    const { agent, db } = setup();
     const foraar = await agent.get('/opsaetninger/cafe-indgang-foraar').expect(200);
     assert.match(foraar.text, /<dt>Vejr<\/dt><dd>Tåler regn<\/dd>/);
-    const bryllup = await agent.get('/opsaetninger/bryllupspakke').expect(200);
-    assert.match(bryllup.text, /<dt>Vejr<\/dt><dd>Noget af pynten skal stå i ly – se de enkelte dele<\/dd>/);
+    medBordpakke(db);
+    const borde = await agent.get('/opsaetninger/bordlanterner-otte-borde').expect(200);
+    assert.match(borde.text, /<dt>Vejr<\/dt><dd>Noget af pynten skal stå i ly – se de enkelte dele<\/dd>/);
   });
 });
 

@@ -141,7 +141,7 @@ function savings(pkg, settings, days = 0) {
 
 // ---------- Vejr og opsætning ----------
 
-// En ydelse – fx styling af festlokalet – har hverken pris, lejeperiode eller mål. Den står ikke ude i regnen,
+// En ydelse – fx opsætning af pynten – har hverken pris, lejeperiode eller mål. Den står ikke ude i regnen,
 // og der er intet, kunden skal sætte op, så den får hverken vejr- eller opsætningsmærke.
 function isService(item) {
   return !hasPrice(item) && !(item.included_days > 0) && !String(item.dimensions ?? '').trim();

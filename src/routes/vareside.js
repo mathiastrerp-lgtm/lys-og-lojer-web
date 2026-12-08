@@ -94,7 +94,7 @@ module.exports = function varesideRoutes() {
     const product = catalog.getProduct(d, { slug: req.params.slug });
     if (!product) return next();
 
-    // En ydelse (fx styling af festlokalet) har ingen lejeperiode: den lægges i forespørgslen som noget, der kræver et tilbud.
+    // En ydelse (fx opsætning af pynten) har ingen lejeperiode: den lægges i forespørgslen som noget, der kræver et tilbud.
     const service = product.isService;
     const period = service ? { typed: false, start: '', end: '', days: 0, errors: {} } : chosenPeriod(req);
     const qty = service ? 1 : qtyFrom(req.query.antal);

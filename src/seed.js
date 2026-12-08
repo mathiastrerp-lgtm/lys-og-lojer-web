@@ -1,6 +1,6 @@
 'use strict';
-// Demo-indhold (seed v3), så siden kan vises og afprøves med det samme – og opgraderingen af
-// databaser fra version 1 og 2. Priser, mål og antal er eksempler – ret dem i admin.
+// Demo-indhold (seed v4), så siden kan vises og afprøves med det samme – og opgraderingen af
+// databaser fra version 1, 2 og 3. Priser, mål og antal er eksempler – ret dem i admin.
 //
 // Opbygning:
 //   1. Indholdet: anledninger, produkter, opsætninger, erhvervsgalleri og guides
@@ -1089,10 +1089,16 @@ function tilV4(ctx) {
   db.run("UPDATE packages SET image_alt = 'Have med lyskæder over et langbord en sommeraften' WHERE image_alt = 'Have med lyskæder over et langbord til fest'");
 
   const list = (slugs) => slugs.map((x) => `'${x}'`).join(',');
-  // Produkter og opsætninger: skjules – eller slettes på en ny installation, hvor ingen forespørgsel kan pege på dem.
+  // Produkter og opsætninger: slettes på en ny installation. Ved en opgradering skjules de, databasen havde i forvejen
+  // (de kan stå i gamle forespørgsler og bære ejerens rettelser) – mens dem, opgraderingen selv lige har oprettet, slettes.
   for (const table of ['packages', 'products']) {
+    const had = (ctx.retiredBefore && ctx.retiredBefore[table]) || [];
+    const created = RETIRED[table].filter((slug) => !had.includes(slug));
     if (fresh) db.run(`DELETE FROM ${table} WHERE slug IN (${list(RETIRED[table])})`);
-    else db.run(`UPDATE ${table} SET active = 0, featured = 0 WHERE slug IN (${list(RETIRED[table])})`);
+    else {
+      if (created.length) db.run(`DELETE FROM ${table} WHERE slug IN (${list(created)})`);
+      db.run(`UPDATE ${table} SET active = 0, featured = 0 WHERE slug IN (${list(RETIRED[table])})`);
+    }
   }
   // Var forsiden låst til en anledning, der forsvinder, vises påsken i stedet.
   const gone = db.all(`SELECT id FROM occasions WHERE slug IN (${list(RETIRED.occasions)})`).map((o) => String(o.id));
@@ -1170,6 +1176,9 @@ function upgradeSeed(db) {
   }
   db.tx(() => {
     const ctx = context(db, v);
+    // De udgåede rækker, databasen allerede havde, før opgraderingen gik i gang (se tilV4).
+    ctx.retiredBefore = Object.fromEntries(['packages', 'products'].map((table) => [table,
+      db.all(`SELECT slug FROM ${table} WHERE slug IN (${RETIRED[table].map((x) => `'${x}'`).join(',')})`).map((r) => r.slug)]));
     if (v < 2) tilV2(ctx);
     if (v < 3) tilV3(ctx);
     if (v < 4) tilV4(ctx);
