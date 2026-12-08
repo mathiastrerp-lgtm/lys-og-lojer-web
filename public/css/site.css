@@ -1028,6 +1028,8 @@ body.admin { background: var(--cream); }
 /* Den store knap øverst på forsiden: »Få et tilbud på påskepynt«. Guld streg forneden nikker til logoets gyldne detaljer. */
 .btn-large { min-height: 56px; padding: .75em 1.5em; font-size: 1.08rem; box-shadow: inset 0 -3px 0 var(--gold); }
 .hero-season .eyebrow { margin-bottom: 8px; }
+/* Påskebilledet: vis jorden med æggene, når billedet beskæres på mobil. */
+.hero-season .hero-media img { object-position: 50% 85%; }
 .hero-season h1 { font-size: clamp(2.1rem, 1.5rem + 2.6vw, 3.4rem); }
 
 /* Målgruppernes kort: hele kortet er et link til tilbudsformularen med målgruppen valgt. */
@@ -1062,7 +1064,8 @@ body.admin { background: var(--cream); }
 .quote-types > .error { grid-column: 1 / -1; margin: 0; }
 .quote-types.has-error .choice { border-color: var(--danger); }
 .quote-types .choice { min-height: 56px; }
-.quote-types .choice > span { display: flex; flex-direction: column; gap: 2px; }
+.quote-types .choice > span { display: flex; flex-direction: column; gap: 2px; font-size: 1rem; }
+.quote-types .choice strong { color: var(--ink); font-size: 1.05rem; }
 .quote-form .row-2 { align-items: start; }
 .quote-promise { margin-top: 10px; }
 .quote-form input[type="file"] { padding: 10px; border: 1px dashed var(--line-strong); border-radius: var(--radius); background: var(--cream); }
