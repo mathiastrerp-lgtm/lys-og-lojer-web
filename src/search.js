@@ -198,7 +198,8 @@ function parseQuery(value) {
   });
   const hasContent = kinds.some((kind) => kind === 'word' || kind === 'table' || kind === 'number');
   const hasGeneric = kinds.includes('generic');
-  // Består søgningen kun af småord, er det dem, der søges på – ellers kunne »om os« ikke findes.
+  // Består søgningen kun af småord, er det dem, der søges på – ellers kunne »om os« ikke findes. search() tager så kun det med,
+  // der hedder præcis det, kunden skrev (se smallWordsOnly).
   const stopsCount = !hasContent && !hasGeneric;
 
   const terms = [];
@@ -512,6 +513,19 @@ function toResult(entry, parsed, priceNote) {
   };
 }
 
+// Består søgningen kun af småord (»leje«, »jeg vil gerne leje«, »til og med«), siger den ikke, hvad kunden leder efter.
+// Så findes kun det, der hedder præcis det, kunden skrev – en fast side som »Om os« eller en vare med det navn eller søgeord.
+// Alt andet ville være tilfældige træf; i stedet får kunden siden uden resultater med »Prøv fx« og grupperne.
+function smallWordsOnly(parsed) {
+  return parsed.terms.length > 0 && parsed.terms.every((term) => isStopWord(term.word));
+}
+
+function namedExactly(docs, query) {
+  const wanted = tokenize(query).join(' ');
+  const phrases = (doc) => [doc.name, ...String(doc.item.keywords || '').split(',')].map((text) => tokenize(text).join(' '));
+  return docs.filter((doc) => phrases(doc).includes(wanted));
+}
+
 const DEFAULT_LIMIT = 30;
 const MAX_LIMIT = 100;
 
@@ -532,7 +546,7 @@ function search(db, q, options) {
   const parsed = parseQuery(q);
   if (!parsed.terms.length) return { query: parsed.query, tables: parsed.tables, total: 0, results: [] };
   const priceNote = catalog.priceNote(settings || { prices_approved: db.getSetting('prices_approved', '0') });
-  const ranked = rank(loadDocs(db), parsed);
+  const ranked = rank(smallWordsOnly(parsed) ? namedExactly(loadDocs(db), parsed.query) : loadDocs(db), parsed);
   return {
     query: parsed.query,
     tables: parsed.tables,

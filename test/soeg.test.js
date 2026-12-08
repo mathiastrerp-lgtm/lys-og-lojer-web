@@ -440,6 +440,16 @@ describe('søgning med demo-indholdet (seed v3)', () => {
     }
   });
 
+  test('en søgning med kun småord giver ingen tilfældige resultater – men »om os« finder stadig siden', () => {
+    for (const q of ['leje', 'jeg vil gerne leje', 'hvad kan jeg leje', 'vi vil leje noget', 'til og med', 'i', 'med', 'til', 'og']) {
+      const found = find(q);
+      assert.deepEqual(found.results.map((r) => r.name), [], q);
+      assert.equal(found.total, 0, q);
+    }
+    // Hele navnet på en fast side (eller en vare) består af småord: så er det den, kunden leder efter.
+    for (const q of ['om os', 'Om os', 'om  os?']) assert.deepEqual(urls(find(q)), ['/om-os'], q);
+  });
+
   test('fjendtlige søgninger kaster ikke og finder ingenting', () => {
     const hostile = [
       undefined, null, 0, 42, NaN, true, [], ['fotobaggrund'], { q: 'fotobaggrund' }, { toString: () => 'fotobaggrund' },

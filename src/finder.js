@@ -41,12 +41,10 @@ const FINDER_PLACES = Object.freeze([
   { key: 'ude', short: 'Udendørs', detail: 'have, terrasse eller telt' },
 ].map((p) => Object.freeze({ ...p, label: `${p.short} – ${p.detail}` })));
 
-// Det, de nærmeste pakker mærkes med, når intet passer: hvad der er slækket på.
-// »Lidt over« siges kun om en pris, der højst er en fjerdedel over loftet – ellers står der bare »Over dit budget«.
+// Det, de nærmeste pakker mærkes med, når intet passer: hvad der er slækket på (afsnit 6.3).
+// »Lidt over dit budget« står kun, når prisen faktisk er over loftet. Kortet viser selv prisen, så kunden kan se, hvor meget.
 const LABEL_OVER_BUDGET = 'Lidt over dit budget';
-const LABEL_WELL_OVER_BUDGET = 'Over dit budget';
 const LABEL_OTHER_PLACE = 'Passer til en anden placering';
-const SLIGHTLY_OVER = 1.25;
 // Så mange af de nærmeste pakker vises, når intet passer.
 const NEAREST_MAX = 3;
 
@@ -54,12 +52,16 @@ const NEAREST_MAX = 3;
 const text = (v) => (typeof v === 'string' ? v : '');
 
 // Budgettet er et loft i pakkefinderen – ikke et interval som på pakkelisten: »Op til 2.500 kr.« tager også pakken til 995 kr. med.
-// max = null betyder intet loft. Nøglerne er de samme som på pakkelisten, så et budgetvalg kan følge med fra forsiden.
+// max = null betyder intet loft (o2500 i afsnit 6.3). Det valg hedder »Intet loft« – »Over 2.500 kr.« ville love, at pakkerne
+// koster mere end 2.500 kr., men alle pakker kommer med. `label` står på valget, `chosen` under »Dine valg«.
+// Nøglerne er de samme som på pakkelisten, så et budgetvalg kan følge med fra forsiden.
 function finderBudgets() {
-  return PACKAGE_BUDGETS.map((b) => ({ key: b.key, max: b.max, label: b.max === null ? `Over ${kr(b.min)}` : `Op til ${kr(b.max)}` }));
+  return PACKAGE_BUDGETS.map((b) => (b.max === null
+    ? { key: b.key, max: null, label: 'Intet loft', chosen: 'Budget uden loft' }
+    : { key: b.key, max: b.max, label: `Op til ${kr(b.max)}`, chosen: `Op til ${kr(b.max)}` }));
 }
 
-// Loftet i kroner for et budgetvalg – eller null, når der ikke er noget loft (»Over 2.500 kr.«, »Ved ikke endnu« eller et ukendt valg).
+// Loftet i kroner for et budgetvalg – eller null, når der ikke er noget loft (»Intet loft«, »Ved ikke endnu« eller et ukendt valg).
 function budgetCeiling(key) {
   const bucket = packageBudget(text(key));
   return bucket ? bucket.max : null;
@@ -128,7 +130,7 @@ const FIT_ORDER = { daekker: 0, 'med-tilvalg': 1, 'uden-borde': 2, 'for-mange': 
 //   priceless  – vi kan ikke sige en samlet pris (pakken eller tilvalget er »Pris efter aftale«): sådan en pakke står sidst
 //   overBudget – den pris, vi kender, er over loftet. En pakke uden pris er aldrig »over«.
 //   otherPlace – ikke alle dele kan stå det valgte sted
-//   labels     – det, der ikke passer, skrevet ud: »Lidt over dit budget« / »Over dit budget« og »Passer til en anden placering«
+//   labels     – det, der ikke passer, skrevet ud: »Lidt over dit budget« og »Passer til en anden placering«
 function assess(pkg, { sted, ceiling, borde }) {
   const fit = fitPackage(pkg, borde);
   const own = hasPrice(pkg) ? priceFor(pkg, 0) : null; // pakkens egen pris
@@ -143,7 +145,7 @@ function assess(pkg, { sted, ceiling, borde }) {
     priceless: tooMany ? own === null : total === null,
     overBudget, otherPlace,
     labels: [
-      overBudget && (known <= ceiling * SLIGHTLY_OVER ? LABEL_OVER_BUDGET : LABEL_WELL_OVER_BUDGET),
+      overBudget && LABEL_OVER_BUDGET,
       otherPlace && LABEL_OTHER_PLACE,
     ].filter(Boolean),
     sortPrice: known ?? 0,
@@ -278,7 +280,7 @@ function packageQuote(pkg, { borde = 0, dage = 0, counts = null } = {}) {
 
 module.exports = {
   fitPackage,
-  MAX_TABLES, FINDER_PLACES, LABEL_OVER_BUDGET, LABEL_WELL_OVER_BUDGET, LABEL_OTHER_PLACE,
+  MAX_TABLES, FINDER_PLACES, LABEL_OVER_BUDGET, LABEL_OTHER_PLACE,
   finderBudgets, budgetCeiling, parseTables, parseChoices,
   isPartyPackage, findPackages, fitText, packageLink,
   isFromPrice, packageQuote,

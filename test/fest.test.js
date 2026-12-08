@@ -45,7 +45,7 @@ const card = (html, slug) => {
   return found;
 };
 const statusOf = (html) => {
-  const m = resultOf(html).match(/<p class="result-count" role="status">([\s\S]*?)<\/p>/);
+  const m = resultOf(html).match(/<p class="result-count" id="resultat-antal" role="status">([\s\S]*?)<\/p>/);
   assert.ok(m, 'antallet af resultater står i et element med role="status"');
   return textOf(m[1]);
 };
@@ -294,8 +294,12 @@ describe('/fest – hvilke pakker passer', () => {
     assert.deepEqual(slugs(loft.text), ['lille-festpakke', 'festpakke-fotobaggrund']);
     // 16 borde: fotopakken koster 1.795 + 4 × 220 = 2.675 kr. og er over 2.500 kr.
     assert.deepEqual(slugs((await agent.get('/fest?anledning=konfirmation&budget=1000-2500&borde=16').expect(200)).text), ['lille-festpakke']);
-    // »Over 2.500 kr.« er intet loft.
-    assert.deepEqual(slugs((await agent.get('/fest?budget=o2500').expect(200)).text).sort(), FESTPAKKER);
+    // o2500 er intet loft – og hedder det: siden må ikke se ud, som om pakkerne til 325 kr. koster »over 2.500 kr.«.
+    const alle = await agent.get('/fest?budget=o2500').expect(200);
+    assert.deepEqual(slugs(alle.text).sort(), FESTPAKKER);
+    assert.doesNotMatch(alle.text, /Over 2\.500 kr\./);
+    assert.match(formOf(alle.text), /id="budget-o2500"[^>]*checked[^>]*>Intet loft</);
+    assert.match(textOf(resultOf(alle.text)), /Dine valg: Budget uden loft/);
   });
 
   test('stedet: alle pakkens dele skal kunne stå der', async () => {
@@ -351,8 +355,9 @@ describe('/fest – intet passer', () => {
     assert.match(statusOf(res.text), /^Ingen pakker passer til alle dine valg$/);
     assert.deepEqual(slugs(res.text), ['bryllupspakke', 'havefesten']);
     const dyr = card(res.text, 'bryllupspakke');
-    assert.match(dyr.text, /Over dit budget/);
-    assert.doesNotMatch(dyr.text, /Lidt over/, '2.495 kr. er ikke »lidt« over 1.000 kr.');
+    // Afsnit 6.3 har ét budgetmærke: »Lidt over dit budget«. Prisen står på kortet, så kunden kan se, hvor meget.
+    assert.match(dyr.text, /Lidt over dit budget/);
+    assert.doesNotMatch(dyr.text.replace(/Lidt over dit budget/g, ''), /Over dit budget/i);
     assert.doesNotMatch(dyr.text, /Passer til en anden placering/);
     assert.match(dyr.text, /2\.495 kr\./);
     const ude = card(res.text, 'havefesten');
@@ -371,7 +376,7 @@ describe('/fest – intet passer', () => {
     const res = await agent.get('/fest?anledning=konfirmation&sted=ude&budget=u1000&borde=10').expect(200);
     assert.deepEqual(slugs(res.text), ['lille-festpakke', 'festpakke-fotobaggrund']);
     const foto = card(res.text, 'festpakke-fotobaggrund');
-    assert.match(foto.text, /Over dit budget/); // 2.015 kr. mod et loft på 1.000 kr.
+    assert.match(foto.text, /Lidt over dit budget/); // 2.015 kr. mod et loft på 1.000 kr. – 6.3 har kun dette mærke
     assert.match(foto.text, /Passer til en anden placering/);
     const lille = card(res.text, 'lille-festpakke');
     assert.match(lille.text, /Lidt over dit budget/); // 1.215 kr.
@@ -480,8 +485,8 @@ describe('/fest – antal borde', () => {
   test('formularen hopper til resultatet – så fejlen står også dér, med et link op til feltet', async () => {
     const { agent } = setup();
     const result = resultOf((await agent.get('/fest?anledning=konfirmation&borde=41').expect(200)).text);
-    // Sektionen kan få fokus fra ankeret, og fejlen læses op sammen med dens overskrift.
-    assert.match(result, /^<section[^>]*aria-labelledby="resultat-titel" aria-describedby="resultat-fejl" tabindex="-1">/);
+    // Sektionen kan få fokus fra ankeret, og fejlen og antallet læses op sammen med dens overskrift.
+    assert.match(result, /^<section[^>]*aria-labelledby="resultat-titel" aria-describedby="resultat-fejl resultat-antal" tabindex="-1">/);
     const summary = cut(result, '<div class="error-summary', '</div>');
     assert.match(summary, /id="resultat-fejl" tabindex="-1" data-error-summary/, 'beskeden får fokus, når siden er hentet uden anker');
     assert.match(textOf(summary), /Antal borde er ikke regnet med/);
@@ -491,7 +496,9 @@ describe('/fest – antal borde', () => {
     // Uden fejl er der ingen fejlbesked.
     const ok = (await agent.get('/fest?anledning=konfirmation&borde=10').expect(200)).text;
     assert.doesNotMatch(ok, /error-summary|resultat-fejl/);
-    assert.match(resultOf(ok), /^<section[^>]*aria-labelledby="resultat-titel" tabindex="-1">/);
+    // Antallet stod der fra sidens start, så role="status" læser det ikke op: sektionen, der får fokus, beskrives af det.
+    assert.match(resultOf(ok), /^<section[^>]*aria-labelledby="resultat-titel" aria-describedby="resultat-antal" tabindex="-1">/);
+    assert.match(resultOf(ok), /<p class="result-count" id="resultat-antal" role="status">2 pakker passer til dine valg<\/p>/);
   });
 
   test('1 og 40 er gyldige, og et tomt felt er ikke en fejl', async () => {
