@@ -52,7 +52,7 @@ function choiceLabels(choices, budgets) {
   return [
     choices.occasion && choices.occasion.name,
     catalog.STEDER[choices.sted],
-    budget && budget.label,
+    budget && budget.chosen,
     choices.borde ? plural(choices.borde, 'bord', 'borde') : '',
   ].filter(Boolean);
 }

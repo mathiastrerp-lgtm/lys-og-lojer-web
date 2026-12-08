@@ -34,14 +34,15 @@
         <p class="price"><span class="amount"><%= pk.priceText %></span> <span class="period">for pakken</span></p>
         <%- include('price-note', { block: false }) %>
       <% } else { %>
-        <p class="price"><span class="amount"><%= pk.priceText %></span><% if (pk.hasPrice && pk.included_days > 0) { %> <span class="period"><%= pk.periodLabel %></span><% } %></p>
+        <p class="price"><span class="amount"><%= pk.priceText %></span><% if (pk.hasPrice) { %> <span class="period"><%= pk.periodLabel %></span><% } %></p>
         <% if (pk.hasPrice) { %><%- include('price-note', { block: false }) %><% } %>
       <% } %>
     </div>
+    <%# Med bord-tilvalget står lejeperioden på linjen under den samlede pris (»for op til 7 dage« eller »Lejeperiode efter aftale«). %>
     <% if (withAddon && entry.total !== null) { %>
-      <p class="fest-sum"><%= kr(entry.total - fit.extra) %> for pakken + <%= kr(fit.extra) %> for tilvalget</p>
+      <p class="fest-sum"><%= kr(entry.total - fit.extra) %> for pakken + <%= kr(fit.extra) %> for tilvalget · <%= pk.periodLabel %></p>
     <% } else if (withAddon && pk.hasPrice) { %>
-      <p class="fest-sum">Tilvalget: Pris efter aftale</p>
+      <p class="fest-sum">Tilvalget: Pris efter aftale · <%= pk.periodLabel %></p>
     <% } %>
   </div>
 </article>

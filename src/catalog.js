@@ -1,7 +1,7 @@
 'use strict';
 // Forespørgsler mod sortimentet: anledninger og grupper, produkter, pakker, priser og filtre –
 // samt guides, erhvervsgalleriet og forsidens valg. Her er kun data; sider og ruter ligger andre steder.
-const { kr, plural, today, parseDate } = require('./format');
+const { kr, plural, today, parseDate, lowerFirst } = require('./format');
 
 // ---------- Faste lister ----------
 
@@ -416,7 +416,7 @@ function attachPackageExtras(db, packages) {
   );
   attachProductExtras(db, addons, inspiration);
   for (const a of addons) {
-    a.addonLabel = a.addon_label || `Tilføj ${a.name.toLowerCase()}`;
+    a.addonLabel = a.addon_label || `Tilføj ${lowerFirst(a.name)}`; // »Tilføj bordlys med LED« – ikke »led«
     a.stock = a.quantity; // antal på lager – som på pakkens dele
     a.unitQty = Math.max(1, a.unit_qty); // stk. af produktet pr. valg
     a.addsTables = Math.max(0, a.adds_tables); // ekstra borde pr. valg

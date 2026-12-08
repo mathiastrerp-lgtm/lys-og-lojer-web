@@ -3,6 +3,7 @@
     1. Resultater – i grupperne Pakker · Lej enkeltvis · Guides og sider, med antallet meldt i role="status".
     2. Ingen resultater – »Vi fandt ikke noget med »…«« og forslag: tre ord at prøve, de fem grupper, pakkefinderen og »Spørg os«.
     3. Tom søgning – de samme forslag uden »fandt ikke«-sætningen.
+    Antallet (data-announce) læses op af public/js/find.js, når siden er hentet.
     Søgningen (query) er kundens egen tekst og skrives kun ud som escapet tekst. Søgefeltet i sidehovedet er forudfyldt (searchQuery). %>
 <% const ingen = !found.results.length;
    // Står der pakker øverst, fordi de dækker antallet af borde, siger vi det.
@@ -11,7 +12,7 @@
 <% if (!ingen) { %>
   <header class="page-head find-head">
     <h1>Søgning på »<%= query %>«</h1>
-    <p class="find-status" role="status"><strong><%= plural(found.total, 'resultat', 'resultater') %></strong><% if (loeftet) { %> – øverst står de pakker, der kan dække <%= plural(found.tables, 'bord', 'borde') %><% } %><% if (found.total > found.results.length) { %>. Vi viser de <%= found.results.length %>, der passer bedst<% } %></p>
+    <p class="find-status" role="status" data-announce><strong><%= plural(found.total, 'resultat', 'resultater') %></strong><% if (loeftet) { %> – øverst står de pakker, der kan dække <%= plural(found.tables, 'bord', 'borde') %><% } %><% if (found.total > found.results.length) { %>. Vi viser de <%= found.results.length %>, der passer bedst<% } %></p>
   </header>
 
   <div class="find-layout">
@@ -40,7 +41,7 @@
   <header class="page-head find-head">
     <% if (query) { %>
     <h1>Vi fandt ikke noget med »<%= query %>«</h1>
-    <p role="status">Prøv et andet ord – eller brug et af forslagene herunder.</p>
+    <p role="status" data-announce><span class="visually-hidden">Ingen resultater. </span>Prøv et andet ord – eller brug et af forslagene herunder.</p>
     <% } else { %>
     <h1>Søg</h1>
     <p role="status">Skriv, hvad du leder efter. Vi søger i pakker, pynt til leje, guides og praktisk info.</p>

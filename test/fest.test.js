@@ -165,7 +165,7 @@ describe('/fest – siden og formularen', () => {
     assert.deepEqual([...budget.matchAll(/name="budget"[^>]*value="([^"]*)"/g)].map((m) => m[1]), ['u1000', '1000-2500', 'o2500', '']);
     assert.match(textOf(budget), /Op til 1\.000 kr\./);
     assert.match(textOf(budget), /Op til 2\.500 kr\./);
-    assert.match(textOf(budget), /Over 2\.500 kr\./);
+    assert.match(textOf(budget), /Intet loft/); // o2500 er intet loft (6.3) – ikke »Over 2.500 kr.«
     assert.match(textOf(budget), /Ved ikke endnu/);
 
     // Hver radioknap har sin egen etiket.
@@ -230,7 +230,7 @@ describe('/fest – hvilke pakker passer', () => {
     const lille = card(res.text, 'lille-festpakke');
     assert.match(lille.text, /Lille festpakke til otte borde/);
     assert.match(lille.text, /Dækker op til 8 borde/);
-    assert.match(lille.text, /995 kr\. Eksempelpris inkl\. moms/);
+    assert.match(lille.text, /995 kr\. Lejeperiode efter aftale Eksempelpris inkl\. moms/);
     assert.doesNotMatch(lille.text, /ekstra borddekorationer/);
     assert.match(statusOf(res.text), /^2 pakker passer til dine valg$/);
   });
@@ -581,6 +581,19 @@ describe('/fest – prismærket', () => {
     assert.doesNotMatch(cut(after.text, '<main', '</main>'), /eksempelpris/i);
     for (const c of cards(after.text)) assert.match(c.text, /kr\. i alt inkl\. moms/, c.slug);
     assert.match(textOf(cut(after.text, '<section class="section fest-single"', '</section>')), /Alle beløb er inkl\. moms/);
+  });
+
+  test('»Lejeperiode efter aftale« står ved prisen, når pakken ikke har en fast lejeperiode – også med bord-tilvalg', async () => {
+    const { agent } = setup();
+    // Uden valg: den lille festpakke (dage 0) og sommerfesten (7 dage) står i samme gitter.
+    const alle = await agent.get('/fest').expect(200);
+    assert.match(card(alle.text, 'lille-festpakke').text, /995 kr\. Lejeperiode efter aftale/);
+    assert.match(card(alle.text, 'bryllupspakke').text, /2\.495 kr\. Lejeperiode efter aftale/);
+    assert.match(card(alle.text, 'sommerfest-lille-have').text, /325 kr\. for op til 7 dage/);
+    assert.doesNotMatch(card(alle.text, 'sommerfest-lille-have').text, /Lejeperiode efter aftale/);
+    // Med bord-tilvalget: den samlede pris og perioden.
+    const ti = await agent.get('/fest?anledning=konfirmation&borde=10').expect(200);
+    assert.match(card(ti.text, 'lille-festpakke').text, /1\.215 kr\. i alt .*Lejeperiode efter aftale/);
   });
 
   test('hvert beløb fra kataloget i resultatet har prismærket – også uden valg og når intet passer', async () => {

@@ -11,7 +11,8 @@
   };
   // Vejen videre står i selve resultatet, når ingen pakke passer – ellers i et felt sidst blandt kortene.
   const noFit = state === 'intet' || state === 'borde';
-  const occasionName = choices.occasion ? choices.occasion.name.toLowerCase() : '';
+  // Anledningens navn inde i en sætning: kun første bogstav gøres småt – »Barnedåb« bliver »barnedåb«, men en forkortelse står, som den er.
+  const occasionName = choices.occasion ? lowerFirst(choices.occasion.name) : '';
 %>
 
 <%# 1. Billedet og spørgsmålene. På mobil står billedet først i lav højde; på bred skærm står det til højre for formularen. %>
@@ -78,8 +79,9 @@
 
 <%# 2. Resultatet. Inde i sektionen står der ikke andre sektioner – kun overskrift, antal, kort og vejen videre.
     Formularen hopper hertil (#resultat). Sektionen kan få fokus (tabindex="-1"), så tastatur og skærmlæser fortsætter herfra;
-    er der en fejl ved »Antal borde«, læses den op sammen med overskriften (aria-describedby). %>
-<section class="section section-alt fest-result" id="resultat" aria-labelledby="resultat-titel"<%- errors.borde ? ' aria-describedby="resultat-fejl"' : '' %> tabindex="-1">
+    Antallet (role="status") stod der fra sidens start og bliver derfor ikke læst op af sig selv: det beskriver sektionen
+    (aria-describedby), så det læses sammen med overskriften, når sektionen får fokus – efter en eventuel fejl ved »Antal borde«. %>
+<section class="section section-alt fest-result" id="resultat" aria-labelledby="resultat-titel" aria-describedby="<%= errors.borde ? 'resultat-fejl ' : '' %>resultat-antal" tabindex="-1">
   <div class="wrap">
     <div class="fest-result-head">
       <h2 id="resultat-titel"><%
@@ -88,7 +90,7 @@
         else if (state === 'borde') { %>Til <%= plural(choices.borde, 'bord', 'borde') %> laver vi et forslag<% }
         else if (choices.any) { %>Vi fandt ikke en færdig pakke til det hele<% }
         else { %>Ingen pakker lige nu<% } %></h2>
-      <p class="result-count" role="status"><%= status %></p>
+      <p class="result-count" id="resultat-antal" role="status"><%= status %></p>
       <% if (chosen.length) { %>
       <p class="fest-chosen"><span class="fest-chosen-label">Dine valg:</span> <% chosen.forEach(function (c) { %><span class="tag"><%= c %></span> <% }) %><a href="#find">Ret dine svar</a></p>
       <% } else if (state === 'alle') { %>

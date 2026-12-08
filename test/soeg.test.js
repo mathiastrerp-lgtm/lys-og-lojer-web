@@ -2,7 +2,7 @@
 // Søgning i kundernes egne ord (designbeskrivelsens afsnit 6.4): de rene funktioner i src/search.js, søgesiden /soeg,
 // søgeforslagene /soeg/forslag og forløb 3 fra afsnit 12 – fra søgeforslag til gemt forespørgsel og mails.
 // De forventede resultater er skrevet af efter demo-indholdet i afsnit 4 (seed v3), ikke hentet fra koden.
-const { test, describe } = require('node:test');
+const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -872,6 +872,7 @@ describe('søgeforslag /soeg/forslag', () => {
       price: '895 kr.',
       priceNote: 'Eksempelpris inkl. moms',
       image: '/img/seed/fotobaggrund.svg',
+      inspiration: true,
     });
     assert.deepEqual(res.body.results[1], {
       name: 'Festpakke med fotobaggrund',
@@ -881,32 +882,39 @@ describe('søgeforslag /soeg/forslag', () => {
       price: '1.795 kr.',
       priceNote: 'Eksempelpris inkl. moms',
       image: '/img/seed/festpakke-fotobaggrund.svg',
+      inspiration: true,
     });
     const guide = res.body.results.find((r) => r.type === 'guide');
     assert.deepEqual(guide, {
       name: 'Sådan placerer du en fotobaggrund', url: '/inspiration/placer-fotobaggrunden', type: 'guide', typeLabel: 'Guide',
-      price: '', priceNote: '', image: '/img/seed/fotobaggrund.svg',
+      price: '', priceNote: '', image: '/img/seed/fotobaggrund.svg', inspiration: true,
     });
 
     // Højst seks – også når meget passer.
     const mange = await forslag(agent, 'pynt');
     assert.equal(mange.length, 6);
-    for (const r of mange) assert.deepEqual(Object.keys(r), ['name', 'url', 'type', 'typeLabel', 'price', 'priceNote', 'image']);
+    // inspiration er ny i bølge B's rettelser: om billedet skal have mærket »Inspiration«.
+    for (const r of mange) assert.deepEqual(Object.keys(r), ['name', 'url', 'type', 'typeLabel', 'price', 'priceNote', 'image', 'inspiration']);
     // En fast side har intet billede og ingen pris.
     const side = (await forslag(agent, 'levering'))[0];
-    assert.deepEqual(side, { name: 'Praktisk info', url: '/praktisk-info#levering', type: 'page', typeLabel: 'Side', price: '', priceNote: '', image: null });
+    assert.deepEqual(side, { name: 'Praktisk info', url: '/praktisk-info#levering', type: 'page', typeLabel: 'Side', price: '', priceNote: '', image: null, inspiration: false });
     // Antal borde følger med i linket.
     assert.equal((await forslag(agent, 'pynt til otte borde'))[0].url, '/opsaetninger/lille-festpakke?borde=8');
   });
 
   test('mindst to tegn – og ingen resultater er en tom liste', async () => {
-    const { agent } = setup();
+    const { agent, db } = setup();
     for (const q of ['', ' ', 'f', ' f ', 'æ']) {
       const res = await agent.get(`/soeg/forslag?q=${encodeURIComponent(q)}`).expect(200);
       assert.deepEqual(res.body, { results: [] }, `»${q}«`);
       assert.equal(res.headers['cache-control'], 'no-store');
     }
     assert.deepEqual((await agent.get('/soeg/forslag').expect(200)).body, { results: [] });
+    // Ét tegn, som selve søgningen ville finde noget med: forslagene er stadig tomme – det er grænsen, der virker.
+    for (const q of ['8', '5', ' 8 ']) {
+      assert.ok(search(db, q).results.length > 0, `søgningen finder noget med »${q}«`);
+      assert.deepEqual((await agent.get(`/soeg/forslag?q=${encodeURIComponent(q)}`).expect(200)).body, { results: [] }, `»${q}«`);
+    }
     assert.deepEqual(await forslag(agent, 'xyzzy'), []);
     assert.ok((await forslag(agent, 'fot')).length > 0);
     // To tegn er nok til at spørge – »20« står i lyskædens navn.
@@ -986,6 +994,219 @@ describe('public/js/search.js og public/css/find.css', () => {
     assert.doesNotMatch(uden, /night|berry|pine/i);
     // Lange ord uden mellemrum (en fjendtlig søgning) må ikke skubbe siden ud til siden.
     assert.match(uden, /overflow-wrap:\s*anywhere/);
+  });
+});
+
+// ---------- Scriptet i en rigtig browser (Chromium via Playwright) ----------
+// Testene ovenfor ser kun på teksten i public/js/search.js. Her køres scriptet i en browser mod appen, så adfærden prøves:
+// forkerte og gamle svar, adressekontrollen, at listen kan ses på en telefon, og hvad rækkerne viser.
+
+describe('søgeforslagene i en rigtig browser (public/js/search.js)', () => {
+  let browser;
+  let server;
+  let base;
+
+  before(async () => {
+    const { chromium } = require('playwright');
+    browser = await chromium.launch();
+    const { app } = setup();
+    server = await new Promise((resolve) => {
+      const s = app.listen(0, '127.0.0.1', () => resolve(s));
+    });
+    base = `http://127.0.0.1:${server.address().port}`;
+  });
+
+  after(async () => {
+    if (browser) await browser.close();
+    if (server) {
+      server.closeAllConnections();
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+
+  // En ny side i sin egen kontekst. init køres før sidens egne scripts; fejl i konsollen samles.
+  async function aabnSide(url, { width = 1280, height = 900, init, reducedMotion = 'no-preference' } = {}) {
+    const context = await browser.newContext({ viewport: { width, height }, reducedMotion });
+    if (init) await context.addInitScript(init);
+    const page = await context.newPage();
+    page.fejl = [];
+    page.on('pageerror', (err) => page.fejl.push(String(err)));
+    page.on('console', (msg) => { if (msg.type() === 'error') page.fejl.push(msg.text()); });
+    await page.goto(base + url);
+    return { page, context };
+  }
+
+  // Svarer på /soeg/forslag med det, testen giver – i stedet for appens rigtige svar.
+  async function stubForslag(page, svar) {
+    await page.route('**/soeg/forslag?*', async (route) => {
+      const q = new URL(route.request().url()).searchParams.get('q');
+      const { results, delay = 0 } = svar(q);
+      if (delay) await new Promise((r) => setTimeout(r, delay));
+      await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ results }) }).catch(() => {});
+    });
+  }
+
+  const listeAf = (page) => page.locator('#soegeforslag-0');
+  const navne = (page) => page.locator('#soegeforslag-0 .search-option-name').allTextContents();
+
+  test('et svar på en ældre tekst bruges ikke – heller ikke uden AbortController', async () => {
+    for (const utenAfbryder of [false, true]) {
+      const { page, context } = await aabnSide('/', {
+        init: utenAfbryder ? () => { delete window.AbortController; window.AbortController = undefined; } : undefined,
+      });
+      await stubForslag(page, (q) => (q === 'lys'
+        ? { delay: 700, results: [{ name: 'Gammelt svar', url: '/pynt/gammel', type: 'product', typeLabel: 'Lej enkeltvis', price: '1 kr.', priceNote: '', image: null }] }
+        : { results: [{ name: 'Nyt svar', url: '/pynt/ny', type: 'product', typeLabel: 'Lej enkeltvis', price: '2 kr.', priceNote: '', image: null }] }));
+      const felt = page.locator('#soeg-felt');
+      await felt.click();
+      await felt.pressSequentially('lys');
+      await page.waitForTimeout(300); // opslaget for »lys« er sendt og venter
+      await felt.pressSequentially('bue');
+      await page.waitForTimeout(1200); // det gamle svar er kommet (eller afbrudt)
+      assert.deepEqual(await navne(page), ['Nyt svar'], utenAfbryder ? 'uden AbortController' : 'med AbortController');
+      assert.equal(await felt.getAttribute('aria-expanded'), 'true');
+      assert.deepEqual(page.fejl, []);
+      await context.close();
+    }
+  });
+
+  test('det gamle opslag afbrydes, når der skrives videre', async () => {
+    const { page, context } = await aabnSide('/');
+    const afbrudt = [];
+    page.on('requestfailed', (req) => { if (req.url().includes('/soeg/forslag')) afbrudt.push(new URL(req.url()).searchParams.get('q')); });
+    await stubForslag(page, (q) => ({ delay: q === 'lys' ? 1500 : 0, results: [] }));
+    const felt = page.locator('#soeg-felt');
+    await felt.click();
+    await felt.pressSequentially('lys');
+    await page.waitForTimeout(300);
+    await felt.pressSequentially('bue');
+    await page.waitForTimeout(500);
+    assert.deepEqual(afbrudt, ['lys']);
+    await context.close();
+  });
+
+  test('adressekontrollen: kun links og billeder på vores egen side – også med tabulator, linjeskift og skråstreg bagud', async () => {
+    const { page, context } = await aabnSide('/');
+    const ond = ['javascript:alert(1)', '//ond.example/x', '/\t/ond.example/x', '/\n/ond.example/x', '/\\ond.example/x', '\\\\ond.example', 'https://ond.example/x', ' /pynt/x', '/pynt/x\u0000', 'data:text/html,x'];
+    await stubForslag(page, () => ({
+      results: [
+        ...ond.map((url, i) => ({ name: `Ond ${i}`, url, type: 'product', typeLabel: 'Lej enkeltvis', price: '', priceNote: '', image: null })),
+        ...['/\t/ond.example/img.png', '/\n/ond.example/img.png', '//ond.example/img.png', 'javascript:x'].map((image, i) => ({ name: `Godt link ${i}`, url: `/pynt/god-${i}`, type: 'product', typeLabel: 'Lej enkeltvis', price: '', priceNote: '', image })),
+        { name: '<img src=x onerror="window.ramt=1">', url: '/pynt/tekst', type: 'product', typeLabel: 'Lej enkeltvis', price: '', priceNote: '', image: '/img/seed/fotobaggrund.svg' },
+      ],
+    }));
+    const felt = page.locator('#soeg-felt');
+    await felt.click();
+    await felt.pressSequentially('ond');
+    await page.locator('#soegeforslag-0:not([hidden])').waitFor();
+    assert.deepEqual(await navne(page), ['Godt link 0', 'Godt link 1', 'Godt link 2', 'Godt link 3', '<img src=x onerror="window.ramt=1">']);
+    const origin = new URL(base).origin;
+    const hrefs = await page.$$eval('#soegeforslag-0 a', (as) => as.map((a) => a.href));
+    for (const href of hrefs) assert.equal(new URL(href).origin, origin, href);
+    const srcs = await page.$$eval('#soegeforslag-0 img', (imgs) => imgs.map((img) => img.src));
+    assert.deepEqual(srcs, [`${origin}/img/seed/fotobaggrund.svg`]);
+    // Navnet er tekst, ikke html.
+    assert.equal(await page.evaluate(() => window.ramt), undefined);
+    assert.equal(await page.locator('#soegeforslag-0 img').count(), 1);
+    await context.close();
+  });
+
+  test('piletaster, Enter og Escape – og »Se alle resultater« sidst', async () => {
+    const { page, context } = await aabnSide('/pynt');
+    const felt = page.locator('#soeg-felt');
+    await felt.click();
+    await felt.pressSequentially('fotobaggrund');
+    await page.locator('#soegeforslag-0:not([hidden])').waitFor();
+    const rækker = page.locator('#soegeforslag-0 [role="option"]');
+    assert.equal(await rækker.last().textContent(), 'Se alle resultater');
+    assert.equal(await rækker.last().getAttribute('href'), '/soeg?q=fotobaggrund');
+    await felt.press('ArrowDown');
+    assert.equal(await felt.getAttribute('aria-activedescendant'), 'soegeforslag-0-0');
+    assert.equal(await rækker.first().getAttribute('aria-selected'), 'true');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'soeg-felt');
+    await felt.press('Escape');
+    assert.equal(await listeAf(page).isHidden(), true);
+    assert.equal(await felt.inputValue(), 'fotobaggrund');
+    // Pil ned åbner listen igen og markerer første række; Enter går dertil.
+    await felt.press('ArrowDown');
+    assert.equal(await listeAf(page).isVisible(), true);
+    assert.equal(await felt.getAttribute('aria-activedescendant'), 'soegeforslag-0-0');
+    await Promise.all([page.waitForURL('**/pynt/fotobaggrund', { timeout: 5000 }), felt.press('Enter')]);
+    assert.deepEqual(page.fejl, []);
+    await context.close();
+  });
+
+  // Listen kan ses hel, og feltet kan stadig ses over den.
+  async function kanSes(page, feltId) {
+    return page.evaluate((id) => {
+      const vv = window.visualViewport;
+      const top = vv ? vv.offsetTop : 0;
+      const bund = vv ? vv.offsetTop + vv.height : window.innerHeight;
+      const liste = document.getElementById('soegeforslag-' + (id === 'soeg-felt' ? 0 : 1)).getBoundingClientRect();
+      const felt = document.getElementById(id).getBoundingClientRect();
+      const alle = document.querySelector('#soegeforslag-' + (id === 'soeg-felt' ? 0 : 1) + ' .search-option-all').getBoundingClientRect();
+      return { liste: liste.top >= top && liste.bottom <= bund, felt: felt.top >= top && felt.bottom <= bund, alle: alle.top >= top && alle.bottom <= bund };
+    }, feltId);
+  }
+
+  test('forsidens felt på en telefon: listen åbner inden for skærmen, og »Se alle resultater« kan ses', async () => {
+    for (const [width, height] of [[390, 844], [390, 500], [1280, 900], [1280, 700]]) {
+      const { page, context } = await aabnSide('/', { width, height, reducedMotion: 'reduce' });
+      const felt = page.locator('#forside-soeg');
+      await felt.scrollIntoViewIfNeeded();
+      await felt.click();
+      await felt.pressSequentially('fotob');
+      await page.locator('#soegeforslag-1:not([hidden])').waitFor();
+      await page.waitForTimeout(100);
+      assert.deepEqual(await kanSes(page, 'forside-soeg'), { liste: true, felt: true, alle: true }, `${width}x${height}`);
+      const vandret = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      assert.ok(vandret <= 0, `vandret rul ved ${width}x${height}`);
+      await context.close();
+    }
+  });
+
+  test('»Søg igen« på et lavt vindue (tastaturet er oppe): listen kan ses – rullet frem eller med sin egen rulning', async () => {
+    for (const [width, height] of [[390, 400], [390, 844], [320, 360]]) {
+      const { page, context } = await aabnSide('/soeg?q=hoppeborg', { width, height, reducedMotion: 'reduce' });
+      const felt = page.locator('#soeg-igen');
+      await felt.scrollIntoViewIfNeeded();
+      await felt.fill('');
+      await felt.pressSequentially('lys');
+      await page.locator('#soegeforslag-1:not([hidden])').waitFor();
+      await page.waitForTimeout(100);
+      const syn = await kanSes(page, 'soeg-igen');
+      assert.equal(syn.liste && syn.felt, true, `${width}x${height}: ${JSON.stringify(syn)}`);
+      // Den sidste række kan nås: enten står den inden for skærmen, eller listen ruller selv hen til den.
+      for (let i = 0; i < 7; i++) await felt.press('ArrowDown');
+      assert.equal((await kanSes(page, 'soeg-igen')).alle, true, `${width}x${height}: »Se alle resultater«`);
+      await context.close();
+    }
+  });
+
+  test('rækkerne: tegn ved en fast side, mærket »Inspiration« ved tegningerne, pris og prismærke', async () => {
+    const { page, context } = await aabnSide('/kontakt', { width: 390, height: 844 });
+    const felt = page.locator('#soeg-felt');
+    await felt.click();
+    await felt.pressSequentially('levering');
+    await page.locator('#soegeforslag-0:not([hidden])').waitFor();
+    const side = page.locator('#soegeforslag-0 .search-option').first();
+    assert.equal(await side.locator('.search-option-name').textContent(), 'Praktisk info');
+    assert.equal(await side.locator('.search-option-img svg').count(), 1, 'tegnet for en fast side');
+    assert.equal(await side.locator('.search-option-img img').count(), 0);
+    await felt.fill('');
+    await felt.pressSequentially('pynt til 10 borde');
+    await page.locator('#soegeforslag-0 a[href="/opsaetninger/lille-festpakke?borde=10"]').waitFor();
+    const lille = page.locator('#soegeforslag-0 a[href="/opsaetninger/lille-festpakke?borde=10"]');
+    assert.equal(await lille.locator('.search-option-price').textContent(), '1.215 kr. i alt');
+    assert.equal(await lille.locator('.price-note').textContent(), 'Eksempelpris inkl. moms');
+    const maerke = lille.locator('.search-option-img .mark-inspiration');
+    assert.equal(await maerke.textContent(), 'Inspiration');
+    assert.equal(await maerke.getAttribute('aria-hidden'), 'true');
+    // Mærket står inde i det lille billede.
+    const [billede, boks] = await Promise.all([lille.locator('.search-option-img').boundingBox(), maerke.boundingBox()]);
+    assert.ok(boks.x >= billede.x && boks.x + boks.width <= billede.x + billede.width + 0.5, 'mærket står inden for billedet');
+    assert.deepEqual(page.fejl, []);
+    await context.close();
   });
 });
 

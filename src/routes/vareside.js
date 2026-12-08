@@ -5,6 +5,7 @@ const { priceFor } = catalog;
 const cartLib = require('../cart');
 const finder = require('../finder');
 const { requiredByProduct, findConflicts } = require('../availability');
+const { upperFirst } = require('../format');
 const { db } = require('./faelles');
 
 // Siden for den enkelte vare (/pynt/<slug>) og den enkelte pakke (/opsaetninger/<slug>) – designbeskrivelsens afsnit 7.1 og 7.2.
@@ -22,8 +23,6 @@ const RELATED_MAX = 4;
 // En værdi fra adressen kan være hvad som helst (Express giver en liste for ?a=1&a=2). Kun en tekst er et svar.
 const text = (v) => (typeof v === 'string' ? v : '');
 const has = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
-
-const upperFirst = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 // Samme billedfil kan stå flere steder på siden (i galleriet og på et kort længere nede): første gang får billedet sin
 // beskrivelse, en gentagelse er ren pynt og får alt="". Kaldes i den rækkefølge, billederne står på siden.

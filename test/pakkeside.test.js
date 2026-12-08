@@ -136,13 +136,38 @@ describe('mål med bredden først', () => {
     assert.equal(format.widthFirst('Højde 180 cm · bredde 70 cm · dybde 55 cm · vægt ca. 18 kg'), 'Bredde 70 cm · højde 180 cm · dybde 55 cm · vægt ca. 18 kg');
     assert.equal(format.widthFirst('Bredde 220 cm · højde 220 cm · dybde 60 cm'), 'Bredde 220 cm · højde 220 cm · dybde 60 cm'); // står allerede forrest
     assert.equal(format.widthFirst('Diameter 50 cm'), 'Diameter 50 cm'); // ingen bredde
-    assert.equal(format.widthFirst('Højde 220 cm · bredde 160 cm pr. bue'), 'Højde 220 cm · bredde 160 cm pr. bue'); // bredden gælder kun en del
+    // Ord efter bredden (»pr. bue«) gælder alle målene: bredden kommer forrest, og ordene står sidst (afsnit 7.2: bredde først).
+    assert.equal(format.widthFirst('Højde 220 cm · bredde 160 cm pr. bue'), 'Bredde 160 cm · højde 220 cm pr. bue');
+    assert.equal(format.widthFirst('Højde 150 cm · bredde 60 cm (sammenklappet) · dybde 40 cm'), 'Bredde 60 cm (sammenklappet) · højde 150 cm · dybde 40 cm');
+    assert.equal(format.widthFirst('Højde 220 cm · bredden 160 cm'), 'Højde 220 cm · bredden 160 cm'); // ikke et mål for bredden
     assert.equal(format.widthFirst(''), '');
     assert.equal(format.widthFirst(null), '');
   });
 });
 
 // ---------- Pakkesiden: rækkefølge og indhold ----------
+
+describe('navne inde i en sætning', () => {
+  test('lowerFirst gør kun første bogstav småt – og lader forkortelser og egennavne stå', () => {
+    assert.equal(format.lowerFirst('Borddekoration til ét bord'), 'borddekoration til ét bord');
+    assert.equal(format.lowerFirst('Bordlys med LED (sæt af 6)'), 'bordlys med LED (sæt af 6)');
+    assert.equal(format.lowerFirst('LED-lyskæde'), 'LED-lyskæde');
+    assert.equal(format.lowerFirst('Fødselsdag og fest'), 'fødselsdag og fest');
+    assert.equal(format.lowerFirst('Å'), 'å');
+    assert.equal(format.lowerFirst(''), '');
+    assert.equal(format.lowerFirst(null), '');
+  });
+
+  test('pakke- og produktsiden skriver »LED« med store bogstaver inde i sætninger', async () => {
+    const { agent } = setup();
+    const vare = textOf(mainOf(await page(agent, '/pynt/bordlys-led')));
+    assert.match(vare, /Om bordlys med LED \(sæt af 6\)/);
+    const pakke = textOf(mainOf(await page(agent, '/opsaetninger/bryllupspakke')));
+    assert.match(pakke, /Se bordlys med LED \(sæt af 6\) for sig/);
+    assert.match(pakke, /1 × bordlys med LED \(sæt af 6\)/);
+    assert.doesNotMatch(pakke + vare, /med led\b/);
+  });
+});
 
 describe('pakkesiden – de otte dele i rækkefølge', () => {
   test('delene står i den rækkefølge, de skal læses på mobil', async () => {
@@ -267,8 +292,9 @@ describe('pakkesiden – de otte dele i rækkefølge', () => {
     assert.deepEqual(options.map((o) => o.value), ['0', '1', '2', '3', '4']);
     assert.deepEqual(options.filter((o) => o.selected).map((o) => o.value), ['0']);
     assert.equal(options[0].text, 'Ingen ekstra');
-    assert.equal(options[1].text, '2 stk. ekstra – +220 kr. – pynt til 10 borde'); // 1 × 2 stk. × 110 kr.
-    assert.equal(options[4].text, '8 stk. ekstra – +880 kr. – pynt til 16 borde');
+    // Kort nok til at stå helt i feltet på en telefon: stk., merpris og borde i alt.
+    assert.equal(options[1].text, '2 stk. · +220 kr. · 10 borde'); // 1 × 2 stk. × 110 kr.
+    assert.equal(options[4].text, '8 stk. · +880 kr. · 16 borde');
     assert.match(textOf(bord), /Du har pynt til 8 borde/);
     assert.match(bord, /Du har pynt til <strong data-pk-covered>8 borde<\/strong>/);
     assert.match(textOf(bord), /\+220 kr\. for 2 stk\. Eksempelpris inkl\. moms/);
@@ -552,7 +578,7 @@ describe('tilvalgenes merpris', () => {
     db.run("UPDATE products SET price = 0 WHERE slug = 'borddekoration'");
     const forvalgt = mainOf(await page(agent, '/opsaetninger/lille-festpakke?borde=10'));
     const select = cut(forvalgt, '<select', '</select>');
-    assert.match(select, /<option value="1" selected>2 stk\. ekstra – Pris efter aftale – pynt til 10 borde<\/option>/);
+    assert.match(select, /<option value="1" selected>2 stk\. · Pris efter aftale · 10 borde<\/option>/);
     const service = cut(forvalgt, '<section class="pk-service', '</section>');
     const visible = visibleText(service);
     assert.match(visible, /1 × To ekstra borddekorationer Tilvalg Pris efter aftale/);
@@ -752,11 +778,12 @@ describe('opsætning og nedtagning', () => {
     const { agent } = setup();
     const html = mainOf(await page(agent, '/opsaetninger/havefesten'));
     const service = cut(html, '<section class="pk-service', '</section>');
-    assert.match(service, /<input type="checkbox" id="vil-have-opsat" value="1" data-pk-service="opsaetning" checked disabled>/);
-    assert.match(service, /<input type="checkbox" id="vil-have-taget-ned" value="1" data-pk-service="nedtagning" checked disabled>/);
+    // Låst med aria-disabled (ikke disabled), så de kan nås med tastaturet – se testen længere nede.
+    assert.match(service, /<input type="checkbox" id="vil-have-opsat" value="1" data-pk-service="opsaetning" checked aria-disabled="true" aria-describedby="service-laast">/);
+    assert.match(service, /<input type="checkbox" id="vil-have-taget-ned" value="1" data-pk-service="nedtagning" checked aria-disabled="true" aria-describedby="service-laast">/);
     assert.match(service, /<input type="hidden" name="wants_setup" value="1"><input type="hidden" name="wants_takedown" value="1">/);
-    assert.match(service, /<fieldset class="fieldset pk-setup" aria-describedby="service-laast">/);
-    assert.match(textOf(service), /Noget af pynten sætter vi altid selv op og tager ned igen\. Derfor er begge dele valgt\./);
+    assert.match(service, /<fieldset class="fieldset pk-setup">/); // forklaringen hænger på hver afkrydsning – ikke to gange
+    assert.match(textOf(service), /Lysbuer \(sæt af 3\) sætter vi altid selv op og tager ned igen\. Derfor er begge dele valgt\./);
     // Begge dele står under »Det kræver et tilbud« fra start.
     const visible = visibleText(service);
     assert.match(visible, /Det kræver et tilbud Opsætning Nedtagning/);
@@ -883,8 +910,9 @@ describe('produktsiden', () => {
     const html = mainOf(await page(agent, '/pynt/styling-af-festen?fra=2027-05-07&til=2027-05-09&antal=4'));
     const box = cut(html, '<div class="buy-box pv-box">', '<div class="details-grid');
     const text = textOf(box);
-    assertOrder(text, ['Styling af festlokalet', 'Pris efter aftale', 'Kræver tilbud', 'Opsætning Vi pynter lokalet og tager pynten ned igen.', 'Føj til forespørgsel'], 'ydelsens felt');
-    assert.doesNotMatch(text, /Mål|Spørg os|strøm|Tåler regn|Skal stå i ly|Kun til indendørs brug|Nem at sætte op selv|Lejeperiode|Eksempelpris|Antal/);
+    // Afsnit 4.1: ydelsen viser både »Pris efter aftale« og »Lejeperiode efter aftale«.
+    assertOrder(text, ['Styling af festlokalet', 'Pris efter aftale', 'Lejeperiode efter aftale', 'Kræver tilbud', 'Opsætning Vi pynter lokalet og tager pynten ned igen.', 'Føj til forespørgsel'], 'ydelsens felt');
+    assert.doesNotMatch(text, /Mål|Spørg os|strøm|Tåler regn|Skal stå i ly|Kun til indendørs brug|Nem at sætte op selv|Eksempelpris|Antal/);
     assert.doesNotMatch(html, /Vælg dato|Første dag|Sidste dag|id="fra"|id="til"|data-pk-dates|Din periode|<select/);
     assert.doesNotMatch(box, /<strong>\s*<\/strong>|<li>\s*<\/li>|<ul class="facts pv-facts">\s*<\/ul>/);
     // Den lægges i forespørgslen som noget, der kræver et tilbud – uden datoer og altid én.
@@ -964,6 +992,99 @@ describe('skjulte og ukendte adresser', () => {
     assert.ok(links(skilt).some((l) => l.href === '/opsaetninger/lille-festpakke'));
     // Et skjult tilvalg tilbydes ikke.
     assert.doesNotMatch(mainOf(await page(agent, '/opsaetninger/sommerfest-lille-have')), /Tilføj fotobaggrund/);
+  });
+});
+
+// ---------- Rettelser efter kontrollen ----------
+
+describe('pakkesiden – det, kunden hører og ser, når der vælges om', () => {
+  test('summen og bordene annonceres i én høflig live-region, der er tom, når siden hentes', async () => {
+    const { agent } = setup();
+    const form = orderFormOf(mainOf(await page(agent, '/opsaetninger/lille-festpakke')));
+    assert.match(form, /<p class="visually-hidden" role="status" aria-live="polite" aria-atomic="true" data-pk-announce><\/p>/);
+  });
+
+  test('antal-vælgerens merpris følger valget – og uden valg står prisen for ét valg', async () => {
+    const { agent } = setup();
+    const ingen = cut(mainOf(await page(agent, '/opsaetninger/lille-festpakke')), '<li class="pk-addon pk-addon-count', '</li>');
+    assert.match(textOf(ingen), /\+220 kr\. for 2 stk\./);
+    // 12 borde: to valg er forvalgt, og linjen under vælgeren siger det samme som det valgte.
+    const to = cut(mainOf(await page(agent, '/opsaetninger/lille-festpakke?borde=12')), '<li class="pk-addon pk-addon-count', '</li>');
+    assert.match(to, /<option value="2" selected>4 stk\. · \+440 kr\. · 12 borde<\/option>/);
+    assert.match(textOf(to), /\+440 kr\. for 4 stk\./);
+    assert.match(to, /data-pk-addon-amount>\+440 kr\.</);
+  });
+
+  test('tegningerne under »Det ser du på billedet« har mærket »Inspiration« – og tilvalgenes små billeder er forklaret', async () => {
+    const { agent, db } = setup();
+    const html = mainOf(await page(agent, '/opsaetninger/lille-festpakke'));
+    const parts = cut(html, '<section class="pk-parts"', '</section>');
+    const frames = [...parts.matchAll(/<div class="pk-part-media">([\s\S]*?)<\/div>/g)].map((m) => m[1]);
+    assert.equal(frames.length, 2);
+    for (const f of frames) {
+      assert.match(f, /<img class="pk-part-img" src="\/img\/seed\//);
+      assert.match(f, /<span class="mark mark-inspiration">Inspiration<span class="visually-hidden">/);
+    }
+    const addons = cut(html, '<section class="pk-addons', '</section>');
+    assert.match(textOf(addons), /Inspiration De små billeder er illustrationer og viser et eksempel på pynten\./);
+    // Et eget foto (ikke en tegning) får intet mærke – og uden tegninger ved tilvalgene står forklaringen der ikke.
+    db.run("UPDATE product_images SET url = '/uploads/eget.jpg' WHERE url LIKE '/img/seed/%'");
+    const eget = mainOf(await page(agent, '/opsaetninger/lille-festpakke'));
+    assert.doesNotMatch(cut(eget, '<section class="pk-parts"', '</section>'), /mark-inspiration/);
+    assert.doesNotMatch(cut(eget, '<section class="pk-addons', '</section>'), /De små billeder er illustrationer/);
+  });
+
+  test('en skjult del står i pakken uden »Lej kun denne« og uden link til en side, der ikke findes', async () => {
+    const { agent, db } = setup();
+    db.run("UPDATE products SET active = 0 WHERE slug = 'velkomstskilt'");
+    const html = mainOf(await page(agent, '/opsaetninger/lille-festpakke'));
+    const details = [...cut(html, '<section class="pk-parts"', '</section>').matchAll(/<details\b[\s\S]*?<\/details>/g)].map((m) => m[0]);
+    const skilt = details.find((d) => /Velkomstskilt/.test(d));
+    assert.ok(skilt, 'delen står stadig i pakken');
+    assert.match(textOf(skilt), /1 × Velkomstskilt på staffeli/);
+    assert.match(textOf(skilt), /Bredde 60 cm/);
+    assert.doesNotMatch(skilt, /Lej kun denne|<form|\/pynt\/velkomstskilt/);
+    assert.ok(!links(html).some((l) => l.href === '/pynt/velkomstskilt'));
+    // Den aktive del kan stadig lejes alene.
+    assert.match(details.find((d) => /Borddekoration/.test(d)), /Lej kun denne/);
+  });
+});
+
+describe('opsætning og nedtagning, når en del kræver det', () => {
+  test('afkrydsningerne kan nås med tastaturet, er låst med aria-disabled og nævner delen, der kræver det', async () => {
+    const { agent } = setup();
+    const service = cut(mainOf(await page(agent, '/opsaetninger/havefesten')), '<section class="pk-service', '</section>');
+    for (const id of ['vil-have-opsat', 'vil-have-taget-ned']) {
+      const tag = service.match(new RegExp(`<input type="checkbox" id="${id}"[^>]*>`))[0];
+      assert.ok(has(tag, 'checked'), id);
+      assert.ok(!has(tag, 'disabled'), `${id} må ikke være disabled – så springes den over med Tab`);
+      assert.equal(attr(tag, 'aria-disabled'), 'true', id);
+      assert.equal(attr(tag, 'aria-describedby'), 'service-laast', id);
+      assert.equal(attr(tag, 'name'), null, `${id}: værdien sendes med de skjulte felter`);
+    }
+    assert.match(textOf(service), /Lysbuer \(sæt af 3\) sætter vi altid selv op og tager ned igen\. Derfor er begge dele valgt\./);
+  });
+});
+
+describe('produktsiden – ydelser og depositum', () => {
+  test('en ydelse viser »Pris efter aftale« og »Lejeperiode efter aftale« i én rolig linje – ikke som en ekstra overskrift', async () => {
+    const { agent } = setup();
+    const box = cut(mainOf(await page(agent, '/pynt/styling-af-festen')), '<div class="buy-box pv-box">', '<form');
+    assert.doesNotMatch(box, /class="price-big"/);
+    assert.match(box, /<p class="price-open">Pris efter aftale<\/p>/);
+    assertOrder(textOf(box), ['Styling af festlokalet', 'Pris efter aftale', 'Lejeperiode efter aftale', 'Kræver tilbud'], 'ydelsens pris');
+  });
+
+  test('depositum for et tilvalg med flere stk. pr. valg er det samme på pakkesiden og i »Min forespørgsel«', async () => {
+    const { agent, db } = setup();
+    db.run("UPDATE products SET deposit = 50 WHERE slug = 'borddekoration'");
+    // 12 borde: 2 valg × 2 stk. = 4 ekstra borddekorationer à 50 kr. Pakkens egne otte har intet eget depositum (pakken har sit eget: 0).
+    const html = mainOf(await page(agent, '/opsaetninger/lille-festpakke?borde=12'));
+    assert.match(visibleText(cut(html, '<section class="pk-service', '</section>')), /Depositum Betales særskilt og fås tilbage 200 kr\./);
+    const fields = formFields(orderFormOf(html));
+    await postFields(agent, '/forespoergsel/opsaetning', fields).expect(302);
+    const trin1 = textOf(mainOf(await page(agent, '/forespoergsel')));
+    assert.match(trin1, /Depositum Betales særskilt og fås tilbage 200 kr\./);
   });
 });
 

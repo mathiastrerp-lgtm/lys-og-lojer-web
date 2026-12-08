@@ -2,6 +2,8 @@
 // Pakkesiden (/opsaetninger/<adresse>) og produktsiden (/pynt/<adresse>): små forbedringer oven på sider, der virker uden.
 //   – Datoerne skrives ud ved felterne (»lørdag den 8. maj 2027«), og »Sidste dag« kan ikke vælges før »Første dag«.
 //   – Pakkesiden: summen, depositum, »Du har pynt til 10 borde« og listen »Det kræver et tilbud« følger kundens valg.
+//     Den nye sum (og antallet af borde) læses op i en høflig live-region, når kunden holder op med at vælge.
+//   – Pakkesiden: de låste valg af opsætning og nedtagning kan nås med tastaturet, men fluebenet kan ikke fjernes.
 //   – Valg, der er truffet længere nede på siden, overlever, når »Se pris og ledighed« henter siden igen.
 // Tallene, serveren har skrevet i siden, er rigtige fra start – scriptet regner kun om, når kunden vælger om.
 (function () {
@@ -29,7 +31,7 @@
     if (!orderForm) return;
     var values = {};
     fields().forEach(function (el) {
-      if (!el.id || el.disabled) return;
+      if (!el.id || el.disabled || el.getAttribute('aria-disabled') === 'true') return;
       values[el.id] = el.tagName === 'SELECT' ? el.value : el.checked;
     });
     try {
@@ -44,7 +46,7 @@
     } catch (e) { return; }
     if (!orderForm || !kept || kept.path !== window.location.pathname || !(Date.now() - kept.at < KEEP_MS) || !kept.values) return;
     fields().forEach(function (el) {
-      if (!el.id || el.disabled || !Object.prototype.hasOwnProperty.call(kept.values, el.id)) return;
+      if (!el.id || el.disabled || el.getAttribute('aria-disabled') === 'true' || !Object.prototype.hasOwnProperty.call(kept.values, el.id)) return;
       var value = kept.values[el.id];
       if (el.tagName === 'SELECT') {
         if (all('option', el).some(function (o) { return o.value === String(value); })) el.value = String(value);
@@ -143,6 +145,7 @@
   var baseDeposit = num(orderForm.getAttribute('data-base-deposit')) || 0;
   var baseTables = num(orderForm.getAttribute('data-tables')) || 0;
   var headSum = one('[data-pk-head-sum]');
+  var announcer = one('[data-pk-announce]', orderForm);
 
   var addons = all('[data-pk-addon]', orderForm).map(function (el) {
     return {
@@ -153,7 +156,11 @@
       from: el.getAttribute('data-from') === '1',
       adds: num(el.getAttribute('data-adds')) || 0,
       deposit: num(el.getAttribute('data-deposit')) || 0,
+      unit: num(el.getAttribute('data-unit')) || 1,
+      days: el.getAttribute('data-days') || '',
       label: el.getAttribute('data-label') || '',
+      amount: one('[data-pk-addon-amount]', el),
+      per: one('[data-pk-addon-per]', el),
     };
   });
   var countOf = function (a) {
@@ -173,6 +180,12 @@
     addons.forEach(function (a) {
       var count = countOf(a);
       var row = one('[data-pk-row="' + a.id + '"]', orderForm);
+      // Antal-vælgeren: merprisen under den gælder det valgte antal – eller ét valg, når der ikke er valgt noget.
+      if (a.select && a.step !== null) {
+        var n = count || 1;
+        if (a.amount) a.amount.textContent = '+' + kr(n * a.step);
+        if (a.per) a.per.textContent = 'for ' + n * a.unit + ' stk.' + (a.days ? ' · op til ' + a.days : '');
+      }
       show(row, count > 0);
       show(one('[data-pk-quote="tilvalg-' + a.id + '"]', orderForm), count > 0 && a.step === null);
       if (!count) return;
@@ -194,6 +207,8 @@
 
     var total = anyPriced ? (from ? 'fra ' : '') + kr(sum) : 'Pris efter aftale';
     all('[data-pk-total]').forEach(function (el) { el.textContent = total; });
+    // »kr.« slutter allerede sætningen; »Pris efter aftale« får sit punktum.
+    announce('Leje i alt med dine valg: ' + total + (/\.$/.test(total) ? '' : '.') + (one('[data-pk-covered]', orderForm) ? ' Du har pynt til ' + tables(covered) + '.' : ''));
     all('[data-pk-covered]', orderForm).forEach(function (el) { el.textContent = tables(covered); });
     all('[data-pk-deposit]', orderForm).forEach(function (el) { el.textContent = kr(deposit); });
     show(one('[data-pk-deposit-row]', orderForm), deposit > 0);
@@ -213,9 +228,30 @@
     show(one('[data-pk-quote-empty]', orderForm), !any);
   }
 
+  // Live-regionen: skrives først, når kunden har holdt op med at vælge i et halvt sekund – så der ikke læses op ved hvert tryk
+  // på piletasten – og kun når teksten er en anden end sidst. Ved sidens første udregning (og efter Tilbage) siges intet.
+  var said = null;
+  var timer = 0;
+  function announce(text) {
+    if (!announcer) return;
+    if (said === null) { said = text; return; }
+    window.clearTimeout(timer);
+    timer = window.setTimeout(function () {
+      if (text === said) return;
+      said = text;
+      announcer.textContent = text;
+    }, 500);
+  }
+
+  // Låste valg (aria-disabled): fluebenet bliver siddende, uanset om der trykkes med mus, finger eller mellemrumstasten.
+  all('input[type="checkbox"][aria-disabled="true"]', orderForm).forEach(function (box) {
+    box.checked = true;
+    box.addEventListener('click', function (e) { e.preventDefault(); });
+  });
+
   restoreChoices();
   orderForm.addEventListener('change', recalc);
   recalc();
   // Kommer kunden tilbage med browserens Tilbage-knap, kan felterne stå anderledes, end da siden blev skrevet.
-  window.addEventListener('pageshow', recalc);
+  window.addEventListener('pageshow', function () { said = null; recalc(); });
 })();

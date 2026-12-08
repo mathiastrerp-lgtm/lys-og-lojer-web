@@ -11,9 +11,39 @@
   var VENT_MS = 150; // pausen efter sidste tast, før der spørges
   var ADRESSE = '/soeg/forslag?q=';
 
-  // Kun adresser på vores egen side (»/pynt/…«) bruges som link og billede.
+  // Kun adresser på vores egen side (»/pynt/…«) bruges som link og billede. Browseren fjerner tabulator og linjeskift fra en
+  // adresse (»/\t/ond.example« bliver til »//ond.example«), så tegn til og med mellemrum og skråstreg bagud afvises helt,
+  // og til sidst skal den færdige adresse have vores egen oprindelse.
+  var EGEN = /^\/(?![\/\\])[^\u0000-\u0020\u007f\\]*$/;
   function egenAdresse(url) {
-    return typeof url === 'string' && url.charAt(0) === '/' && url.charAt(1) !== '/' && url.indexOf('\\') === -1;
+    if (typeof url !== 'string' || !EGEN.test(url)) return false;
+    try {
+      return new URL(url, window.location.href).origin === window.location.origin;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  // Tegnet for en fast side uden billede – det samme som på søgesiden (views/partials/search-page-icon.ejs). Ren pynt.
+  var SVG = 'http://www.w3.org/2000/svg';
+  var TEGN = ['M14 6h14l8 8v26a2 2 0 0 1-2 2H14a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z', 'M28 6v8h8', 'M18 23h12M18 29h12M18 35h7'];
+  function sideTegn() {
+    var svg = document.createElementNS(SVG, 'svg');
+    svg.setAttribute('class', 'search-option-icon');
+    svg.setAttribute('viewBox', '0 0 48 48');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2.4');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    TEGN.forEach(function (d) {
+      var sti = document.createElementNS(SVG, 'path');
+      sti.setAttribute('d', d);
+      svg.appendChild(sti);
+    });
+    return svg;
   }
 
   function element(navn, klasse, tekst) {
@@ -71,10 +101,44 @@
       }
     }
 
+    // Toppen af det, der kan ses: under sidehovedet, når det bliver stående øverst (fra 820 px), ellers vinduets top.
+    function synligTop() {
+      var hoved = document.querySelector('.site-header');
+      if (!hoved || hoved.contains(input)) return 0;
+      var stil = window.getComputedStyle(hoved);
+      if (stil.position !== 'sticky' && stil.position !== 'fixed') return 0;
+      return Math.max(0, hoved.getBoundingClientRect().bottom);
+    }
+
+    // Listen skal kunne ses hel – også når feltet står langt nede (forsidens felt på en telefon, »Søg igen«) eller
+    // tastaturet tager det meste af skærmen. Står listen under kanten, rulles siden op, men kun så langt, at feltet stadig
+    // kan ses. Er der stadig ikke plads, ruller listen selv. visualViewport er den del, der kan ses, når tastaturet er oppe.
+    var LUFT = 12;
+    function tilpas() {
+      if (liste.hidden) return;
+      liste.style.maxHeight = '';
+      liste.style.overflowY = '';
+      var vv = window.visualViewport;
+      var top = Math.max(synligTop(), vv ? vv.offsetTop : 0);
+      var bund = vv ? vv.offsetTop + vv.height : window.innerHeight;
+      var r = liste.getBoundingClientRect();
+      if (r.bottom <= bund - LUFT) return;
+      var rul = Math.min(r.bottom - (bund - LUFT), input.getBoundingClientRect().top - top - LUFT);
+      if (rul > 1) {
+        window.scrollBy({ top: rul, left: 0, behavior: 'instant' });
+        r = liste.getBoundingClientRect();
+      }
+      if (r.bottom > bund - LUFT) {
+        liste.style.maxHeight = Math.max(120, Math.floor(bund - LUFT - r.top)) + 'px';
+        liste.style.overflowY = 'auto';
+      }
+    }
+
     function aabn() {
       if (!valg.length) return;
       liste.hidden = false;
       input.setAttribute('aria-expanded', 'true');
+      tilpas();
     }
 
     function luk() {
@@ -125,6 +189,17 @@
         img.height = 48;
         img.src = r.image;
         ramme.appendChild(img);
+        // En tegning eller et lånt billede har mærket »Inspiration« – som overalt på siden. Det er synligt for øjet;
+        // billedet er ren pynt (alt=""), så mærket læses ikke op i hver række.
+        if (r.inspiration === true) {
+          var maerkat = element('span', 'mark mark-inspiration', 'Inspiration');
+          maerkat.setAttribute('aria-hidden', 'true');
+          ramme.appendChild(maerkat);
+        }
+      } else {
+        // Uden billede (en fast side): samme tegn som på søgesiden i stedet for en tom ramme.
+        ramme.className += ' search-option-plain';
+        ramme.appendChild(sideTegn());
       }
       link.appendChild(ramme);
 
@@ -242,6 +317,9 @@
     liste.addEventListener('mouseleave', function () { marker(-1, false); });
 
     input.addEventListener('focus', function () { if (tekstNu() === vistFor) aabn(); });
+    // Tastaturet på en telefon kommer og går og ændrer, hvor meget der kan ses.
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', tilpas);
+    window.addEventListener('resize', tilpas);
     input.addEventListener('blur', function () {
       // Lidt senere, så et tryk på en række når at blive til et klik.
       setTimeout(function () { if (document.activeElement !== input) luk(); }, 120);

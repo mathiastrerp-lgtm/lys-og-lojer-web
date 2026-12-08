@@ -61,7 +61,7 @@ function cardFor(html, slug) {
 
 // Linjen med antallet af resultater (role="status").
 function statusOf(html) {
-  const m = resultsOf(html).match(/<p class="result-count" role="status">([\s\S]*?)<\/p>/);
+  const m = resultsOf(html).match(/<p class="result-count" role="status"(?: data-announce)?>([\s\S]*?)<\/p>/);
   assert.ok(m, 'fandt ikke antallet af resultater (role="status")');
   return textOf(m[1]);
 }
@@ -1139,5 +1139,198 @@ describe('/opsaetninger/sammenlign', () => {
     const cols = columns(await get(agent, TO));
     assert.match(cols[0].html, /<img src="\/img\/seed\/konfirmation-borde\.svg" alt="[^"]{10,}"/);
     assert.match(cols[1].html, /<img src="\/img\/seed\/konfirmation-borde\.svg" alt=""/);
+  });
+});
+
+// ---------- Listerne og sammenligningen i en rigtig browser (Chromium via Playwright) ----------
+// Det, der kun kan ses i en browser: hvad der dækker hvad, hvor fokus står, og hvad der læses op (public/js/find.js og find.css).
+
+describe('listerne og sammenligningen i en rigtig browser', () => {
+  const { before, after } = require('node:test');
+  let browser;
+  let server;
+  let base;
+
+  before(async () => {
+    const { chromium } = require('playwright');
+    browser = await chromium.launch();
+    const { app } = setup();
+    server = await new Promise((resolve) => {
+      const s = app.listen(0, '127.0.0.1', () => resolve(s));
+    });
+    base = `http://127.0.0.1:${server.address().port}`;
+  });
+
+  after(async () => {
+    if (browser) await browser.close();
+    if (server) {
+      server.closeAllConnections();
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+
+  async function aabnSide(url, { width = 390, height = 844, javaScriptEnabled = true } = {}) {
+    const context = await browser.newContext({ viewport: { width, height }, javaScriptEnabled, reducedMotion: 'reduce' });
+    const page = await context.newPage();
+    page.fejl = [];
+    page.on('pageerror', (err) => page.fejl.push(String(err)));
+    await page.goto(base + url);
+    return { page, context };
+  }
+
+  // Tab, indtil fokus står på et element, der opfylder betingelsen (højst max gange).
+  async function tabTil(page, sel, max = 60) {
+    for (let i = 0; i < max; i++) {
+      await page.keyboard.press('Tab');
+      if (await page.evaluate((s) => document.activeElement && document.activeElement.matches(s), sel)) return;
+    }
+    assert.fail(`fokus nåede aldrig ${sel}`);
+  }
+
+  // Står det fokuserede element frit – ikke bag linjen »Sammenlign valgte« og inden for vinduet?
+  const fokusFri = (page) => page.evaluate(() => {
+    const el = document.activeElement;
+    const r = el.getBoundingClientRect();
+    const bar = document.querySelector('.cmp-bar');
+    const b = bar && getComputedStyle(bar).display !== 'none' ? bar.getBoundingClientRect() : null;
+    return { inde: r.top >= 0 && r.bottom <= window.innerHeight, fri: !b || r.bottom <= b.top, tekst: el.textContent.trim().slice(0, 40) };
+  });
+
+  test('et fokuseret pakkenavn havner ikke bag linjen »Sammenlign valgte« – med og uden JavaScript', async () => {
+    for (const [width, height, js] of [[390, 844, true], [1280, 900, true], [1280, 900, false], [390, 844, false]]) {
+      const { page, context } = await aabnSide('/opsaetninger', { width, height, javaScriptEnabled: js });
+      if (js) await page.locator('#sammenlign-lille-festpakke').check();
+      await page.locator('#filtre .chip').last().focus();
+      // Gennem alle kortene: hvert link og hver afkrydsning skal stå frit, når det får fokus.
+      for (let i = 0; i < 8; i++) {
+        await page.keyboard.press('Tab');
+        const f = await fokusFri(page);
+        assert.ok(f.inde && f.fri, `${width}x${height} ${js ? 'med' : 'uden'} JavaScript: »${f.tekst}« er dækket`);
+      }
+      await context.close();
+    }
+  });
+
+  test('»Ryd valg« flytter fokus til den første valgte pakke – ikke til <body>', async () => {
+    for (const width of [390, 1280]) {
+      const { page, context } = await aabnSide('/opsaetninger', { width, height: 844 });
+      await page.locator('#sammenlign-festpakke-fotobaggrund').check();
+      await page.locator('#sammenlign-lille-festpakke').check();
+      await page.locator('[data-compare-clear]').focus();
+      await page.keyboard.press('Enter');
+      const fokus = await page.evaluate(() => document.activeElement.id);
+      const valgtFoerst = await page.evaluate(() => [...document.querySelectorAll('input[name="p"]')].map((b) => b.id).find((id) => ['sammenlign-festpakke-fotobaggrund', 'sammenlign-lille-festpakke'].includes(id)));
+      assert.equal(fokus, valgtFoerst, `${width}`);
+      assert.equal(await page.locator('.cmp-bar').isVisible(), false);
+      assert.equal(await page.locator('[data-compare-live]').textContent(), 'Ingen pakker er valgt.');
+      assert.deepEqual(page.fejl, []);
+      await context.close();
+    }
+  });
+
+  test('antallet læses op efter et filtervalg eller en søgning – men ikke på en liste uden valg', async () => {
+    const tilfaelde = [
+      ['/opsaetninger?budget=u1000#filtre', /^\d+ pakker? passer til: Op til 1\.000 kr\.$/],
+      ['/pynt?gruppe=bryllup#filtre', /^\d+ varer? passer til: Bryllup$/],
+      ['/pynt?budget=o1000&gruppe=have#filtre', /^Ingen varer passer til: /],
+      ['/soeg?q=lysbue', /^\d+ resultat(er)?/],
+      ['/soeg?q=xyzzy', /^Ingen resultater\. Prøv et andet ord/],
+    ];
+    for (const [url, forventet] of tilfaelde) {
+      const { page, context } = await aabnSide(url);
+      const linje = page.locator('[data-announced]');
+      assert.equal(await linje.getAttribute('role'), 'status', url);
+      assert.equal(await linje.textContent(), '', `${url}: tom, mens siden indlæses`);
+      await page.waitForFunction(() => document.querySelector('[data-announced]').textContent !== '', null, { timeout: 3000 });
+      assert.match(await linje.textContent(), forventet, url);
+      await context.close();
+    }
+    for (const url of ['/opsaetninger', '/pynt', '/soeg']) {
+      const { page, context } = await aabnSide(url);
+      await page.waitForTimeout(900);
+      assert.equal(await page.locator('[data-announced]').count(), 0, url);
+      await context.close();
+    }
+  });
+
+  test('to pakker står side om side på en telefon – uden vandret rul', async () => {
+    for (const width of [320, 390, 600]) {
+      const { page, context } = await aabnSide('/opsaetninger/sammenlign?p=lille-festpakke&p=festpakke-fotobaggrund', { width });
+      const maal = await page.evaluate(() => {
+        const region = document.querySelector('.cmp-scroll');
+        const heads = [...document.querySelectorAll('.cmp-head')].map((h) => h.getBoundingClientRect());
+        const r = region.getBoundingClientRect();
+        return {
+          rul: region.scrollWidth - region.clientWidth,
+          side: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          inde: heads.every((h) => h.left >= r.left - 1 && h.right <= r.right + 1),
+          bredde: Math.min(...heads.map((h) => h.width)),
+          etiketter: [...document.querySelectorAll('.cmp-label-row')].filter((tr) => getComputedStyle(tr).display !== 'none').length,
+        };
+      });
+      assert.equal(maal.rul <= 0 && maal.side <= 0, true, `${width}: ${JSON.stringify(maal)}`);
+      assert.equal(maal.inde, true, `${width}: begge pakker kan ses`);
+      assert.ok(maal.bredde >= 130, `${width}: kolonnerne er ${maal.bredde} px`);
+      assert.equal(maal.etiketter, 10, `${width}: rækkernes navne står over cellerne`);
+      // Rækkernes overskrifter er der stadig til skærmlæseren.
+      const rows = await page.getByRole('rowheader').allTextContents();
+      assert.ok(rows.includes('Pris') && rows.includes('Tilvalg'), JSON.stringify(rows));
+      await context.close();
+    }
+    // Fra 601 px og med tre pakker står navnene i første kolonne, og linjerne over cellerne er skjult.
+    for (const [url, width] of [['/opsaetninger/sammenlign?p=lille-festpakke&p=festpakke-fotobaggrund', 1280], ['/opsaetninger/sammenlign?p=lille-festpakke&p=festpakke-fotobaggrund&p=bryllupspakke', 390]]) {
+      const { page, context } = await aabnSide(url, { width });
+      const synlige = await page.evaluate(() => [...document.querySelectorAll('.cmp-label-row')].filter((tr) => getComputedStyle(tr).display !== 'none').length);
+      assert.equal(synlige, 0, `${url} ${width}`);
+      assert.ok((await page.locator('th[scope="row"]').first().boundingBox()).width > 80);
+      await context.close();
+    }
+  });
+
+  test('tre pakker på en telefon: en celle med fokus gemmer sig ikke bag den klæbende første kolonne', async () => {
+    const { page, context } = await aabnSide('/opsaetninger/sammenlign?p=lille-festpakke&p=festpakke-fotobaggrund&p=bryllupspakke');
+    const knapper = page.locator('.cmp-row-actions a');
+    await knapper.last().focus();
+    for (let i = 0; i < 2; i++) {
+      await page.keyboard.press('Shift+Tab');
+      const fri = await page.evaluate(() => {
+        const el = document.activeElement;
+        const r = el.getBoundingClientRect();
+        const kolonne = document.querySelector('.cmp-row-actions th').getBoundingClientRect();
+        const midt = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return { venstre: r.left >= kolonne.right - 1, ramt: el.contains(midt), tekst: el.textContent };
+      });
+      assert.ok(fri.venstre && fri.ramt, JSON.stringify(fri));
+    }
+    await context.close();
+  });
+
+  test('filterrækker på en telefon: en chip med fokus står fri af kanten, og en rullet række toner ud til venstre', async () => {
+    const { page, context } = await aabnSide('/pynt');
+    const raekke = page.locator('[data-filter="gruppe"] > .flt-chips > [data-chip-row]');
+    await page.locator('[data-filter="gruppe"] .chip').first().focus();
+    const antal = await page.locator('[data-filter="gruppe"] > .flt-chips > [data-chip-row] .chip').count();
+    for (let i = 1; i < antal; i++) {
+      await page.keyboard.press('Tab');
+      const m = await page.evaluate(() => {
+        const chip = document.activeElement;
+        const row = chip.closest('[data-chip-row]');
+        const r = row.getBoundingClientRect();
+        const c = chip.getBoundingClientRect();
+        const max = row.scrollWidth - row.clientWidth;
+        return {
+          hoejre: c.right <= r.right - 44 + 1 || row.scrollLeft >= max - 1,
+          venstre: c.left >= r.left + 44 - 1 || row.scrollLeft <= 0,
+          skaerm: c.right <= window.innerWidth && c.left >= 0,
+          tekst: chip.textContent.trim(),
+        };
+      });
+      assert.ok(m.hoejre && m.venstre && m.skaerm, JSON.stringify(m));
+    }
+    assert.match(await raekke.getAttribute('class'), /is-scrolled/);
+    // Tilbage til starten: ingen toning til venstre.
+    await raekke.evaluate((row) => { row.scrollLeft = 0; row.dispatchEvent(new Event('scroll')); });
+    assert.doesNotMatch(await raekke.getAttribute('class'), /is-scrolled/);
+    await context.close();
   });
 });

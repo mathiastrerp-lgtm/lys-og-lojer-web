@@ -1,7 +1,8 @@
 <%# Antallet af resultater på en liste (role="status") og linket »Nulstil filtre«, når der er valgt noget.
+    Med valgte filtre har linjen data-announce: public/js/find.js læser den op, når siden er hentet.
     Brug: include('partials/find-status', { status, resetUrl }) – status er { count, rest } fra src/routes/katalog.js.
     Uden resultater står »Nulstil filtre« som knap i forklaringen (partials/find-empty) og ikke her. %>
 <div class="list-status">
-  <p class="result-count" role="status"><strong><%= status.count %></strong><% if (status.rest) { %> <%= status.rest %><% } %></p>
+  <p class="result-count" role="status"<%- status.rest ? ' data-announce' : '' %>><strong><%= status.count %></strong><% if (status.rest) { %> <%= status.rest %><% } %></p>
   <% if (resetUrl && !empty) { %><a class="list-reset" href="<%= resetUrl %>">Nulstil filtre</a><% } %>
 </div>

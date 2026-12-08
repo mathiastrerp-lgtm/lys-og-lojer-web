@@ -64,19 +64,42 @@ function period(start, end) {
   return `${longDate(start)} – ${longDate(end)}`;
 }
 
-// Mål med bredden først, når den kendes – det er den, kunden skal bruge for at se, om tingen kan være der:
+// Mål med bredden først, når den kendes – det er den, kunden skal bruge for at se, om tingen kan være der (afsnit 7.2):
 // »Højde 150 cm · bredde 60 cm« → »Bredde 60 cm · højde 150 cm«.
-// Bredden flyttes kun, når den står som et rent mål. I »Højde 220 cm · bredde 160 cm pr. bue« hører »pr. bue« til begge mål,
-// så den tekst bliver stående, som den er.
-const WIDTH_RE = /^bredde\s+(ca\.\s+)?\d+(,\d+)?(\s*[–-]\s*\d+(,\d+)?)?\s*(mm|cm|m)$/i;
+// Står der ord efter bredden i sidste led (»Højde 220 cm · bredde 160 cm pr. bue«), gælder de alle målene: de flyttes med ud
+// til det nye sidste led – »Bredde 160 cm · højde 220 cm pr. bue«. Ord efter bredden midt i teksten følger bredden.
+const WIDTH_RE = /^(bredde\s+(?:ca\.\s+)?\d+(?:,\d+)?(?:\s*[–-]\s*\d+(?:,\d+)?)?\s*(?:mm|cm|m))(?:\s+(\S.*))?$/i;
 function widthFirst(dimensions) {
   const text = String(dimensions ?? '').trim();
   const parts = text.split(/\s+·\s+/);
   const at = parts.findIndex((part) => WIDTH_RE.test(part));
   if (at <= 0) return text;
-  const [width] = parts.splice(at, 1);
-  const first = parts[0].charAt(0).toLowerCase() + parts[0].slice(1);
-  return [width.charAt(0).toUpperCase() + width.slice(1), first, ...parts.slice(1)].join(' · ');
+  let [width] = parts.splice(at, 1);
+  if (at === parts.length) {
+    // Bredden var sidste led: ordene efter den hører til hele målet og bliver stående sidst.
+    const [, measure, tail] = width.match(WIDTH_RE);
+    if (tail) {
+      width = measure;
+      parts[parts.length - 1] += ` ${tail}`;
+    }
+  }
+  return [upperFirst(width), lowerFirst(parts[0]), ...parts.slice(1)].join(' · ');
+}
+
+// Første bogstav stort: »bredde 60 cm« → »Bredde 60 cm«.
+function upperFirst(value) {
+  const s = String(value ?? '');
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+// Et navn inde i en sætning: kun første bogstav gøres småt, og kun når det andet bogstav ikke er stort.
+// »Bordlys med LED« → »bordlys med LED«, men »LED-lyskæde« står, som det er. Brug den i stedet for toLowerCase() på navne.
+function lowerFirst(value) {
+  const s = String(value ?? '');
+  if (!s) return '';
+  const second = s.charAt(1);
+  if (second && second !== second.toLowerCase()) return s;
+  return s.charAt(0).toLowerCase() + s.slice(1);
 }
 
 // SQLite datetime('now') er UTC: vis i dansk tid.
@@ -103,5 +126,5 @@ function plural(n, one, many) {
 }
 
 module.exports = {
-  kr, parseDate, isoDate, today, addDays, rentalDays, longDate, shortDate, weekdayDate, period, widthFirst, timestamp, slugify, plural,
+  kr, parseDate, isoDate, today, addDays, rentalDays, longDate, shortDate, weekdayDate, period, widthFirst, upperFirst, lowerFirst, timestamp, slugify, plural,
 };

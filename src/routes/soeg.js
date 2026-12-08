@@ -73,6 +73,8 @@ module.exports = function soegRoutes() {
         price: hit.price,
         priceNote: hit.priceNote,
         image: hit.image ? hit.image.url : null,
+        // Billedet er en tegning eller et lånt billede: forslaget viser mærket »Inspiration« som resten af siden.
+        inspiration: !!(hit.image && hit.image.inspiration),
       })),
     });
   });
@@ -89,6 +91,7 @@ module.exports = function soegRoutes() {
       pageTitle: query ? `Søgning på »${query}«` : 'Søg',
       metaDescription: 'Søg i pakker, pynt til leje, guides og praktisk info hos Lys og Løjer.',
       noindex: true, // søgeresultater skal ikke med i søgemaskinerne
+      scripts: ['/js/find.js'], // læser antallet op, når siden er hentet
       searchQuery: query,
       query,
       found,

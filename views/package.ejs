@@ -16,7 +16,7 @@
   const totalText = quote.total === null ? 'Pris efter aftale' : amount(quote.total, quote.totalFrom);
   // Det, merprisen for et tilvalg gælder: »for 2 stk.« ved en antal-vælger og – uden valgt periode – de dage, der er med i prisen.
   const perText = function (a) {
-    const pieces = a.max > 1 ? 'for ' + a.addon.unitQty + ' stk.' : '';
+    const pieces = a.max > 1 ? 'for ' + pieceText(a) : '';
     const days = a.from ? (pieces ? 'op til ' : 'for op til ') + plural(a.addon.included_days, 'dag', 'dage') : '';
     return [pieces, days].filter(Boolean).join(' · ');
   };
@@ -30,11 +30,19 @@
   const locked = pkg.setupRequired;
   const unpricedAddons = quote.addons.filter(function (a) { return a.step === null; });
   const quoteCount = (delivery ? 1 : 0) + (locked ? 2 : 0) + (pkg.hasPrice ? 0 : 1) + picked.filter(function (a) { return a.step === null; }).length;
+  // De dele, vi altid selv sætter op – de nævnes ved de låste valg af opsætning og nedtagning.
+  const setupParts = pkg.items.filter(function (i) { return i.setup === 'kraeves'; }).map(function (i) { return i.name; });
+  const setupWho = setupParts.length ? setupParts.join(' og ') : 'Noget af pynten';
+  // Merprisen for et tilvalg: for det valgte antal, når der er valgt – ellers for ét valg.
+  const addonAmount = function (a) { return '+' + kr(a.count > 0 ? a.extra : a.step); };
+  const pieceText = function (a) { return (a.count > 0 ? a.pieces : a.addon.unitQty) + ' stk.'; };
+  // Tilvalgenes billeder er små: er nogen af dem en tegning, forklarer én linje under listen det (som på guidesiderne).
+  const addonIllustration = quote.addons.some(function (a) { return a.addon.image && (typeof a.addon.image.inspiration === 'boolean' ? a.addon.image.inspiration : isInspiration(a.addon.image.url)); });
   const clearances = pkg.items.filter(function (i) { return i.clearance; });
   const measured = pkg.items.filter(function (i) { return i.dimensions; });
 %>
 <div class="wrap page-end">
-  <nav class="crumbs" aria-label="Brødkrummer"><ol>
+  <nav class="crumbs pk-crumbs" aria-label="Brødkrummer"><ol>
     <li><a href="/opsaetninger">Pakker</a></li>
     <% if (pkg.occasion) { %><li><a href="/opsaetninger?anledning=<%= pkg.occasion.slug %>"><%= pkg.occasion.name %></a></li><% } %>
     <li aria-current="page"><%= pkg.name %></li>
@@ -53,7 +61,7 @@
       <h1><%= pkg.name %></h1>
       <% if (pkg.situation) { %><p class="situation"><%= pkg.situation %></p><% } %>
       <div class="price-row pk-price">
-        <p class="price-big"><%= pkg.priceText %></p>
+        <% if (pkg.hasPrice) { %><p class="price-big"><%= pkg.priceText %></p><% } else { %><p class="price-open"><%= pkg.priceText %></p><% } %>
         <p class="pk-price-period"><%= pkg.periodLabel %></p>
         <% if (pkg.hasPrice) { %><%- include('partials/price-note', { block: false }) %><% } %>
       </div>
@@ -64,8 +72,19 @@
       <%# »Spar« vises kun, når priserne er godkendt, og pakken og alle dele har en pris (catalog.savings). %>
       <% if (saving > 0) { %><p class="pk-saving"><span class="saving">Spar <%= kr(saving) %> i forhold til at leje delene hver for sig</span></p><% } %>
 
+      <%# Summen med kundens valg. Vises, når den siger mere end grundprisen: med en periode eller et tilvalg. %>
+      <p class="pk-head-sum" data-pk-head-sum data-always="<%= hasPeriod ? 1 : 0 %>"<%= hasPeriod || picked.length ? '' : ' hidden' %>>
+        <span class="pk-head-sum-label">Leje i alt med dine valg</span>
+        <strong class="pk-head-sum-amount" data-pk-total><%= totalText %></strong>
+        <% if (hasPeriod) { %><span class="pk-head-sum-sub"><%= openPeriod ? '' : 'for ' + daysText + ' · ' %><%= period(chosen.start, chosen.end) %></span><% } %>
+      </p>
+
+      <button class="btn btn-primary btn-block pk-head-submit" type="submit" form="pakke-form">Føj til forespørgsel</button>
+      <p class="form-note">Uforpligtende – du får et tilbud, før noget er aftalt. <a href="#dato">Dato</a><% if (pkg.addons.length) { %>, <a href="#tilvalg">tilvalg</a><% } %> og <a href="#service">levering</a> vælger du længere nede – eller i næste trin.</p>
+
       <% if (borde) { %>
-      <%# Fra pakkefinderen: kundens antal borde, og hvad det betyder for denne pakke. %>
+      <%# Fra pakkefinderen: kundens antal borde, og hvad det betyder for denne pakke. Står efter knappen, så pris og knap kan ses
+          uden at rulle langt på en telefon (7.1 punkt 2) – summen med det forvalgte tilvalg står over knappen. %>
       <div class="pk-fit<%= fit.status === 'for-mange' ? ' pk-fit-more' : '' %>">
         <p class="pk-fit-title">Til <%= tablesText(borde) %></p>
         <% if (fit.status === 'daekker') { %>
@@ -79,16 +98,6 @@
         <% } %>
       </div>
       <% } %>
-
-      <%# Summen med kundens valg. Vises, når den siger mere end grundprisen: med en periode eller et tilvalg. %>
-      <p class="pk-head-sum" data-pk-head-sum data-always="<%= hasPeriod ? 1 : 0 %>"<%= hasPeriod || picked.length ? '' : ' hidden' %>>
-        <span class="pk-head-sum-label">Leje i alt med dine valg</span>
-        <strong class="pk-head-sum-amount" data-pk-total><%= totalText %></strong>
-        <% if (hasPeriod) { %><span class="pk-head-sum-sub"><%= openPeriod ? '' : 'for ' + daysText + ' · ' %><%= period(chosen.start, chosen.end) %></span><% } %>
-      </p>
-
-      <button class="btn btn-primary btn-block pk-head-submit" type="submit" form="pakke-form">Føj til forespørgsel</button>
-      <p class="form-note">Uforpligtende – du får et tilbud, før noget er aftalt. <a href="#dato">Dato</a><% if (pkg.addons.length) { %>, <a href="#tilvalg">tilvalg</a><% } %> og <a href="#service">levering</a> vælger du længere nede – eller i næste trin.</p>
     </div>
 
     <div class="pk-main">
@@ -100,7 +109,7 @@
         <details class="details pk-part">
           <summary><span class="pk-part-qty"><%= i.quantity %> ×</span> <span class="pk-part-name"><%= i.name %></span></summary>
           <div class="pk-part-body">
-            <% if (i.image) { %><img class="pk-part-img" src="<%= i.image.url %>" alt="<%= altOnce(i.image.url, i.image.alt || i.name) %>" width="600" height="450" loading="lazy"><% } %>
+            <% if (i.image) { %><div class="pk-part-media"><img class="pk-part-img" src="<%= i.image.url %>" alt="<%= altOnce(i.image.url, i.image.alt || i.name) %>" width="600" height="450" loading="lazy"><%- include('partials/inspiration-mark', { image: i.image }) %></div><% } %>
             <div class="pk-part-info">
               <dl class="pk-part-facts">
                 <div><dt>Antal</dt><dd><%= i.quantity %> stk. i pakken</dd></div>
@@ -108,6 +117,8 @@
                 <% if (!i.isService) { %><div><dt>Strøm</dt><dd><%= i.needs_power ? (i.power_note || 'Kræver strøm') : (i.power_note ? 'Kræver ikke strøm. ' + i.power_note : 'Kræver ikke strøm') %></dd></div><% } %>
                 <div><dt>Enkeltpris</dt><dd><% if (part.single === null) { %><span class="mark-quote">Kræver tilbud</span><% } else { %><%= amount(part.single, part.from) %> pr. stk.<%= hasPeriod && i.included_days > 0 ? ' for ' + daysText : '' %> <%- include('partials/price-note', { block: false }) %><% } %></dd></div>
               </dl>
+              <%# En del, ejeren har skjult, kan ikke lejes alene og har ingen side: så står kun navn, antal og mål. %>
+              <% if (i.active) { %>
               <div class="pk-part-actions">
                 <form method="post" action="/forespoergsel/tilfoej" novalidate>
                   <input type="hidden" name="_csrf" value="<%= csrf %>">
@@ -116,8 +127,9 @@
                   <% if (hasPeriod) { %><input type="hidden" name="start" value="<%= chosen.start %>"><input type="hidden" name="end" value="<%= chosen.end %>"><% } %>
                   <button class="btn btn-ghost btn-small" type="submit">Lej kun denne<span class="visually-hidden"> – <%= i.quantity %> × <%= i.name %></span></button>
                 </form>
-                <a class="pk-link" href="<%= i.url %>">Se <%= i.name.toLowerCase() %> for sig</a>
+                <a class="pk-link" href="<%= i.url %>">Se <%= lowerFirst(i.name) %> for sig</a>
               </div>
+              <% } %>
             </div>
           </div>
         </details>
@@ -130,7 +142,7 @@
         <h2 id="praktisk-titel">Indhold og praktisk</h2>
         <% if (pkg.summary) { %><p class="pk-summary"><%= pkg.summary %></p><% } %>
         <% pkg.description.split(/\n\n+/).filter(Boolean).forEach(function (para) { %><p><%= para %></p><% }) %>
-        <p class="pk-contents"><strong>I pakken:</strong> <%= pkg.items.map(function (i) { return i.quantity + ' × ' + i.name.toLowerCase(); }).join(', ') %>.</p>
+        <p class="pk-contents"><strong>I pakken:</strong> <%= pkg.items.map(function (i) { return i.quantity + ' × ' + lowerFirst(i.name); }).join(', ') %>.</p>
 
         <h3 class="pk-sub">Passer opsætningen hos dig?</h3>
         <dl class="fit-list">
@@ -150,7 +162,7 @@
           <li><span>Opsætning</span><span class="mark-quote">Kræver tilbud</span></li>
           <li><span>Nedtagning</span><span class="mark-quote">Kræver tilbud</span></li>
         </ul>
-        <% if (locked) { %><p class="form-note">Noget af pynten sætter vi altid selv op og tager ned igen.</p><% } %>
+        <% if (locked) { %><p class="form-note"><%= setupWho %> sætter vi altid selv op og tager ned igen.</p><% } %>
       </section>
 
       <%# 5. Vælg dato (valgfrit). %>
@@ -166,6 +178,9 @@
             data-base="<%= quote.price === null ? '' : quote.price %>" data-base-from="<%= quote.from ? 1 : 0 %>" data-base-deposit="<%= Number(pkg.deposit) || 0 %>" data-tables="<%= Number(pkg.tables) || 0 %>">
         <input type="hidden" name="_csrf" value="<%= csrf %>">
         <input type="hidden" name="id" value="<%= pkg.id %>">
+        <%# Skærmlæsere får den nye sum og antallet af borde at vide her – høfligt og først, når kunden holder op med at vælge
+            (public/js/pakke.js skriver i den med en lille forsinkelse). Den er tom, når siden hentes. %>
+        <p class="visually-hidden" role="status" aria-live="polite" aria-atomic="true" data-pk-announce></p>
         <% if (hasPeriod) { %><input type="hidden" name="start" value="<%= chosen.start %>"><input type="hidden" name="end" value="<%= chosen.end %>"><% } %>
         <%# Fra pakkefinderen: antal borde, anledning og sted følger med i forespørgslen. %>
         <% if (borde) { %><input type="hidden" name="tables" value="<%= borde %>"><% } %>
@@ -178,7 +193,7 @@
           <p class="pk-lead">Du betaler kun for det ekstra, du vælger.</p>
           <ul class="pk-addon-list">
             <% quote.addons.forEach(function (a) { const addon = a.addon; const many = a.max > 1; const fieldId = (many ? 'tilvalg-antal-' : 'tilvalg-') + addon.id; %>
-            <li class="pk-addon<%= many ? ' pk-addon-count' : '' %>" data-pk-addon="<%= addon.id %>" data-step="<%= a.step === null ? '' : a.step %>" data-from="<%= a.from ? 1 : 0 %>" data-unit="<%= addon.unitQty %>" data-adds="<%= addon.addsTables %>" data-deposit="<%= (Number(addon.deposit) || 0) * addon.unitQty %>" data-label="<%= addon.addonLabel %>">
+            <li class="pk-addon<%= many ? ' pk-addon-count' : '' %>" data-pk-addon="<%= addon.id %>" data-step="<%= a.step === null ? '' : a.step %>" data-from="<%= a.from ? 1 : 0 %>" data-unit="<%= addon.unitQty %>" data-days="<%= a.from ? plural(addon.included_days, 'dag', 'dage') : '' %>" data-adds="<%= addon.addsTables %>" data-deposit="<%= (Number(addon.deposit) || 0) * addon.unitQty %>" data-label="<%= addon.addonLabel %>">
               <% if (addon.image) { %><img class="pk-addon-img" src="<%= addon.image.url %>" alt="<%= altOnce(addon.image.url, addon.image.alt || addon.name) %>" width="600" height="450" loading="lazy"><% } %>
               <div class="pk-addon-text">
                 <label class="pk-addon-name" for="<%= fieldId %>"><%= addon.addonLabel %></label>
@@ -194,7 +209,7 @@
                 <select id="<%= fieldId %>" name="addon_count_<%= addon.id %>" data-pk-count>
                   <option value="0"<%= a.count === 0 ? ' selected' : '' %>>Ingen ekstra</option>
                   <% for (let n = 1; n <= a.max; n++) { %>
-                  <option value="<%= n %>"<%= a.count === n ? ' selected' : '' %>><%= n * addon.unitQty %> stk. ekstra – <%= a.step === null ? 'Pris efter aftale' : '+' + kr(n * a.step) %><%= addon.addsTables > 0 && pkg.tables > 0 ? ' – pynt til ' + tablesText(pkg.tables + n * addon.addsTables) : '' %></option>
+                  <option value="<%= n %>"<%= a.count === n ? ' selected' : '' %>><%= n * addon.unitQty %> stk. · <%= a.step === null ? 'Pris efter aftale' : '+' + kr(n * a.step) %><%= addon.addsTables > 0 && pkg.tables > 0 ? ' · ' + tablesText(pkg.tables + n * addon.addsTables) : '' %></option>
                   <% } %>
                 </select>
                 <% } else { %>
@@ -202,12 +217,13 @@
                 <% } %>
                 <p class="pk-addon-price">
                   <% if (a.step === null) { %><span class="pk-addon-amount">Pris efter aftale</span>
-                  <% } else { %><span class="pk-addon-amount">+<%= kr(a.step) %></span><% if (perText(a)) { %> <span class="pk-addon-per"><%= perText(a) %></span><% } %> <%- include('partials/price-note', { block: false }) %><% } %>
+                  <% } else { %><span class="pk-addon-amount" data-pk-addon-amount><%= addonAmount(a) %></span><% if (perText(a)) { %> <span class="pk-addon-per" data-pk-addon-per><%= perText(a) %></span><% } %> <%- include('partials/price-note', { block: false }) %><% } %>
                 </p>
               </div>
             </li>
             <% }) %>
           </ul>
+          <% if (addonIllustration) { %><p class="pk-addon-note"><span class="mark mark-inspiration"><%= INSPIRATION_LABEL %></span> De små billeder er illustrationer og viser et eksempel på pynten.</p><% } %>
         </section>
         <% } %>
 
@@ -218,15 +234,17 @@
             <label class="choice" for="hent-selv"><input type="radio" id="hent-selv" name="fulfilment" value="afhentning" data-pk-fulfilment<%= pickup ? ' checked' : '' %>><div><strong>Jeg henter selv</strong><span><%= settings.pickup_address ? settings.pickup_address + ' · ' : '' %><%= kr(0) %></span></div></label>
             <label class="choice" for="lever"><input type="radio" id="lever" name="fulfilment" value="levering" data-pk-fulfilment<%= delivery ? ' checked' : '' %>><div><strong>Lever til mig</strong><span>Kræver tilbud – prisen afhænger af adressen</span></div></label>
           </fieldset>
-          <fieldset class="fieldset pk-setup"<%- locked ? ' aria-describedby="service-laast"' : '' %>>
+          <fieldset class="fieldset pk-setup">
             <legend>Opsætning og nedtagning</legend>
-            <%# Har en del »opsætning kræves«, er begge dele valgt og låst – de skjulte felter sender valget med. %>
-            <label class="check" for="vil-have-opsat"><input type="checkbox" id="vil-have-opsat" value="1" data-pk-service="opsaetning"<%- locked ? ' checked disabled' : ' name="wants_setup"' %>><span>Sæt pynten op for mig <span class="mark-quote">Kræver tilbud</span></span></label>
-            <label class="check" for="vil-have-taget-ned"><input type="checkbox" id="vil-have-taget-ned" value="1" data-pk-service="nedtagning"<%- locked ? ' checked disabled' : ' name="wants_takedown"' %>><span>Tag pynten ned igen <span class="mark-quote">Kræver tilbud</span></span></label>
+            <%# Har en del »opsætning kræves«, er begge dele valgt og låst. Låsen er aria-disabled (ikke disabled), så tastaturet stadig
+                standser ved dem og læser forklaringen; public/js/pakke.js forhindrer, at fluebenet fjernes. Felterne har intet navn –
+                de skjulte felter sender valget med. De ser »valgt« ud, ikke »utilgængelige«. %>
             <% if (locked) { %>
-            <input type="hidden" name="wants_setup" value="1"><input type="hidden" name="wants_takedown" value="1">
-            <p class="hint" id="service-laast"><strong>Noget af pynten sætter vi altid selv op og tager ned igen.</strong> Derfor er begge dele valgt.</p>
+            <p class="hint pk-locked-note" id="service-laast"><strong><%= setupWho %> sætter vi altid selv op og tager ned igen.</strong> Derfor er begge dele valgt.</p>
             <% } %>
+            <label class="check<%= locked ? ' pk-locked' : '' %>" for="vil-have-opsat"><input type="checkbox" id="vil-have-opsat" value="1" data-pk-service="opsaetning"<%- locked ? ' checked aria-disabled="true" aria-describedby="service-laast"' : ' name="wants_setup"' %>><span>Sæt pynten op for mig <span class="mark-quote">Kræver tilbud</span></span></label>
+            <label class="check<%= locked ? ' pk-locked' : '' %>" for="vil-have-taget-ned"><input type="checkbox" id="vil-have-taget-ned" value="1" data-pk-service="nedtagning"<%- locked ? ' checked aria-disabled="true" aria-describedby="service-laast"' : ' name="wants_takedown"' %>><span>Tag pynten ned igen <span class="mark-quote">Kræver tilbud</span></span></label>
+            <% if (locked) { %><input type="hidden" name="wants_setup" value="1"><input type="hidden" name="wants_takedown" value="1"><% } %>
           </fieldset>
 
           <h3 class="pk-sub">Kendte priser</h3>
@@ -272,7 +290,7 @@
           <% if (guide) { %>
           <li><a class="tile" href="<%= guide.url %>"><span class="tile-title">Guide: <%= guide.title %></span><% if (guide.summary) { %><span class="tile-text"><%= guide.summary %></span><% } %></a></li>
           <% } %>
-          <li><a class="tile" href="/opsaetninger<%= pkg.occasion ? '?anledning=' + pkg.occasion.slug : '' %>"><span class="tile-title"><%= pkg.occasion ? 'Flere pakker til ' + pkg.occasion.name.toLowerCase() : 'Se alle pakker' %></span><span class="tile-text">Tilbage til oversigten</span></a></li>
+          <li><a class="tile" href="/opsaetninger<%= pkg.occasion ? '?anledning=' + pkg.occasion.slug : '' %>"><span class="tile-title"><%= pkg.occasion ? 'Flere pakker til ' + lowerFirst(pkg.occasion.name) : 'Se alle pakker' %></span><span class="tile-text">Tilbage til oversigten</span></a></li>
         </ul>
       </section>
     </div>

@@ -56,10 +56,12 @@
       <h1><%= product.name %></h1>
 
       <%# Prisgrundlag og prismærke. %>
+      <%# Uden pris står »Pris efter aftale« i en rolig linje i brødtekstens størrelse – i overskriftens skrift ligner den en linje mere
+          af navnet. Lejeperioden står altid ved prisen, også for en ydelse (»Lejeperiode efter aftale«, afsnit 4.1). %>
       <div class="price-row pk-price">
-        <p class="price-big"><%= product.priceText %></p>
-        <% if (service) { %><span class="mark-quote">Kræver tilbud</span>
-        <% } else { %><p class="pk-price-period"><%= product.periodLabel %></p><% } %>
+        <% if (product.hasPrice) { %><p class="price-big"><%= product.priceText %></p><% } else { %><p class="price-open"><%= product.priceText %></p><% } %>
+        <p class="pk-price-period"><%= product.periodLabel %></p>
+        <% if (service) { %><span class="mark-quote">Kræver tilbud</span><% } %>
         <% if (product.hasPrice) { %><%- include('partials/price-note', { block: false }) %><% } %>
       </div>
       <% if (product.hasPrice && !openPeriod || product.deposit) { %>
@@ -106,22 +108,24 @@
           ? 'Dine datoer følger med. Det er uforpligtende – du får et tilbud, før noget er aftalt.'
           : 'Du kan også vælge dato i »Min forespørgsel«. Det er uforpligtende – du får et tilbud, før noget er aftalt.' %></p>
     </div>
-  </div>
 
-  <div class="details-grid pv-details">
-    <section class="panel" aria-labelledby="om-title">
-      <h2 id="om-title">Om <%= product.name.toLowerCase() %></h2>
-      <%# Begynder beskrivelsen med de samme ord som den korte tekst, står de kun én gang. %>
-      <% if (product.summary && !product.description.trim().startsWith(product.summary.trim())) { %><p class="pk-summary"><%= product.summary %></p><% } %>
-      <% paragraphs.forEach(function (para) { %><p><%= para %></p><% }) %>
-    </section>
-    <% if (includes.length || product.deposit) { %>
-    <section class="panel" aria-labelledby="med-title">
-      <h2 id="med-title">Det følger med</h2>
-      <% if (includes.length) { %><ul class="checklist"><% includes.forEach(function (l) { %><li><%= l %></li><% }) %></ul><% } %>
-      <% if (product.deposit && settings.deposit_note) { %><p class="form-note"><%= settings.deposit_note %></p><% } %>
-    </section>
-    <% } %>
+    <%# Beskrivelsen og »Det følger med« står i samme gitter som billedet og feltet: på mobil under feltet, på bred skærm i
+        venstre kolonne under billedet – så der ikke står en tom flade dér, mens feltet til højre er højere end billedet. %>
+    <div class="details-grid pv-details">
+      <section class="panel" aria-labelledby="om-title">
+        <h2 id="om-title">Om <%= lowerFirst(product.name) %></h2>
+        <%# Begynder beskrivelsen med de samme ord som den korte tekst, står de kun én gang. %>
+        <% if (product.summary && !product.description.trim().startsWith(product.summary.trim())) { %><p class="pk-summary"><%= product.summary %></p><% } %>
+        <% paragraphs.forEach(function (para) { %><p><%= para %></p><% }) %>
+      </section>
+      <% if (includes.length || product.deposit) { %>
+      <section class="panel" aria-labelledby="med-title">
+        <h2 id="med-title">Det følger med</h2>
+        <% if (includes.length) { %><ul class="checklist"><% includes.forEach(function (l) { %><li><%= l %></li><% }) %></ul><% } %>
+        <% if (product.deposit && settings.deposit_note) { %><p class="form-note"><%= settings.deposit_note %></p><% } %>
+      </section>
+      <% } %>
+    </div>
   </div>
 
   <% if (inPackages.length) { %>

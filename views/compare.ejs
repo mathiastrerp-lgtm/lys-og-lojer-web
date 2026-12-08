@@ -6,6 +6,12 @@
     Samme billedfil beskrives kun første gang (altOnce) – en gentagelse er ren pynt med alt="". %>
 <%# Tom celle: en streg at se på og »Ikke oplyst« til oplæsning. %>
 <% const none = function () { %><span aria-hidden="true">–</span><span class="visually-hidden">Ikke oplyst</span><% }; %>
+<%# To pakker på en telefon: så står de side om side uden vandret rul. Rækkens navn står da som en linje hen over begge celler
+    (.cmp-label-row – kun til øjet; skærmlæseren har rækkens th, som stadig er der, men uden bredde). Fra 600 px og med tre
+    pakker er linjerne skjult, og rækkens navn står i første kolonne som før. %>
+<% const two = columns.length === 2;
+   const label = function (text) { if (two) { %><tr class="cmp-label-row" aria-hidden="true"><td colspan="3"><%= text %></td></tr>
+        <% } }; %>
 <div class="wrap page-end cmp-page">
   <nav class="crumbs" aria-label="Brødkrummer"><ol>
     <li><a href="/opsaetninger">Pakker</a></li>
@@ -25,7 +31,7 @@
   <% if (capped) { %><p class="note note-info cmp-note">Du kan sammenligne op til tre pakker ad gangen – her er de tre første, du valgte.</p><% } %>
 
   <% if (columns.length) { %>
-  <p class="cmp-scroll-hint cmp-hint-<%= columns.length %>" aria-hidden="true">Rul til siden for at se <%= columns.length === 2 ? 'begge' : 'alle tre' %> pakker</p>
+  <% if (!two) { %><p class="cmp-scroll-hint cmp-hint-3" aria-hidden="true">Rul til siden for at se alle tre pakker</p><% } %>
   <div class="table-scroll cmp-scroll" role="region" aria-label="Sammenligning af pakkerne" tabindex="0">
     <table class="cmp-table cmp-cols-<%= columns.length %>">
       <caption class="visually-hidden">Sammenligning af <%= columns.map(function (c) { return c.pkg.name; }).join(columns.length === 2 ? ' og ' : ', ') %></caption>
@@ -42,51 +48,61 @@
         </tr>
       </thead>
       <tbody>
+        <% label('Pris'); %>
         <tr class="cmp-row-price">
           <th scope="row">Pris</th>
           <% columns.forEach(function (c) { %><td><span class="cmp-price"><%= c.pkg.priceText %></span><% if (c.pkg.hasPrice) { %> <%- include('partials/price-note', { block: false }) %><% } %></td>
           <% }) %>
         </tr>
+        <% label('Lejeperiode'); %>
         <tr>
           <th scope="row">Lejeperiode</th>
           <% columns.forEach(function (c) { %><td><%= c.period %><% if (c.periodNote) { %> <span class="cmp-sub"><%= c.periodNote %></span><% } %></td>
           <% }) %>
         </tr>
+        <% label('Passer til'); %>
         <tr>
           <th scope="row">Passer til</th>
           <% columns.forEach(function (c) { %><td><% if (c.suits) { %><%= c.suits %><% } else { none(); } %></td>
           <% }) %>
         </tr>
+        <% label('Antal borde'); %>
         <tr>
           <th scope="row">Antal borde</th>
           <% columns.forEach(function (c) { %><td><%= c.tables %><% if (c.tablesNote) { %> <span class="cmp-sub"><%= c.tablesNote %></span><% } %></td>
           <% }) %>
         </tr>
+        <% label('Indhold'); %>
         <tr>
           <th scope="row">Indhold</th>
           <% columns.forEach(function (c) { %><td><% if (c.contents.length) { %><ul class="plain cmp-list"><% c.contents.forEach(function (i) { %><li><span class="cmp-qty"><%= i.quantity %> ×</span> <%= i.name %></li><% }) %></ul><% } else { none(); } %></td>
           <% }) %>
         </tr>
+        <% label('Plads'); %>
         <tr>
           <th scope="row">Plads</th>
           <% columns.forEach(function (c) { %><td><% if (c.space) { %><%= c.space %><% } else { none(); } %></td>
           <% }) %>
         </tr>
+        <% label('Strøm'); %>
         <tr>
           <th scope="row">Strøm</th>
           <% columns.forEach(function (c) { %><td><%= c.power %></td>
           <% }) %>
         </tr>
+        <% label('Opsætning'); %>
         <tr>
           <th scope="row">Opsætning</th>
           <% columns.forEach(function (c) { %><td><%= c.setup %></td>
           <% }) %>
         </tr>
+        <% label('Inde eller ude'); %>
         <tr>
           <th scope="row">Inde eller ude</th>
           <% columns.forEach(function (c) { %><td><% if (c.place) { %><%= c.place %><% } else { none(); } %></td>
           <% }) %>
         </tr>
+        <% label('Tilvalg'); %>
         <tr>
           <th scope="row">Tilvalg</th>
           <% columns.forEach(function (c) { %><td><% if (c.addons.length) { %><ul class="plain cmp-list cmp-addons"><% c.addons.forEach(function (a) { %><li><%= a.label %> <span class="cmp-addon-price"><%= a.price %><% if (a.period) { %> <%= a.period %><% } %></span></li><% }) %></ul><% } else { %>Ingen tilvalg<% } %></td>
