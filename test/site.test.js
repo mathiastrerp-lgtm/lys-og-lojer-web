@@ -43,7 +43,7 @@ function cardFor(html, url) {
 // ---------- Sidehoved (afsnit 5.1) ----------
 
 describe('sidehovedet', () => {
-  test('menuen har de fem punkter med de rigtige adresser – i den rækkefølge', async () => {
+  test('menuen har de seks punkter med de rigtige adresser – i den rækkefølge', async () => {
     const { agent } = setup();
     const res = await agent.get('/').expect(200);
     const nav = cut(headerOf(res.text), '<nav', '</nav>');
@@ -53,6 +53,7 @@ describe('sidehovedet', () => {
       { href: '/erhverv', text: 'Erhverv' },
       { href: '/inspiration', text: 'Inspiration' },
       { href: '/praktisk-info', text: 'Praktisk info' },
+      { href: '/om-os', text: 'Om os' },
     ]);
   });
 
@@ -60,10 +61,10 @@ describe('sidehovedet', () => {
     const { agent } = setup();
     for (const url of ['/pynt', '/opsaetninger', '/kontakt', '/praktisk-info', '/om-os', '/forespoergsel']) {
       const res = await agent.get(url).expect(200);
-      assert.equal(links(cut(headerOf(res.text), '<nav', '</nav>')).length, 5, url);
+      assert.equal(links(cut(headerOf(res.text), '<nav', '</nav>')).length, 6, url);
     }
     const missing = await agent.get('/denne-side-findes-ikke').expect(404);
-    assert.equal(links(cut(headerOf(missing.text), '<nav', '</nav>')).length, 5);
+    assert.equal(links(cut(headerOf(missing.text), '<nav', '</nav>')).length, 6);
     assert.match(footerOf(missing.text), /href="\/kontakt"/);
   });
 
@@ -74,6 +75,9 @@ describe('sidehovedet', () => {
     assert.equal(pynt.match(/aria-current="page"/g).length, 1);
     const info = headerOf((await agent.get('/praktisk-info')).text);
     assert.match(info, /<a href="\/praktisk-info" aria-current="page">Praktisk info<\/a>/);
+    const about = headerOf((await agent.get('/om-os')).text);
+    assert.match(about, /<a href="\/om-os" aria-current="page">Om os<\/a>/);
+    assert.equal(about.match(/aria-current="page"/g).length, 1);
   });
 
   test('menuknappen fortæller, om menuen er åben, og peger på menuen', async () => {
@@ -242,7 +246,7 @@ describe('sidefoden', () => {
     }
     assert.equal((info.text.match(/<h1[\s>]/g) || []).length, 1);
     const about = await agent.get('/om-os').expect(200);
-    assert.match(about.text, /<h1[^>]*>Om os<\/h1>/);
+    assert.match(about.text, /<h1[^>]*>Vi har altid haft en svaghed for højtiderne<\/h1>/);
     await agent.get('/kontakt').expect(200);
     // Den gamle adresse fører videre til den nye.
     const old = await agent.get('/saadan-fungerer-det').expect(301);
@@ -1245,38 +1249,50 @@ describe('Praktisk info', () => {
 // ---------- Om os (afsnit 10.3) ----------
 
 describe('Om os', () => {
-  test('viser standardteksten som to afsnit og linker til Kontakt og Praktisk info', async () => {
+  test('fortæller historien i tre afsnit med overskrifter, billeder og én knap videre til pynten', async () => {
     const { agent } = setup();
     const html = (await agent.get('/om-os').expect(200)).text;
     const main = mainOf(html);
     assert.equal(count(html, /<h1[\s>]/g), 1);
-    assert.match(main, /<h1[^>]*>Om os<\/h1>/);
+    assert.match(main, /<span class="eyebrow">Om os<\/span>\s*<h1[^>]*>Vi har altid haft en svaghed for højtiderne<\/h1>/);
     assert.match(html, /<title>Om os – Lys og Løjer<\/title>/);
     assert.match(html, /<meta name="description" content="[^"]{50,}">/);
-    assert.match(main, /<p[^>]*>Lys og Løjer er et lokalt firma i Roskilde\. Vi udlejer dekorationer, styler private fester og laver sæsonudsmykning til virksomheder\.<\/p>/);
-    assert.match(main, /<p[^>]*>Du sender en forespørgsel\. Vi tjekker dato, lager og bemanding og vender tilbage med et tilbud\. Først når du har sagt ja, er der en aftale\.<\/p>/);
-    assert.ok(links(main).some((l) => l.href === '/kontakt'), 'linket til Kontakt mangler');
-    assert.ok(links(main).some((l) => l.href === '/praktisk-info'), 'linket til Praktisk info mangler');
+    assert.match(main, /<p[^>]*>Der er noget særligt ved den aften, hvor man tænder julelysene i haven for første gang\./);
+    assert.match(main, /<p[^>]*>Vi er Mathias, Kenneth og Benjamin Debes\. Vi kender hinanden fra brandvæsenet i Roskilde,/);
+    assert.match(main, /<h2[^>]*>Derfor startede vi Lys og Løjer<\/h2>/);
+    assert.match(main, /<p[^>]*>Vi synes, det skal være muligt at gå lidt ekstra op i jul, påske, halloween eller en fest,/);
+    assert.match(main, /<p[^>]*>Om du vil overraske ungerne, samle familien eller give folk på vejen noget at smile af,/);
+    // Stemningsbilledet ved overskriften og et nærbillede af pynt ved os tre – begge tegninger, så de er mærket »Inspiration«.
+    assert.match(main, /<img src="\/img\/seed\/om-os-have\.svg" alt="Have i skumringen[^"]+"/);
+    assert.match(main, /<img src="\/img\/seed\/krans\.svg" alt="Julekrans med lys på en hoveddør"/);
+    assert.equal(count(main, /mark-inspiration/g), 2);
+    // Siden slutter med én knap: »Gå på opdagelse i pynten« til udvalget.
+    const buttons = [...main.matchAll(/<a class="btn[^"]*" href="([^"]+)">([^<]+)<\/a>/g)].map((m) => [m[1], m[2]]);
+    assert.deepEqual(buttons, [['/pynt', 'Gå på opdagelse i pynten']]);
   });
 
-  test('teksten kommer fra indstillingerne og vises som tekst', async () => {
+  test('teksterne kommer fra indstillingerne og vises som tekst', async () => {
     const { agent, db } = setup();
-    db.setSetting('about_text', 'Vi er to, der pynter op.\n\nSkriv endelig <i>til os</i>.');
+    db.setSetting('about_heading', 'Tre brandmænd og en masse pynt');
+    db.setSetting('about_text', 'Vi er tre, der pynter op.\n\nSkriv endelig <i>til os</i>.');
     const main = mainOf((await agent.get('/om-os')).text);
-    assert.match(main, /<p[^>]*>Vi er to, der pynter op\.<\/p>/);
+    assert.match(main, /<h1[^>]*>Tre brandmænd og en masse pynt<\/h1>/);
+    assert.match(main, /<p[^>]*>Vi er tre, der pynter op\.<\/p>/);
     assert.match(main, /<p[^>]*>Skriv endelig &lt;i&gt;til os&lt;\/i&gt;\.<\/p>/);
-    assert.doesNotMatch(main, /et lokalt firma i Roskilde/);
+    assert.doesNotMatch(main, /et helt skur til pynt/);
   });
 
   test('en tom tekst giver standardteksten – siden står aldrig tom', async () => {
     const { agent, db } = setup();
-    db.setSetting('about_text', '   ');
+    for (const key of ['about_heading', 'about_intro', 'about_team', 'about_heading2', 'about_text', 'about_image', 'about_image_alt']) db.setSetting(key, '   ');
     const main = mainOf((await agent.get('/om-os').expect(200)).text);
-    assert.match(main, /Lys og Løjer er et lokalt firma i Roskilde\./);
-    assert.doesNotMatch(main, /<p[^>]*>\s*<\/p>/);
+    assert.match(main, /<h1[^>]*>Vi har altid haft en svaghed for højtiderne<\/h1>/);
+    assert.match(main, /Derfor startede vi Lys og Løjer/);
+    assert.match(main, /<img src="\/img\/seed\/om-os-have\.svg" alt="Have i skumringen/);
+    assert.doesNotMatch(main, /<p[^>]*>\s*<\/p>|<h[12][^>]*>\s*<\/h[12]>/);
   });
 
-  test('ingen udtalelser, årstal eller andre opdigtede oplysninger', async () => {
+  test('ingen udtalelser, årstal eller kontaktoplysninger, vi ikke har', async () => {
     const { agent } = setup();
     const main = mainOf((await agent.get('/om-os')).text);
     assert.doesNotMatch(main, /<blockquote|udtalelse|anmeldelse|siden (19|20)\d\d|års erfaring|grundlagt|tilfredse kunder/i);

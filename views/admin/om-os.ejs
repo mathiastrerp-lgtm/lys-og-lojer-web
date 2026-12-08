@@ -1,0 +1,35 @@
+<%- include('_head') %>
+<h1>Om os</h1>
+<p class="small muted">Teksterne og billederne på <a href="/om-os" target="_blank" rel="noopener">Om os ↗</a>. Et tomt tekstfelt giver standardteksten igen. Lav en tom linje mellem afsnit.</p>
+<% if (Object.keys(errors).length) { %><div class="flash flash-error" role="alert"><%= Object.values(errors).join(' ') %></div><% } %>
+<form method="post" enctype="multipart/form-data" action="/admin/om-os" style="max-width:760px" novalidate>
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <section class="admin-card">
+    <h2>Teksterne</h2>
+    <% texts.forEach(function (t) { const value = values[t.key] ?? ''; %>
+      <div class="field"><label for="<%= t.key %>"><%= t.label %></label>
+        <% if (t.type === 'textarea') { %><textarea id="<%= t.key %>" name="<%= t.key %>" rows="<%= t.rows %>"><%= value %></textarea>
+        <% } else { %><input type="text" id="<%= t.key %>" name="<%= t.key %>" value="<%= value %>"><% } %>
+      </div>
+    <% }) %>
+  </section>
+  <% images.forEach(function (img) { const altKey = img.key + '_alt'; %>
+  <section class="admin-card">
+    <h2><%= img.title %></h2>
+    <img src="<%= img.url %>" alt="" style="border-radius:10px;margin-bottom:10px;max-width:420px">
+    <% if (img.own) { %>
+      <label class="check" style="margin-bottom:12px"><input type="checkbox" name="remove_<%= img.key %>" value="1"><span>Fjern billedet (så bruges standardbilledet igen)</span></label>
+    <% } else { %>
+      <p class="small muted">Lige nu vises standardbilledet. Det er en tegning og er mærket »Inspiration« på siden, indtil du uploader dit eget foto.</p>
+    <% } %>
+    <div class="field"><label for="<%= img.key %>">Nyt billede</label><input type="file" id="<%= img.key %>" name="<%= img.key %>" accept="image/jpeg,image/png,image/webp"><p class="hint"><%= img.hint %> JPG, PNG eller WebP, højst 8 MB.</p></div>
+    <div class="field <%= errors[altKey] ? 'has-error' : '' %>"><label for="<%= altKey %>">Billedbeskrivelse</label>
+      <input type="text" id="<%= altKey %>" name="<%= altKey %>" value="<%= img.alt %>" <%- errors[altKey] ? `aria-invalid="true" aria-describedby="${altKey}-fejl"` : '' %>>
+      <% if (errors[altKey]) { %><p class="error" id="<%= altKey %>-fejl"><%= errors[altKey] %></p><% } %>
+      <p class="hint">Beskriv kort, hvad billedet viser – til dem, der ikke kan se det. Skriv en ny beskrivelse, når du skifter billede.</p></div>
+    <label class="check" style="margin-bottom:8px"><input type="checkbox" name="<%= img.key %>_inspiration" value="1" <%= img.inspiration ? 'checked' : '' %>><span>Mærk som inspiration (ikke vores eget foto)</span></label>
+  </section>
+  <% }) %>
+  <button class="btn btn-primary" type="submit">Gem Om os</button>
+</form>
+<%- include('_foot') %>

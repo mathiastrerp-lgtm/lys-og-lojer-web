@@ -46,7 +46,7 @@ Uden mailopsætning kører siden i **testtilstand**: forespørgsler og beskeder 
 | Søgning (og søgeforslag som JSON) | `/soeg?q=…`, `/soeg/forslag?q=…` |
 | Min forespørgsel → Oversigt → Kvittering | `/forespoergsel`, `/forespoergsel/oversigt`, `/forespoergsel/tak` |
 | Praktisk info (betaling, depositum, levering, afhentning, opsætning, returnering, ændring af dato) | `/praktisk-info` |
-| Om os, Kontakt | `/om-os`, `/kontakt` |
+| Om os (historien om Mathias, Kenneth og Benjamin og »Gå på opdagelse i pynten«), Kontakt | `/om-os`, `/kontakt` |
 | Administration | `/admin` |
 
 Disse gamle adresser sender videre:
@@ -82,9 +82,10 @@ Disse gamle adresser sender videre:
 - **Produkter** og **Opsætninger:** priser, lejeperiode, lager, billeder med beskrivelse og »Mærk som inspiration«, søgeord, anledninger, borde og tilvalg (tekst, antal pr. valg, ekstra borde og højeste antal).
 - **Forside og anledninger:** forsidens store billede, sæsonens plads og anledningernes gruppe, tekster og billeder.
 - **Inspiration:** guides med billede, trin og tilknyttet pakke eller produkt.
+- **Om os:** de tre afsnits tekster, stemningsbilledet øverst og billedet af jer tre. Indtil I uploader et foto af jer, vises et nærbillede af pynt.
 - **Erhverv:** de 12 billeder i galleriet »Samme sted – fire sæsoner« og sæsonaftalens regneeksempel.
 - **Beskeder:** henvendelser fra kontaktformularen.
-- **Indstillinger:** kontaktoplysninger, åbningstider, svartid, serviceområde, tekster om betaling, depositum, levering, returnering og ændring af dato, og »Priserne er godkendt«.
+- **Indstillinger:** forsidens overskrift, kontaktoplysninger, åbningstider, svartid, serviceområde, tekster om betaling, depositum, levering, returnering og ændring af dato, og »Priserne er godkendt«.
 
 ### Sådan undgås dobbeltbooking
 
@@ -107,7 +108,7 @@ Testtilstanden slår fra af sig selv, når mailserver, afsender og modtager er s
 
 Følgende er stadig pladsholdere eller mangler jeres godkendelse:
 
-1. **Billeder:** tegningerne i `public/img/seed/` er illustrationer, ikke fotos. Upload egne fotos i admin, og fjern fluebenet »Mærk som inspiration«, når billedet viser jeres egen opsætning.
+1. **Billeder:** tegningerne i `public/img/seed/` er illustrationer, ikke fotos. Upload egne fotos i admin, og fjern fluebenet »Mærk som inspiration«, når billedet viser jeres egen opsætning. Upload også et billede af jer tre under Admin → Om os.
 2. **Kontaktoplysninger:** telefon, mail, adresse, CVR, åbningstider og svartid er tomme, indtil I udfylder dem under Indstillinger. Siden viser kun det, der er udfyldt.
 3. **Priser:** gennemgå alle priser, lejeperioder og depositum, og sæt derefter flueben ved »Priserne er godkendt«.
 4. **Mail:** sæt SMTP, afsender og modtager op, så testtilstanden slår fra.

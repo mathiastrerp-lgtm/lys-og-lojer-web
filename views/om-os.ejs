@@ -1,20 +1,33 @@
 <%- include('partials/header') %>
-<%# Om os: teksten kommer fra indstillingerne (Admin → Indstillinger → Tekst på Om os). Ingen opdigtet historie og ingen udtalelser. %>
-<div class="wrap narrow page-end">
-  <header class="page-head">
-    <h1>Om os</h1>
-  </header>
-  <div class="prose prose-lead">
-    <%- include('partials/prose', { prose: aboutText }) %>
+<%# Om os: historien i tre afsnit og to billeder. Teksterne og billederne rettes under Admin → Om os.
+    Opbygningen genbruger forsidens hero, så siden ligner resten af hjemmesiden. Teksten ligger aldrig oven på et billede. %>
+
+<%# 1. Overskrift og indledning med stemningsbilledet af haven %>
+<section class="hero about-hero" aria-labelledby="om-os-title">
+  <div class="wrap hero-grid">
+    <div class="media hero-media"><img src="<%= about.image.url %>" alt="<%= about.image.alt %>" width="1200" height="900" fetchpriority="high"><%- include('partials/inspiration-mark', { image: about.image.url }) %></div>
+    <div class="hero-text">
+      <span class="eyebrow">Om os</span>
+      <h1 id="om-os-title"><%= about.heading %></h1>
+      <div class="about-intro"><%- include('partials/prose', { prose: about.intro }) %></div>
+    </div>
   </div>
-  <section class="about-links" aria-labelledby="hjaelp-title">
-    <h2 id="hjaelp-title">Det kan vi hjælpe med</h2>
-    <ul class="tile-row tile-row-1">
-      <li><a class="tile" href="/opsaetninger"><span class="tile-title">Leje af dekorationer</span> <span class="tile-text">Færdige pakker – eller pynten enkeltvis</span></a></li>
-      <li><a class="tile" href="/fest"><span class="tile-title">Pynt til private fester</span> <span class="tile-text">Find en pakke, der passer til festen</span></a></li>
-      <li><a class="tile" href="/erhverv"><span class="tile-title">Sæsonudsmykning til virksomheder</span> <span class="tile-text">En enkelt sæson eller en aftale med flere skift om året</span></a></li>
-    </ul>
-  </section>
-  <p class="form-actions"><a class="btn btn-primary" href="/kontakt">Kontakt os</a> <a class="btn btn-ghost" href="/praktisk-info">Læs praktisk info</a></p>
-</div>
+</section>
+
+<%# 2. Os tre – med billedet af os (eller et nærbillede af pynten, indtil der er uploadet et foto) %>
+<section class="section section-alt" aria-label="Hvem vi er">
+  <div class="wrap about-team">
+    <div class="media media-4x3 about-team-media"><img src="<%= about.teamImage.url %>" alt="<%= about.teamImage.alt %>" width="1200" height="900" loading="lazy"><%- include('partials/inspiration-mark', { image: about.teamImage.url }) %></div>
+    <div class="about-team-text"><%- include('partials/prose', { prose: about.team }) %></div>
+  </div>
+</section>
+
+<%# 3. Hvorfor vi startede – og én knap videre til pynten %>
+<section class="section" aria-labelledby="hvorfor-title">
+  <div class="wrap narrow about-why">
+    <h2 id="hvorfor-title"><%= about.heading2 %></h2>
+    <%- include('partials/prose', { prose: about.text }) %>
+    <p class="about-action"><a class="btn btn-primary" href="/pynt">Gå på opdagelse i pynten</a></p>
+  </div>
+</section>
 <%- include('partials/footer') %>

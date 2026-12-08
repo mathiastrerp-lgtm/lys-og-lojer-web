@@ -683,18 +683,18 @@ html:not(.js) .menu-toggle { display: none; } /* uden JavaScript står menuen al
 @media (min-width: 1180px) {
   /* Bred skærm: logo, menu, søgning og »Min forespørgsel« i én række. */
   /* Luften er afstemt, så hele pladsholderen »Søg, fx fotobaggrund« kan læses, også når antallet står ved »Min forespørgsel«. */
-  .header-inner { flex-wrap: nowrap; gap: 12px; min-height: 72px; padding-top: 0; padding-bottom: 0; }
+  .header-inner { flex-wrap: nowrap; gap: 8px; min-height: 72px; padding-top: 0; padding-bottom: 0; }
   .menu-toggle { display: none; }
   .main-nav { flex: 0 0 auto; margin-right: auto; }
   .main-nav ul, html:not(.js) .main-nav ul { flex-direction: row; flex-wrap: nowrap; gap: 0; }
-  .main-nav a { min-height: 44px; padding: 0 8px; border-radius: var(--radius-sm); white-space: nowrap; }
+  .main-nav a { min-height: 44px; padding: 0 4px; border-radius: var(--radius-sm); white-space: nowrap; }
   .main-nav a:hover { background: var(--cream); }
   .main-nav a[aria-current="page"] { color: var(--green); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 7px; }
-  .header-tools { flex: 0 1 auto; gap: 12px; }
+  .header-tools { flex: 0 1 auto; gap: 8px; }
   .site-search { flex: 0 1 240px; min-width: 200px; max-width: none; margin-inline: 0; }
   .site-search input { padding-left: 12px; padding-right: 44px; }
   .site-search button { width: 44px; }
-  .cart-link { padding: 0 12px; }
+  .cart-link { padding: 0 10px; }
 }
 
 
@@ -949,8 +949,16 @@ html:not(.js) .menu-toggle { display: none; } /* uden JavaScript står menuen al
 /* Fri tekst fra indstillingerne. */
 .prose p { max-width: 62ch; }
 .prose-lead p:first-child { font-size: 1.2rem; line-height: 1.55; color: var(--ink); }
-.about-links { margin: 32px 0; }
-.about-links h2 { margin-bottom: .6em; }
+/* Om os: forsidens hero med historien, os tre ved siden af et billede og til sidst én knap videre til pynten. */
+.about-intro p { max-width: 34em; margin: 0 0 .8em; font-size: 1.12rem; color: var(--ink-soft); }
+.about-intro p:last-child { margin-bottom: 0; }
+.about-team { display: grid; gap: 20px 48px; align-items: center; }
+.about-team-text p { max-width: 34em; font-size: 1.12rem; line-height: 1.6; }
+.about-team-text p:last-child { margin-bottom: 0; }
+@media (min-width: 860px) { .about-team { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); } }
+.about-why p { font-size: 1.08rem; }
+.about-action { margin: 28px 0 0; }
+@media (max-width: 560px) { .about-action .btn { width: 100%; } }
 
 /* Kontakt: formularen og det, vi med sikkerhed ved (telefon, mail og tider kun når de er udfyldt i admin). */
 .contact-grid { display: grid; gap: 24px 40px; align-items: start; }
